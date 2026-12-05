@@ -3,28 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script>
-    /* V5.4 — prevent Safari iOS focus zoom without permanently locking zoom.
-       Temporarily limit automatic focus magnification only while an editable
-       control has focus. Restore the original viewport on blur. */
-    (() => {
-      const viewport = document.querySelector('meta[name="viewport"]');
-      if (!viewport || !/iPad|iPhone|iPod/.test(navigator.userAgent)) return;
-      const original = viewport.getAttribute('content');
-      const focused = original + ', maximum-scale=1';
-      document.addEventListener('focusin', (event) => {
-        if (event.target.matches?.('input:not([type="file"]), select, textarea')) {
-          viewport.setAttribute('content', focused);
-        }
-      }, true);
-      document.addEventListener('focusout', (event) => {
-        if (event.target.matches?.('input:not([type="file"]), select, textarea')) {
-          viewport.setAttribute('content', original);
-        }
-      }, true);
-    })();
-  </script>
-  <meta name="theme-color" id="themeColor" content="#f4f6f8">
+  <meta name="theme-color" id="themeColor" content="#f2f2f7">
   <meta name="color-scheme" content="light dark">
   <title>Serie A Live</title>
   <link rel="icon" type="image/png" sizes="32x32" href="seriea-live-v3-32.png">
@@ -60,7 +39,7 @@
       document.documentElement.style.colorScheme = theme;
 
       const dark = theme === "dark";
-      const systemColor = dark ? "#0b0f14" : "#f4f6f8";
+      const systemColor = dark ? "#101114" : "#f2f2f7";
 
       const meta = document.getElementById("themeColor");
       if (meta) meta.content = systemColor;
@@ -73,18 +52,18 @@
   </script>
   <style>
     :root{
-      --bg:#f4f6f8;
+      --bg:#f2f2f7;
       --card:#ffffff;
-      --ink:#101828;
-      --muted:#667085;
-      --line:#e4e7ec;
-      --accent:#0b63ce;
-      --accent-soft:#eaf3ff;
-      --live:#d92d20;
+      --ink:#17181d;
+      --muted:#565963;
+      --line:#e2e3eb;
+      --accent:#005ac5;
+      --accent-soft:#e9f2ff;
+      --live:#b92734;
       --green:#067647;
       --nav:#0b1220;
-      --surface-soft:#fcfcfd;
-      --surface-muted:#f9fafb;
+      --surface-soft:#f9f9fc;
+      --surface-muted:#efeff5;
       --skeleton:#e7ebf0;
       --shadow:0 5px 18px rgba(16,24,40,.06);
 
@@ -204,7 +183,7 @@
     }
     #content,
     #content *{
-      touch-action:pan-y;
+      touch-action:pan-y pinch-zoom;
     }
     html,
     body{
@@ -1308,272 +1287,10 @@
       font-size:12px;
       display:none;
     }
-    .bottom-nav-layer{
-      position:fixed !important;
-      z-index:29;
-      left:0;
-      right:0;
-      bottom:0;
-      height:calc(84px + env(safe-area-inset-bottom));
-      pointer-events:none;
-      transform:translate3d(0,0,0);
-      -webkit-transform:translate3d(0,0,0);
-      backface-visibility:hidden;
-      -webkit-backface-visibility:hidden;
-      /* Avoid forcing a separate compositing layer for the fixed wrapper:
-         Safari iOS can leave that layer behind during dynamic toolbar resize. */
-      will-change:auto;
-      overflow:visible;
-    }
-
-    /* V5.5: visual-viewport anchoring on iOS Safari.
-       JS sets the visible viewport's top and height; the bar stays at its
-       actual bottom even as Safari expands/collapses browser chrome. */
-    html.ios-nav-viewport .bottom-nav-layer{
-      top:var(--ios-nav-top,auto);
-      bottom:auto;
-    }
-
-    .bottom-nav-frost{
-      position:absolute;
-      z-index:29;
-      pointer-events:none;
-      left:max(10px,env(safe-area-inset-left));
-      right:max(10px,env(safe-area-inset-right));
-      bottom:calc(6px + env(safe-area-inset-bottom));
-      height:68px;
-      border-radius:34px;
-
-      /*
-        Separate backdrop layer:
-        Safari now blurs the page content BEFORE the actual glass bar is drawn.
-        This makes text, scores and crests behind the bar visibly lose focus.
-      */
-      background:rgba(255,255,255,.16);
-      backdrop-filter:
-        blur(20px)
-        saturate(125%)
-        brightness(105%)
-        contrast(92%);
-      -webkit-backdrop-filter:
-        blur(20px)
-        saturate(125%)
-        brightness(105%)
-        contrast(92%);
-
-      box-shadow:
-        0 9px 28px rgba(16,24,40,.08);
-    }
-
-    .bottom-nav{
-      position:absolute;
-      z-index:30;
-      pointer-events:auto;
-      left:max(12px,env(safe-area-inset-left));
-      right:max(12px,env(safe-area-inset-right));
-      bottom:calc(8px + env(safe-area-inset-bottom));
-      height:64px;
-      padding:5px;
-      display:grid;
-      grid-template-columns:repeat(3,minmax(0,1fr));
-      gap:2px;
-      overflow:hidden;
-      isolation:isolate;
-
-      /* iOS-style floating glass capsule */
-      background:
-        linear-gradient(
-          180deg,
-          rgba(255,255,255,.44) 0%,
-          rgba(250,251,252,.28) 52%,
-          rgba(246,248,250,.22) 100%
-        );
-      border:1px solid rgba(255,255,255,.56);
-      border-radius:32px;
-
-      /* iOS overscroll stability: blur stays on the frost layer only */
-      backdrop-filter:none;
-      -webkit-backdrop-filter:none;
-      transform:translate3d(0,0,0);
-      -webkit-transform:translate3d(0,0,0);
-      backface-visibility:hidden;
-      -webkit-backface-visibility:hidden;
-
-      box-shadow:
-        0 11px 32px rgba(16,24,40,.14),
-        0 2px 8px rgba(16,24,40,.06),
-        inset 0 1px 0 rgba(255,255,255,.94),
-        inset 0 -1px 0 rgba(255,255,255,.24);
-    }
-
-    /* very restrained specular reflection, like the top edge of Liquid Glass */
-    .bottom-nav::before{
-      content:"";
-      position:absolute;
-      z-index:0;
-      pointer-events:none;
-      left:10px;
-      right:10px;
-      top:1px;
-      height:46%;
-      border-radius:30px 30px 50% 50%;
-      background:
-        linear-gradient(
-          180deg,
-          rgba(255,255,255,.56),
-          rgba(255,255,255,.15) 44%,
-          transparent 100%
-        );
-      opacity:.78;
-    }
-
-    /* faint lower refraction; not a visible border */
-    .bottom-nav::after{
-      content:"";
-      position:absolute;
-      z-index:0;
-      pointer-events:none;
-      inset:1px;
-      border-radius:31px;
-      background:rgba(255,255,255,.06);
-      box-shadow:
-        inset 0 -9px 20px rgba(255,255,255,.12),
-        inset 0 0 0 .5px rgba(255,255,255,.26);
-    }
-
-    .tab{
-      appearance:none;
-      border:0;
-      background:transparent;
-      color:rgba(29,29,31,.62);
-      display:flex;
-      flex-direction:column;
-      align-items:center;
-      justify-content:center;
-      gap:2px;
-      min-width:0;
-      border-radius:27px;
-      font-size:9.5px;
-      font-weight:600;
-      letter-spacing:-.01em;
-      padding:5px 2px 4px;
-      position:relative;
-      z-index:1;
-      overflow:hidden;
-      -webkit-tap-highlight-color:transparent;
-      user-select:none;
-      transition:
-        color .20s ease,
-        transform .16s ease;
-      transform:translate3d(0,0,0);
-      -webkit-transform:translate3d(0,0,0);
-      backface-visibility:hidden;
-      -webkit-backface-visibility:hidden;
-    }
-
-    /* selected Liquid Glass lens */
-    .tab::before{
-      content:"";
-      position:absolute;
-      z-index:-1;
-      inset:0;
-      border-radius:27px;
-      opacity:0;
-      transform:scale(.88);
-      background:
-        linear-gradient(
-          180deg,
-          rgba(255,255,255,.98),
-          rgba(255,255,255,.76)
-        );
-      border:1px solid rgba(255,255,255,.98);
-      outline:1px solid rgba(60,60,67,.09);
-      outline-offset:-1px;
-      backdrop-filter:none;
-      -webkit-backdrop-filter:none;
-      box-shadow:
-        0 5px 16px rgba(16,24,40,.15),
-        0 1px 4px rgba(16,24,40,.08),
-        inset 0 1px 0 rgba(255,255,255,1),
-        inset 0 -1px 0 rgba(148,163,184,.16),
-        inset 0 0 0 .5px rgba(255,255,255,.72);
-      transition:
-        opacity .20s ease,
-        transform .22s cubic-bezier(.2,.8,.2,1);
-    }
-
-    .tab:active{
-      transform:scale(.96);
-    }
-
-    .tab .ico{
-      width:22px;
-      height:22px;
-      display:grid;
-      place-items:center;
-      line-height:1;
-      transform:translate3d(0,0,0);
-      -webkit-transform:translate3d(0,0,0);
-      backface-visibility:hidden;
-      -webkit-backface-visibility:hidden;
-      transition:
-        transform .20s cubic-bezier(.2,.8,.2,1),
-        color .20s ease;
-    }
-
-    .tab .ico i{
-      display:block;
-      font-size:22px;
-      line-height:1;
-      font-weight:400;
-    }
-
-    .tab > span{
-      position:relative;
-      z-index:2;
-    }
-
-    .tab.active{
-      /* iOS system-blue style selection tint */
-      color:#007aff;
-      text-shadow:0 1px 0 rgba(255,255,255,.72);
-    }
-
-    .tab.active::before{
-      opacity:1;
-      transform:scale(1);
-    }
-
-    .tab.active .ico{
-      transform:translateY(-.5px) scale(1.02);
-    }
-
-    @supports not ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))){
-      .bottom-nav-frost{
-        background:rgba(246,247,249,.82);
-      }
-      .bottom-nav{
-        background:rgba(246,247,249,.98);
-        border-color:rgba(208,213,221,.75);
-      }
-      .tab.active::before{
-        background:rgba(255,255,255,.88);
-      }
-    }
-
-    /* Final Dark Mode override for the floating tab bar.
-       Must come after the normal Liquid Glass definitions. */
-    
-
     @media (prefers-reduced-motion:reduce){
       #content.round-swipe-feedback-left,
       #content.round-swipe-feedback-right{
         animation:none;
-      }
-      .tab,
-      .tab::before,
-      .tab .ico{
-        transition:none;
       }
       .skeleton-block{
         animation:none;
@@ -1755,7 +1472,7 @@
     }
 
     body.match-page-open .match-page-scroll{
-      touch-action:pan-y;
+      touch-action:pan-y pinch-zoom;
     }
 
     .match-page{
@@ -2069,7 +1786,7 @@
     }
 
     body.team-sheet-open .team-sheet{
-      touch-action:pan-y;
+      touch-action:pan-y pinch-zoom;
     }
 
     .team-open{
@@ -2600,18 +2317,18 @@
     }
 
     html.theme-dark{
-      --bg:#0b0f14;
-      --card:#151a21;
-      --ink:#f2f4f7;
-      --muted:#98a2b3;
-      --line:#29313d;
-      --accent:#0a84ff;
-      --accent-soft:#102a43;
-      --live:#ff6961;
+      --bg:#101114;
+      --card:#1c1e24;
+      --ink:#f4f4f8;
+      --muted:#b0b3c1;
+      --line:#32353f;
+      --accent:#75b5ff;
+      --accent-soft:#20354e;
+      --live:#ff9b9f;
       --green:#5dd39e;
       --nav:#f2f4f7;
-      --surface-soft:#11161d;
-      --surface-muted:#121820;
+      --surface-soft:#181a20;
+      --surface-muted:#24262e;
       --skeleton:#27303b;
       --shadow:0 5px 18px rgba(0,0,0,.18);
     }
@@ -2725,108 +2442,6 @@
       color:#ffb340;
     }
 
-    /* True dark Liquid Glass bottom bar */
-    html.theme-dark .bottom-nav-frost{
-      background:rgba(5,8,12,.42);
-      backdrop-filter:
-        blur(22px)
-        saturate(125%)
-        brightness(72%)
-        contrast(108%);
-      -webkit-backdrop-filter:
-        blur(22px)
-        saturate(125%)
-        brightness(72%)
-        contrast(108%);
-      box-shadow:0 10px 30px rgba(0,0,0,.34);
-    }
-
-    html.theme-dark .bottom-nav{
-      background:
-        linear-gradient(
-          180deg,
-          rgba(46,52,61,.76) 0%,
-          rgba(28,33,41,.72) 52%,
-          rgba(20,25,32,.76) 100%
-        );
-      border-color:rgba(255,255,255,.13);
-      backdrop-filter:
-        blur(28px)
-        saturate(145%)
-        brightness(78%)
-        contrast(108%);
-      -webkit-backdrop-filter:
-        blur(28px)
-        saturate(145%)
-        brightness(78%)
-        contrast(108%);
-      box-shadow:
-        0 12px 34px rgba(0,0,0,.42),
-        0 2px 8px rgba(0,0,0,.28),
-        inset 0 1px 0 rgba(255,255,255,.15),
-        inset 0 -1px 0 rgba(255,255,255,.04);
-    }
-
-    html.theme-dark .bottom-nav::before{
-      background:
-        linear-gradient(
-          180deg,
-          rgba(255,255,255,.16),
-          rgba(255,255,255,.045) 48%,
-          transparent 100%
-        );
-      opacity:.72;
-    }
-
-    html.theme-dark .bottom-nav::after{
-      background:rgba(255,255,255,.018);
-      box-shadow:
-        inset 0 -9px 20px rgba(255,255,255,.025),
-        inset 0 0 0 .5px rgba(255,255,255,.065);
-    }
-
-    html.theme-dark .tab{
-      color:rgba(235,238,243,.54);
-    }
-
-    html.theme-dark .tab::before{
-      background:
-        linear-gradient(
-          180deg,
-          rgba(72,80,91,.94),
-          rgba(45,52,62,.90)
-        );
-      border-color:rgba(255,255,255,.12);
-      outline-color:rgba(255,255,255,.035);
-      backdrop-filter:blur(18px) saturate(135%) brightness(92%);
-      -webkit-backdrop-filter:blur(18px) saturate(135%) brightness(92%);
-      box-shadow:
-        0 5px 16px rgba(0,0,0,.34),
-        0 1px 4px rgba(0,0,0,.26),
-        inset 0 1px 0 rgba(255,255,255,.13),
-        inset 0 -1px 0 rgba(255,255,255,.025),
-        inset 0 0 0 .5px rgba(255,255,255,.055);
-    }
-
-    html.theme-dark .tab.active{
-      color:#0a84ff;
-      text-shadow:none;
-    }
-
-    @supports not ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))){
-      html.theme-dark .bottom-nav-frost{
-        background:rgba(17,22,28,.96);
-      }
-      html.theme-dark .bottom-nav{
-        background:rgba(24,30,38,.98);
-        border-color:rgba(255,255,255,.12);
-      }
-      html.theme-dark .tab.active::before{
-        background:rgba(55,63,74,.96);
-      }
-    }
-
-
     /* =========================================================
        V3.6.17 — TYPOGRAPHY +2px
        Text only. Scores, icons and logos remain unchanged.
@@ -2881,7 +2496,6 @@
     .error{font-size:14px}
     .footnote{font-size:12px}
 
-    .tab{font-size:11.5px}
 
     .match-page-toolbar-title{font-size:12px}
     .match-page-team-name{font-size:15px}
@@ -3117,6 +2731,609 @@
     .lineup-player.away .lineup-fanta-star{margin-left:0;margin-right:4px}
     html.theme-dark .lineup-fanta-star{color:#f2c45b}
 
+
+    /* Layout per la web app installata */
+    :root{
+      --app-gutter:clamp(14px,4.6vw,22px);
+      --ui-radius-card:20px;
+      --ui-radius-control:14px;
+      --app-bar:rgba(242,242,247,.88);
+      --app-tabs:rgba(255,255,255,.92);
+      --app-tab-shadow:0 6px 24px rgba(27,32,49,.16);
+      --live-surface:#fff5f5;
+      --live-border:#f0d1d1;
+      --ui-card-shadow:0 2px 6px rgba(29,34,48,.035);
+      --tab-height:60px;
+      --tab-gap:8px;
+    }
+
+    html.theme-dark{
+      --app-bar:rgba(16,17,20,.89);
+      --app-tabs:rgba(31,32,38,.94);
+      --app-tab-shadow:0 8px 26px rgba(0,0,0,.42);
+      --live-surface:#2a1d23;
+      --live-border:#57303b;
+      --ui-card-shadow:0 2px 8px rgba(0,0,0,.16);
+    }
+
+    html{-webkit-text-size-adjust:auto}
+    body{padding-bottom:calc(var(--tab-height) + 2 * var(--tab-gap) + env(safe-area-inset-bottom))}
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible{
+      outline:2px solid var(--accent);
+      outline-offset:2px;
+    }
+
+    .top, html.theme-dark .top{
+      padding-top:env(safe-area-inset-top);
+      background:var(--app-bar);
+      border-bottom:1px solid var(--line);
+      -webkit-backdrop-filter:blur(18px) saturate(145%);
+      backdrop-filter:blur(18px) saturate(145%);
+    }
+
+    .top > header, main{
+      padding-left:max(var(--app-gutter),env(safe-area-inset-left));
+      padding-right:max(var(--app-gutter),env(safe-area-inset-right));
+    }
+
+    .top > header{
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      column-gap:12px;
+      row-gap:4px;
+      padding-top:10px;
+      padding-bottom:12px;
+    }
+
+    h1{
+      font-size:clamp(1.75rem,7.8vw,2.25rem);
+      line-height:1.04;
+      letter-spacing:-.043em;
+      font-weight:750;
+      overflow-wrap:anywhere;
+    }
+
+    .header-actions{justify-self:end;gap:8px}
+    .header-actions .refresh-btn,
+    html.theme-dark .header-actions .refresh-btn{
+      width:44px;
+      height:44px;
+      flex:0 0 44px;
+      border:1px solid var(--line);
+      border-radius:50%;
+      background:var(--card);
+      color:var(--accent);
+      box-shadow:none;
+    }
+
+    .header-actions .refresh-btn:active,
+    html.theme-dark .header-actions .refresh-btn:active{background:var(--accent-soft)}
+    .season{margin:0;font-size:.875rem;line-height:1.3}
+    .updated, html.theme-dark .updated{
+      justify-self:end;
+      min-height:0;
+      padding:0;
+      border:0;
+      background:none;
+      color:var(--muted);
+      font-size:.75rem;
+      font-weight:500;
+      line-height:1.3;
+      font-variant-numeric:tabular-nums;
+    }
+    .updated::before{content:none}
+
+    main{padding-top:16px}
+    .round-nav{
+      grid-template-columns:44px minmax(0,1fr) 44px;
+      gap:10px;
+      padding:5px;
+      margin-bottom:22px;
+      border:1px solid var(--line);
+      border-radius:18px;
+      background:var(--card);
+    }
+
+    .round-btn, .round-center, .today-btn{
+      border:0;
+      box-shadow:none;
+      border-radius:var(--ui-radius-control);
+    }
+
+    .round-btn, .today-btn{background:var(--accent-soft);color:var(--accent)}
+    .round-btn{min-height:44px;font-size:1.65rem;line-height:1}
+    .round-btn:disabled{opacity:.42}
+    .round-center{
+      min-height:44px;
+      background:none;
+      font-size:1.125rem;
+      font-weight:700;
+      letter-spacing:-.025em;
+    }
+    .today-wrap{margin:-10px 0 18px}
+    .today-btn{min-height:44px;font-size:.875rem}
+
+    .match-section-title{
+      margin:22px 2px 9px;
+      color:var(--ink);
+      font-size:1.25rem;
+      line-height:1.2;
+      font-weight:700;
+      letter-spacing:-.025em;
+    }
+
+    .match-section-title.is-live{
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .match-section-title.is-live::before{
+      content:"";
+      width:8px;
+      height:8px;
+      flex:0 0 8px;
+      border-radius:50%;
+      background:var(--live);
+    }
+
+    .date-label{
+      margin:15px 3px 7px;
+      font-size:.8125rem;
+      font-weight:650;
+      line-height:1.25;
+      text-transform:none;
+      letter-spacing:0;
+    }
+    .match-section-title + .date-label{margin-top:5px}
+
+    .match{margin-bottom:10px}
+    .match.live, html.theme-dark .match.live{
+      border-color:var(--live-border);
+      background:linear-gradient(180deg,var(--live-surface),var(--card) 80%);
+    }
+
+    .match-main{
+      grid-template-columns:minmax(0,1fr) clamp(72px,23vw,104px) minmax(0,1fr);
+      gap:4px;
+      padding:14px 8px 11px;
+    }
+    .match .team{
+      width:100%;
+      min-height:60px;
+      gap:6px;
+      padding:0 2px;
+      justify-content:center;
+      font-size:clamp(.75rem,3.55vw,.875rem);
+      font-weight:650;
+    }
+
+    .match .team img{width:40px;height:40px}
+    .match .team-name{
+      white-space:normal;
+      overflow-wrap:anywhere;
+      text-overflow:clip;
+    }
+
+    .match .score, .match .ko{font-variant-numeric:tabular-nums}
+    .match .score{font-size:clamp(1.65rem,7.8vw,2.15rem);font-weight:750}
+    .match .ko{font-size:clamp(1.25rem,6.1vw,1.625rem);font-weight:700;letter-spacing:-.035em}
+
+    .status, html.theme-dark .status{
+      max-width:100%;
+      background:var(--surface-muted);
+      font-size:.6875rem;
+      font-weight:650;
+      text-transform:none;
+      letter-spacing:0;
+    }
+    .match.pre .status{background:var(--accent-soft);color:var(--accent)}
+    .match .status.done{background:var(--surface-muted);color:var(--muted)}
+    .match .status.live,
+    html.theme-dark .match .status.live{background:var(--live-surface);color:var(--live)}
+
+    .match .events-toggle{
+      min-height:44px;
+      color:var(--accent);
+      font-size:.8125rem;
+      font-weight:650;
+    }
+    .match .events-toggle::after{
+      content:"";
+      width:5px;
+      height:5px;
+      margin-left:3px;
+      border:solid currentColor;
+      border-width:0 1.5px 1.5px 0;
+      transform:rotate(-45deg);
+    }
+
+    .footnote{color:var(--muted);font-size:.75rem}
+
+    .bottom-nav-layer{
+      position:fixed;
+      z-index:29;
+      left:max(14px,env(safe-area-inset-left));
+      right:max(14px,env(safe-area-inset-right));
+      bottom:calc(var(--tab-gap) + env(safe-area-inset-bottom));
+      pointer-events:none;
+    }
+
+    .bottom-nav{
+      width:100%;
+      max-width:440px;
+      min-height:var(--tab-height);
+      margin:0 auto;
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:3px;
+      padding:4px;
+      border:1px solid var(--line);
+      border-radius:26px;
+      background:var(--app-tabs);
+      box-shadow:var(--app-tab-shadow);
+      -webkit-backdrop-filter:blur(20px) saturate(155%);
+      backdrop-filter:blur(20px) saturate(155%);
+      pointer-events:auto;
+    }
+
+    .tab{
+      appearance:none;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      min-width:0;
+      min-height:48px;
+      gap:3px;
+      padding:4px 2px;
+      border:0;
+      border-radius:21px;
+      background:transparent;
+      color:var(--muted);
+      font-size:.6875rem;
+      line-height:1.15;
+      font-weight:650;
+      text-align:center;
+      overflow-wrap:anywhere;
+      -webkit-tap-highlight-color:transparent;
+      cursor:pointer;
+    }
+
+    .tab .ico{display:grid;place-items:center;width:22px;height:22px}
+    .tab .ico i{font-size:21px;line-height:1}
+    .tab.active{background:var(--accent-soft);color:var(--accent)}
+    .tab:active{background:var(--surface-muted)}
+
+
+    /* Statistiche, Fanta e schede di dettaglio */
+    .section-title {
+      margin: 0 2px 12px;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -.025em;
+    }
+
+    .stats-switch,
+    .match-page .detail-tabs,
+    html.theme-dark .match-page .detail-tabs {
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: var(--ui-radius-control);
+      background: var(--surface-muted);
+      box-shadow: none;
+    }
+
+    .stats-switch { margin: 0 0 18px; }
+
+    .stats-switch button,
+    .match-page .detail-tab {
+      min-width: 0;
+      min-height: 44px;
+      padding: 7px 3px;
+      border-radius: calc(var(--ui-radius-control) - 4px);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0;
+    }
+
+    .match-page .detail-tab { font-size: clamp(11px, 3.2vw, 13px); }
+
+    .stats-switch button.active,
+    .match-page .detail-tab.active,
+    html.theme-dark .match-page .detail-tab.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px var(--line);
+    }
+
+    .stats-switch button:focus-visible,
+    .match-page .detail-tab:focus-visible,
+    .match-page-close:focus-visible,
+    .team-sheet-close:focus-visible,
+    .fanta-card button:focus-visible,
+    .fanta-role-select:focus-visible,
+    .fanta-import-label:focus-within,
+    .stand-row button.club:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .table-card,
+    html.theme-dark .table-card {
+      border-color: var(--line);
+      border-radius: var(--ui-radius-card);
+      background: var(--card);
+      box-shadow: none;
+    }
+
+    .stand-title-wrap { margin: 0 2px 12px; }
+
+    .stand-head,
+    .stand-row {
+      grid-template-columns:
+        clamp(18px, 5.65vw, 22px)
+        minmax(0, 1fr)
+        repeat(4, clamp(20px, 6.15vw, 24px))
+        clamp(26px, 7.7vw, 30px)
+        clamp(26px, 8.2vw, 32px);
+      column-gap: 2px;
+      padding-inline: clamp(7px, 2.4vw, 10px);
+    }
+
+    .stand-head,
+    html.theme-dark .stand-head {
+      min-height: 38px;
+      border-bottom-color: var(--line);
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .01em;
+    }
+
+    .stand-head > :not(:nth-child(2)) { text-align: center; }
+
+    .stand-row,
+    html.theme-dark .stand-row {
+      min-height: 52px;
+      padding-block: 3px;
+      border-bottom-color: var(--line);
+    }
+
+    html.theme-dark .stand-row { background-color: var(--card); }
+
+    .stand-row button.club.team-open {
+      min-width: 0;
+      min-height: 44px;
+      gap: clamp(5px, 1.9vw, 8px);
+      font-size: clamp(14px, 3.85vw, 15px);
+      cursor: pointer;
+    }
+
+    .stand-row .num { font-size: clamp(12px, 3.6vw, 14px); white-space: nowrap; }
+    .stand-row .pos,
+    .stand-row .pts { font-size: clamp(14px, 4.1vw, 16px); }
+    .stand-row .pts { font-weight: 700; }
+
+    .stand-legend,
+    html.theme-dark .stand-legend {
+      padding: 12px;
+      border-top-color: var(--line);
+      background: var(--card);
+      color: var(--muted);
+    }
+
+    .leader-row {
+      min-height: 54px;
+      padding-inline: 12px;
+      border-bottom-color: var(--line);
+    }
+
+    .leader-row .rank { color: var(--muted); font-weight: 600; }
+    .leader-row .leader-value { color: var(--ink); font-weight: 700; }
+
+    .fanta-intro { margin: 0 2px 16px; font-size: 14px; }
+
+    .fanta-card {
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: none;
+    }
+
+    .fanta-card .section-title { font-size: 17px; letter-spacing: -.01em; }
+
+    .fanta-search {
+      min-height: 48px;
+      padding: 10px 12px;
+      background: var(--surface-muted);
+    }
+
+    .fanta-search:focus {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .fanta-row {
+      gap: 8px;
+      min-height: 58px;
+      padding-block: 6px;
+      border-bottom-width: .5px;
+    }
+
+    .fanta-person strong { font-size: 15px; font-weight: 600; }
+    .fanta-role-title { margin: 17px 0 3px; color: var(--muted); font-weight: 600; }
+    .fanta-caption, .fanta-empty { font-size: 13px; }
+
+    .fanta-action,
+    .fanta-role-select,
+    .fanta-tools button,
+    .fanta-import-label {
+      min-height: 44px;
+      border-radius: var(--ui-radius-control);
+    }
+
+    .fanta-action {
+      min-width: 44px;
+      padding: 8px 10px;
+      border-color: transparent;
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .fanta-action.remove { background: var(--surface-muted); }
+    .fanta-role-select { min-width: 44px; }
+    .fanta-tools { gap: 8px; margin-top: 14px; }
+    .fanta-tools button, .fanta-import-label { flex: 1 1 115px; font-size: 13px; font-weight: 600; }
+    .fanta-import-label { position: relative; }
+
+    .fanta-import-label input {
+      display: block;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .match-page,
+    .team-sheet-backdrop {
+      --sheet-padding-left: max(var(--app-gutter, 18px), env(safe-area-inset-left));
+      --sheet-padding-right: max(var(--app-gutter, 18px), env(safe-area-inset-right));
+      background: rgba(0, 0, 0, .28);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+    }
+
+    html.theme-dark .match-page,
+    html.theme-dark .team-sheet-backdrop { background: rgba(0, 0, 0, .48); }
+
+    .match-page-shell,
+    .team-sheet {
+      border-radius: 28px 28px 0 0;
+      background: var(--bg);
+      box-shadow: 0 -12px 40px rgba(0, 0, 0, .16);
+    }
+
+    .match-page-shell {
+      height: min(900px, calc(100dvh - max(24px, env(safe-area-inset-top))));
+    }
+
+    .match-page-toolbar,
+    html.theme-dark .match-page-toolbar {
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      padding: 19px var(--sheet-padding-right) 6px var(--sheet-padding-left);
+      background: var(--bg);
+    }
+
+    .match-page-toolbar-title {
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .match-page-close,
+    .team-sheet-close {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--surface-muted);
+      box-shadow: none;
+      cursor: pointer;
+    }
+
+    .match-page-scroll,
+    .match-page .match-details { background: var(--bg); }
+
+    .match-page-summary {
+      margin: 6px var(--sheet-padding-right) 4px var(--sheet-padding-left);
+      padding: 18px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--ui-radius-card);
+    }
+
+    .match-page-team-name { font-weight: 700; }
+    .match-page-score { font-weight: 750; }
+
+    .match-page .match-details {
+      padding: 10px var(--sheet-padding-right) calc(22px + env(safe-area-inset-bottom)) var(--sheet-padding-left);
+    }
+
+    .match-page .detail-panel,
+    html.theme-dark .match-page .detail-panel {
+      margin-top: 12px;
+      border-radius: var(--ui-radius-card);
+      background: var(--card);
+    }
+
+    .team-sheet {
+      max-height: min(82dvh, 720px);
+      padding-inline: var(--sheet-padding-left) var(--sheet-padding-right);
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+
+    .team-sheet-top {
+      grid-template-columns: 48px minmax(0, 1fr) 44px;
+      padding-block: 5px 16px;
+    }
+
+    .team-sheet-name { font-weight: 700; }
+    .team-sheet-meta { text-transform: none; letter-spacing: 0; font-weight: 500; }
+    .team-sheet-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .team-sheet-stat,
+    .team-fixture,
+    html.theme-dark .team-sheet-stat,
+    html.theme-dark .team-fixture {
+      border-radius: var(--ui-radius-control);
+      background: var(--card);
+    }
+
+    .team-sheet-stat-value,
+    .team-fixture-main { font-weight: 700; }
+    .team-sheet-section { margin-top: 9px; padding-top: 15px; }
+    .team-sheet-section-title { letter-spacing: .03em; font-weight: 600; }
+
+    .team-fixture-label,
+    .team-fixture-opponent span {
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .team-fixture-opponent span { font-size: 12px; font-weight: 600; }
+
+    @media (max-width: 360px) {
+      .match-page-summary { grid-template-columns: minmax(0, 1fr) 78px minmax(0, 1fr); gap: 7px; }
+      .match-page-status { max-width: 100%; padding-inline: 6px; font-size: 10px; }
+      .team-sheet-stats, .team-fixtures { gap: 5px; }
+    }
+
+    @media (min-width: 650px) {
+      .stand-head,
+      .stand-row {
+        grid-template-columns: 32px minmax(0, 1fr) repeat(4, 36px) 42px 44px;
+        column-gap: 8px;
+        padding-inline: 14px;
+      }
+
+      .match-page-shell, .team-sheet { border-radius: 28px; }
+      .match-page-shell { height: min(92dvh, 900px); }
+      .team-sheet { max-height: min(80dvh, 720px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .match-page-shell { animation: none; }
+    }
+
   </style>
   <link
     rel="stylesheet"
@@ -3126,12 +3343,8 @@
 <body>
   <div class="top">
     <header>
-      <div>
-        <h1>Serie A Live</h1>
-        <div class="season" id="seasonLabel">Serie A</div>
-      </div>
+      <h1>Serie A Live</h1>
       <div class="header-actions">
-        <div class="updated" id="updated">—</div>
         <button class="refresh-btn theme-btn" id="themeBtn" type="button" aria-label="Attiva modalità scura" title="Tema">
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
         </button>
@@ -3139,6 +3352,8 @@
           <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
         </button>
       </div>
+      <div class="season" id="seasonLabel">Serie A</div>
+      <div class="updated" id="updated">—</div>
     </header>
   </div>
 
@@ -3198,53 +3413,19 @@
   </div>
 
 
-  <script>
-    /* V5.5 — keep the floating tab bar anchored to the *visible* viewport
-       on Safari iOS while browser toolbars expand or collapse on scroll.
-       Does not affect page scrolling, text zoom or the nav appearance. */
-    (() => {
-      if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) return;
-      const vv = window.visualViewport;
-      const nav = document.getElementById('bottomNavLayer');
-      if (!vv || !nav) return;
-      document.documentElement.classList.add('ios-nav-viewport');
-      let scheduled = false;
-      const position = () => {
-        scheduled = false;
-        const navHeight = nav.getBoundingClientRect().height;
-        const top = vv.offsetTop + vv.height - navHeight;
-        if (!Number.isFinite(top)) return;
-        document.documentElement.style.setProperty('--ios-nav-top', `${Math.round(top * 100) / 100}px`);
-      };
-      const schedule = () => {
-        if (scheduled) return;
-        scheduled = true;
-        requestAnimationFrame(position);
-      };
-      vv.addEventListener('resize', schedule, {passive:true});
-      vv.addEventListener('scroll', schedule, {passive:true});
-      window.addEventListener('resize', schedule, {passive:true});
-      window.addEventListener('scroll', schedule, {passive:true});
-      window.addEventListener('pageshow', schedule);
-      schedule();
-    })();
-  </script>
-
   <div class="bottom-nav-layer" id="bottomNavLayer">
-    <div class="bottom-nav-frost" aria-hidden="true"></div>
-
     <nav class="bottom-nav" aria-label="Navigazione principale">
-    <button class="tab active" data-tab="matches">
+    <button class="tab active" data-tab="matches" type="button" aria-current="page">
       <span class="ico" aria-hidden="true"><i class="ph ph-soccer-ball"></i></span>
-      <span>PARTITE</span>
+      <span>Partite</span>
     </button>
-    <button class="tab" data-tab="stats">
+    <button class="tab" data-tab="stats" type="button">
       <span class="ico" aria-hidden="true"><i class="ph ph-chart-bar"></i></span>
-      <span>STATISTICHE</span>
+      <span>Statistiche</span>
     </button>
-    <button class="tab" data-tab="fanta">
+    <button class="tab" data-tab="fanta" type="button">
       <span class="ico" aria-hidden="true"><i class="ph ph-star"></i></span>
-      <span>FANTA</span>
+      <span>Fanta</span>
     </button>
     </nav>
   </div>
@@ -3293,6 +3474,7 @@
   let seasonStartDate = null;
   let seasonEndDate = null;
   let seasonHydrationTimer = null;
+  let roundRefreshInFlight = false;
   let calendarRoundByDate = new Map();
   // Solo le date ESPN caricate con successo. Non cambia lo stato dell'interfaccia.
   const loadedCalendarDays = new Set();
@@ -3571,7 +3753,7 @@
 
   function syncIOSSystemChrome(theme){
     const dark = theme === "dark";
-    const systemColor = dark ? "#0b0f14" : "#f4f6f8";
+    const systemColor = dark ? "#101114" : "#f2f2f7";
     const statusStyle = dark ? "black" : "default";
 
     const sync = ()=>{
@@ -4136,33 +4318,52 @@
     return Number.isFinite(key) ? key : null;
   }
 
-  function detectCurrentRound(){
+  function detectCurrentRound(now=new Date()){
     const nums = Object.keys(rounds).map(Number).sort((a,b)=>a-b);
     if(!nums.length) return 1;
 
-    // A live round always wins.
-    const live = nums.find(n => rounds[n].some(e => stateOf(e) === "live"));
+    const live = nums.find(n=>rounds[n].some(event=>stateOf(event) === "live"));
     if(live) return live;
 
-    // The new matchday becomes current at 00:00 Italian time on the
-    // calendar day of its first scheduled fixture, not at kickoff.
-    const todayKey = italyCalendarDayKey(new Date());
-    let latestCurrent = nums[0];
+    const today = italyCalendarDayKey(now);
+    let latest = nums[0];
+    let lastDay = null;
 
     for(const n of nums){
-      const dayKeys = rounds[n]
-        .map(e => italyCalendarDayKey(e?.date))
+      const days = rounds[n]
+        .map(event=>event?.date ? italyCalendarDayKey(event.date) : null)
         .filter(Number.isFinite);
-
-      if(!dayKeys.length) continue;
-
-      const firstDay = Math.min(...dayKeys);
-      if(Number.isFinite(todayKey) && firstDay <= todayKey){
-        latestCurrent = n;
+      if(days.length && Math.min(...days) <= today){
+        latest = n;
+        lastDay = Math.max(...days);
       }
     }
 
-    return latestCurrent;
+    const next = latest + 1;
+    if(lastDay === null || lastDay >= today || !rounds[next]?.length) return latest;
+
+    const fixtures = rounds[latest];
+    const settled = fixtures.every(event=>
+      stateOf(event) === "done" ||
+      /^STATUS_(POSTPONED|CANCELED|CANCELLED|ABANDONED)$/.test(event?.status?.type?.name || "")
+    );
+    if(!settled) return latest;
+
+    // Una risposta parziale non chiude una giornata se ESPN indica altre date.
+    const usesCalendarRound = fixtures.some(event=>{
+      const date = new Date(event.date);
+      return Number.isFinite(date.getTime()) &&
+        calendarRoundByDate.get(fmtDateKey(date)) === latest;
+    });
+    if(usesCalendarRound){
+      for(const [key, round] of calendarRoundByDate){
+        if(round === latest && (Number(key) >= today || !loadedCalendarDays.has(key))){
+          return latest;
+        }
+      }
+    }
+
+    return next;
   }
 
   function syncCurrentRoundFromClock(){
@@ -4256,6 +4457,7 @@
 
       const previousCurrent = currentRound;
       const previousSelected = selectedRound;
+      const hadSelectedFixtures = Boolean(rounds[previousSelected]?.length);
       const wasOnCurrentRound =
         Number(previousSelected) === Number(previousCurrent);
 
@@ -4269,6 +4471,10 @@
         selectedRound = previousSelected;
       }else{
         selectedRound = currentRound;
+      }
+
+      if(activeTab === "matches" && (!hadSelectedFixtures || selectedRound !== previousSelected)){
+        renderMatches().catch(()=>{});
       }
 
       seasonCalendarLoaded = days.every(day=>loadedCalendarDays.has(day));
@@ -7577,21 +7783,27 @@
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
     const today = selectedRound !== currentRound
-      ? `<div class="today-wrap"><button class="today-btn" id="todayBtn">TORNA ALLA GIORNATA CORRENTE</button></div>`
+      ? `<div class="today-wrap"><button class="today-btn" id="todayBtn">Torna alla giornata corrente</button></div>`
       : "";
 
     let html = `<div class="round-nav">
       <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
-      <div class="round-center">GIORNATA ${selectedRound}</div>
+      <div class="round-center">Giornata ${selectedRound}</div>
       <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
     </div>${today}`;
 
-    html += liveModels.map(matchHtml).join("");
-    html += matchDateGroupsHtml(scheduledModels);
-    if(finishedModels.length && (liveModels.length || scheduledModels.length)){
-      html += `<h2 class="date-label">Partite concluse</h2>`;
+    if(liveModels.length){
+      html += `<h2 class="match-section-title is-live">In diretta</h2>`;
+      html += liveModels.map(matchHtml).join("");
     }
-    html += matchDateGroupsHtml(finishedModels);
+    if(scheduledModels.length){
+      html += `<h2 class="match-section-title">Da giocare</h2>`;
+      html += matchDateGroupsHtml(scheduledModels);
+    }
+    if(finishedModels.length){
+      html += `<h2 class="match-section-title">Partite concluse</h2>`;
+      html += matchDateGroupsHtml(finishedModels);
+    }
     if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
 
     content.innerHTML = html;
@@ -8724,8 +8936,11 @@ document.querySelectorAll(".tab").forEach(btn=>{
       // align "current round" before rendering the newly selected tab.
       syncCurrentRoundFromClock();
 
-      document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
-      btn.classList.add("active");
+      document.querySelectorAll(".tab").forEach(tab=>{
+        tab.classList.toggle("active",tab === btn);
+        if(tab === btn) tab.setAttribute("aria-current","page");
+        else tab.removeAttribute("aria-current");
+      });
       activeTab = nextTab;
       renderActive();
       window.scrollTo({top:0,behavior:"smooth"});
@@ -8813,53 +9028,32 @@ document.querySelectorAll(".tab").forEach(btn=>{
   refreshBtn.addEventListener("click",manualRefresh);
 
   async function refreshCurrentRound(){
-    const previousCurrent = currentRound;
-    const wasWatchingCurrentMatches =
-      activeTab === "matches" &&
-      Number(selectedRound) === Number(previousCurrent);
-
-    const roundChanged = syncCurrentRoundFromClock();
-
-    if(roundChanged && wasWatchingCurrentMatches){
-      selectedRound = currentRound;
-      await renderMatches();
-
-      if(matchPageOpenId){
-        await refreshOpenMatchPage();
-      }
-    }
-
-    const watchingMatches =
-      activeTab === "matches" &&
-      selectedRound === currentRound;
-
-    const watchingStandings =
-      activeTab === "stats" && activeStatsTab === "standings";
-
-    if(!watchingMatches && !watchingStandings) return;
-
-    const evs = rounds[currentRound] || [];
-    if(!evs.length) return;
-
-    // On CLASSIFICA we only poll near kickoff / while a match can be live.
-    // Outside that window the official table is static and no network work is needed.
-    if(
-      watchingStandings &&
-      !liveSerieAEvents().length &&
-      !roundIsNearKickoff(currentRound)
-    ){
-      return;
-    }
+    if(document.hidden || roundRefreshInFlight) return;
+    roundRefreshInFlight = true;
 
     try{
+      const wasWatchingCurrentMatches =
+        activeTab === "matches" && Number(selectedRound) === Number(currentRound);
+
+      if(syncCurrentRoundFromClock() && wasWatchingCurrentMatches){
+        await renderMatches();
+      }
+
+      const watchingMatches = activeTab === "matches" && selectedRound === currentRound;
+      const watchingStandings = activeTab === "stats" && activeStatsTab === "standings";
+
+      if(!watchingMatches && !watchingStandings) return;
+      if(!rounds[currentRound]?.length) return;
+
       const hadLive = liveSerieAEvents().length > 0;
+      if(watchingStandings && !hadLive && !roundIsNearKickoff(currentRound)) return;
 
-      await refreshRoundFromEspn(currentRound);
+      const refreshedRound = currentRound;
+      await refreshRoundFromEspn(refreshedRound);
+      syncCurrentRoundFromClock();
 
-      const hasLive = liveSerieAEvents().length > 0;
-
-      if(watchingMatches){
-        for(const e of rounds[currentRound] || []){
+      if(activeTab === "matches" && selectedRound === currentRound){
+        for(const e of rounds[refreshedRound] || []){
           if(stateOf(e)!=="done"){
             matchDetailsCache.delete(e.id);
             summaryCache.delete(e.id);
@@ -8881,13 +9075,17 @@ document.querySelectorAll(".tab").forEach(btn=>{
       //
       // As soon as the last live match finishes, force one fresh official
       // standings fetch so the projection disappears cleanly.
-      if(hadLive && !hasLive){
+      if(hadLive && !liveSerieAEvents().length){
         standingsCache = null;
         standingsBaseFetchedAt = 0;
       }
 
-      await renderStandings({skipRoundRefresh:true});
-    }catch(_){}
+      if(activeTab === "stats" && activeStatsTab === "standings"){
+        await renderStandings({skipRoundRefresh:true});
+      }
+    }catch(_){}finally{
+      roundRefreshInFlight = false;
+    }
   }
 
   async function start(){
@@ -8925,13 +9123,15 @@ document.querySelectorAll(".tab").forEach(btn=>{
 
       await renderMatches();
       setInterval(refreshCurrentRound,REFRESH_MS);
+      document.addEventListener("visibilitychange",()=>{
+        if(!document.hidden) refreshCurrentRound();
+      });
     }catch(e){
       showError("Non riesco a collegarmi ai dati di Serie A.");
       content.innerHTML = `<div class="message">Impossibile caricare la stagione. Riprova tra poco.</div>`;
     }
   }
 
-  // V3.6.18 — current round starts at 00:00 Europe/Rome on first fixture day.
   // V3.6.20 — standings team names forced to exact PARTITE typography.
   // V3.6.21 — unified font family and standardized font-weight scale app-wide.
   start();
