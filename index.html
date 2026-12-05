@@ -7315,16 +7315,19 @@
     </article>`;
   }
 
-  function matchDisplayOrder(a,b){
-    const aLive = a?.status === "live";
-    const bLive = b?.status === "live";
+  function matchDateGroupsHtml(matches){
+    const groups = new Map();
+    for(const match of matches){
+      const day = new Date(match.date).toLocaleDateString("it-IT");
+      if(!groups.has(day)){
+        groups.set(day,{label:dateLabel(match.date),matches:[]});
+      }
+      groups.get(day).matches.push(match);
+    }
 
-    // LIVE and halftime always float to the top.
-    // Among live matches, preserve normal kickoff order.
-    if(aLive !== bLive) return aLive ? -1 : 1;
-
-    // Everything else follows the original chronological order.
-    return new Date(a.date) - new Date(b.date);
+    return [...groups.values()].map(({label,matches})=>
+      `<div class="date-label">${esc(label)}</div>${matches.map(matchHtml).join("")}`
+    ).join("");
   }
 
   function resetMatchDetailsAfterRefresh(){
@@ -7565,23 +7568,11 @@
       return;
     }
 
-    // Promote ONLY the individual matches that are actually live.
-    // Date grouping happens afterwards for non-live fixtures, so a live
-    // Sunday match cannot drag later Sunday fixtures to the top.
-    const liveModels = models
-      .filter(m=>m.status === "live")
-      .sort((a,b)=>new Date(a.date)-new Date(b.date));
-
-    const normalModels = models
-      .filter(m=>m.status !== "live")
-      .sort((a,b)=>new Date(a.date)-new Date(b.date));
-
-    const grouped = new Map();
-    for(const m of normalModels){
-      const key = new Date(m.date).toLocaleDateString("it-IT");
-      if(!grouped.has(key)) grouped.set(key,{label:dateLabel(m.date),matches:[]});
-      grouped.get(key).matches.push(m);
-    }
+    // Ordine di calcio d'inizio all'interno di ciascuno stato.
+    models.sort((a,b)=>new Date(a.date)-new Date(b.date));
+    const liveModels = models.filter(match=>match.status === "live");
+    const scheduledModels = models.filter(match=>match.status === "pre");
+    const finishedModels = models.filter(match=>match.status === "done");
 
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
@@ -7595,16 +7586,12 @@
       <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
     </div>${today}`;
 
-    // LIVE cards are temporarily shown first, individually.
-    if(liveModels.length){
-      html += liveModels.map(matchHtml).join("");
+    html += liveModels.map(matchHtml).join("");
+    html += matchDateGroupsHtml(scheduledModels);
+    if(finishedModels.length && (liveModels.length || scheduledModels.length)){
+      html += `<h2 class="date-label">Partite concluse</h2>`;
     }
-
-    // Every non-live match keeps the normal chronological/date grouping.
-    for(const group of grouped.values()){
-      html += `<div class="date-label">${esc(group.label)}</div>`;
-      html += group.matches.map(matchHtml).join("");
-    }
+    html += matchDateGroupsHtml(finishedModels);
     if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
 
     content.innerHTML = html;
