@@ -1570,9 +1570,13 @@
       line-height:1;
     }
 
-    .match-page-toolbar-spacer{
-      width:34px;
-      height:34px;
+    .match-page-push{justify-self:start}
+    .match-page-push[hidden],.match-page-push-message[hidden]{display:none}
+    .match-page-push[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+    .match-page-push:disabled{opacity:.55}
+    .match-page-push-message{
+      margin:0;padding:4px 16px 8px;color:var(--muted);
+      font-size:.75rem;text-align:center;
     }
 
     .match-page-scroll{
@@ -3927,7 +3931,12 @@
   >
     <section class="match-page-shell">
       <div class="match-page-toolbar">
-        <div class="match-page-toolbar-spacer" aria-hidden="true"></div>
+        <div>
+          <button class="match-page-close match-page-push" id="matchPushButton" type="button"
+            aria-label="Attiva notifiche Gol e Finale" aria-pressed="false" hidden>
+            <i class="ph ph-bell" aria-hidden="true"></i>
+          </button>
+        </div>
 
         <div class="match-page-toolbar-title" id="matchPageTitle">
           Dettagli partita
@@ -3943,6 +3952,7 @@
         </button>
       </div>
 
+      <p class="match-page-push-message" id="matchPushMessage" role="status" hidden></p>
       <div class="match-page-scroll" id="matchPageScroll">
         <div id="matchPageContent"></div>
       </div>
@@ -3981,6 +3991,7 @@
     </nav>
   </div>
 
+<script src="push.js"></script>
 <script>
 (() => {
   "use strict";
@@ -7828,6 +7839,7 @@
   function renderMatchPageModel(m,{loading=false}={}){
     if(!m || !matchPageContent) return;
 
+    window.serieAMatchPush?.(m);
     const id = String(m.id);
     const defaultTab = m.status === "pre" ? "formations" : "events";
     const activeDetailTab = matchDetailTabs.get(id) || defaultTab;
@@ -7919,6 +7931,7 @@
     matchPageRequestToken++;
     matchPageOpenId = "";
     matchPageModel = null;
+    window.serieAMatchPush?.(null);
 
     if(matchPage){
       matchPage.hidden = true;
@@ -9705,6 +9718,15 @@ document.querySelectorAll(".tab").forEach(btn=>{
       selectedRound = currentRound;
 
       await renderMatches();
+
+      const requestedMatch = new URL(window.location.href);
+      const matchId = requestedMatch.searchParams.get("match");
+      if(matchId && /^\d{1,20}$/.test(matchId) && findMatchEventById(matchId)){
+        requestedMatch.searchParams.delete("match");
+        window.history.replaceState(window.history.state,"",requestedMatch);
+        await openMatchPage(matchId);
+      }
+
       setInterval(refreshCurrentRound,REFRESH_MS);
       document.addEventListener("visibilitychange",()=>{
         if(!document.hidden) refreshCurrentRound();
