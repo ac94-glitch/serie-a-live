@@ -5498,11 +5498,17 @@
       };
     }
 
-    const side = specialSide(play,ev,homeId);
+    const txt = playText(play);
+    // ESPN can attribute the foul to the defender's team. The "Penalty <team>"
+    // text identifies the team that actually receives the penalty.
+    const awardedTeam = kind === "penaltyawarded"
+      ? txt.match(/^Penalty\s+([^.!?]+)[.!?]/i)?.[1]
+      : "";
+    const side = (awardedTeam && sideFromTeamText(awardedTeam,ev)) ||
+      specialSide(play,ev,homeId);
     if(!side) return null;
 
     const minute = playMinute(play);
-    const txt = playText(play);
 
     if(
       kind === "varnogoal" ||
