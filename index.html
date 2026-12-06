@@ -57,7 +57,7 @@
       --ink:#17181d;
       --muted:#565963;
       --line:#e2e3eb;
-      --accent:#005ac5;
+      --accent:#174fcc;
       --accent-soft:#e9f2ff;
       --live:#b92734;
       --green:#067647;
@@ -2322,7 +2322,7 @@
       --ink:#f4f4f8;
       --muted:#b0b3c1;
       --line:#32353f;
-      --accent:#75b5ff;
+      --accent:#93bdff;
       --accent-soft:#20354e;
       --live:#ff9b9f;
       --green:#5dd39e;
@@ -3334,6 +3334,410 @@
       .match-page-shell { animation: none; }
     }
 
+    /* Gerarchia della giornata e schede partita */
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width:0;
+    }
+    .brand img{
+      flex:none;
+      border-radius:10px;
+      box-shadow:0 1px 5px rgba(13,54,132,.17);
+    }
+    .brand h1{font-size:clamp(1.25rem,5.9vw,1.8rem);letter-spacing:-.043em}
+    .top > header{row-gap:2px}
+    .header-actions{gap:4px}
+    .header-actions .refresh-btn,
+    html.theme-dark .header-actions .refresh-btn{
+      background:none;
+      border-color:transparent;
+      font-size:1.125rem;
+    }
+    .header-actions .refresh-btn:focus-visible{outline-offset:0}
+    .season{font-size:.75rem;font-weight:600}
+    .updated,html.theme-dark .updated{font-size:.6875rem}
+    .footnote{margin-top:22px}
+
+    .round-nav{
+      grid-template-columns:minmax(0,1fr) 44px 44px;
+      column-gap:4px;
+      border:0;
+      background:none;
+      padding:0;
+      margin:2px 0 16px;
+    }
+    .round-center{
+      grid-column:1;
+      grid-row:1;
+      justify-content:flex-start;
+      font-size:clamp(1.55rem,7vw,2rem);
+      line-height:1.1;
+      font-weight:750;
+      letter-spacing:-.045em;
+    }
+    #prevRound{grid-column:2;grid-row:1}
+    .round-btn{background:var(--card);border:1px solid var(--line);border-radius:50%}
+    .round-btn:not(:disabled):active{background:var(--accent-soft)}
+    .today-wrap{text-align:left;margin:-5px 0 18px}
+    .today-btn{padding-inline:13px}
+
+    .match-section-title{
+      margin:26px 0 9px;
+      font-size:1.125rem;
+      font-weight:750;
+    }
+    .round-nav + .match-section-title{margin-top:15px}
+    .date-label{
+      margin:15px 3px 7px;
+      font-size:.75rem;
+      font-weight:600;
+      letter-spacing:.01em;
+    }
+    .date-label::first-letter{text-transform:uppercase}
+    .match-list{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:var(--ui-radius-card);
+      overflow:hidden;
+    }
+    .match-list + .date-label{margin-top:16px}
+    .match .team{
+      color:inherit;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .match .team-crest{
+      display:grid;
+      place-items:center;
+      flex:none;
+      background:var(--surface-muted);
+      border-radius:9px;
+      color:var(--muted);
+      font-size:.75rem;
+      font-weight:750;
+    }
+    .match .team-crest img{display:block;width:100%;height:100%;object-fit:contain}
+    .match .status.status-quiet{
+      position:absolute;
+      width:1px;
+      height:1px;
+      padding:0;
+      overflow:hidden;
+      clip-path:inset(50%);
+      white-space:nowrap;
+    }
+
+    .match-compact{
+      display:grid;
+      grid-template-columns:minmax(0,1fr) clamp(59px,18vw,82px) 44px;
+      grid-template-rows:minmax(44px,auto) minmax(44px,auto);
+      align-items:center;
+      padding:2px 4px 2px 10px;
+      border:0;
+      border-radius:0;
+      margin:0;
+      background:var(--card);
+      box-shadow:none;
+    }
+    .match-list .match-compact + .match-compact{border-top:1px solid var(--line)}
+    .match-compact .match-main{display:contents}
+    .match-compact .team-home{grid-area:1 / 1}
+    .match-compact .team-away{grid-area:2 / 1}
+    .match-compact .team{
+      min-height:44px;
+      flex-direction:row;
+      justify-content:flex-start;
+      gap:8px;
+      padding:4px 6px 4px 0;
+      text-align:left;
+      font-size:.875rem;
+      line-height:1.2;
+      font-weight:600;
+    }
+    .match-compact .team:focus-visible{outline-offset:-2px;border-radius:9px}
+    .match-compact .team-crest{width:26px;height:26px;padding:2px}
+    .match-compact .scorebox{
+      grid-area:1 / 2 / span 2;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      align-items:flex-end;
+      gap:2px;
+      min-width:0;
+      text-align:right;
+    }
+    .match-compact .score,.match-compact .ko{
+      font-size:1.0625rem;
+      font-weight:700;
+      letter-spacing:-.025em;
+    }
+    .match-compact .status{
+      margin:0;
+      white-space:normal;
+      overflow-wrap:anywhere;
+      text-align:right;
+    }
+    .match-compact.live,html.theme-dark .match-compact.live{
+      background:linear-gradient(110deg,var(--card) 45%,var(--live-surface));
+    }
+    .match-compact .events-toggle{
+      grid-area:1 / 3 / span 2;
+      border:0;
+      min-width:44px;
+      min-height:44px;
+      border-radius:12px;
+      color:var(--muted);
+    }
+    .match-compact .events-toggle::after{margin:0;width:6px;height:6px}
+    .match-compact .events-toggle:focus-visible{outline-offset:-2px}
+
+    .match-featured, .match-featured.live, html.theme-dark .match-featured.live{
+      --stage-ink:#f9fbff;
+      --stage-muted:#d8e6ff;
+      --stage-edge:#455e91;
+      --stage-background:radial-gradient(ellipse at 86% 0%,#345da9,transparent 58%),
+        linear-gradient(130deg,#294a8d,#17264c 64%,#131c35);
+      position:relative;
+      z-index:0;
+      isolation:isolate;
+      border:1px solid var(--stage-edge);
+      border-radius:24px;
+      background:var(--stage-background);
+      color:var(--stage-ink);
+      overflow:hidden;
+      box-shadow:0 8px 18px rgba(12,21,46,.13);
+      margin:0 0 10px;
+    }
+    .match-featured.live, html.theme-dark .match-featured.live{
+      --stage-muted:#ffd5dc;
+      --stage-edge:#774556;
+      --stage-background:radial-gradient(ellipse at 10% 12%,#883b53,transparent 58%),
+        radial-gradient(ellipse at 94% -12%,#644163,transparent 63%),
+        linear-gradient(130deg,#562638,#311e32 65%,#211925);
+    }
+    .match-featured::before{
+      content:"";
+      pointer-events:none;
+      position:absolute;
+      z-index:-1;
+      inset:0;
+      background:
+        linear-gradient(to right,transparent calc(50% - .5px),#ffffff16 50%,transparent calc(50% + .5px)),
+        radial-gradient(circle at 50% 49%,transparent 56px,#ffffff1b 57px,transparent 58px);
+      mask-image:linear-gradient(#000 52%,transparent 78%);
+    }
+    .match-featured .match-main{
+      padding:20px 10px 15px;
+      min-height:126px;
+      grid-template-columns:minmax(0,1fr) clamp(74px,24vw,110px) minmax(0,1fr);
+    }
+    .match-featured .team{min-height:80px;gap:8px;font-weight:650}
+    .match-featured .team-crest{
+      width:49px;height:49px;padding:6px;
+      border:1px solid #ffffff27;
+      background:#ffffff19;color:var(--stage-ink);
+      border-radius:16px;
+    }
+    .match-featured .score{font-size:clamp(2rem,10vw,2.7rem);line-height:1.08;letter-spacing:-.06em}
+    .match-featured .ko{font-size:clamp(1.6rem,8vw,2.15rem);line-height:1.08;letter-spacing:-.056em}
+    .match-featured .status,html.theme-dark .match-featured .status{
+      background:#ffffff1a;
+      color:var(--stage-muted);
+      padding:4px 8px;
+      font-size:.72rem;
+      white-space:normal;
+      overflow-wrap:anywhere;
+    }
+    .match-featured .events-toggle{
+      justify-content:space-between;
+      color:var(--stage-ink);
+      background:#09091a2d;
+      border-color:#ffffff30;
+      padding-inline:16px;
+    }
+    .match-featured .events-toggle:active{background:#ffffff22}
+    .match-featured button:focus-visible{outline-color:var(--stage-muted);outline-offset:-3px}
+    .match-featured .events-toggle::after{opacity:.84}
+    .match-page-status{white-space:normal;overflow-wrap:anywhere}
+
+    /* Statistiche, Fanta e schede */
+    #content > .section-title,
+    .stand-title-wrap .section-title {
+      font-size: clamp(24px, 6.3vw, 29px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -.038em;
+    }
+
+    .stats-switch { margin-bottom: 20px; }
+
+    .stats-switch button.active,
+    .match-page .detail-tab.active,
+    html.theme-dark .match-page .detail-tab.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+
+    .stand-head,
+    html.theme-dark .stand-head {
+      min-height: 35px;
+      background: var(--surface-soft);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .015em;
+      text-transform: none;
+    }
+
+    .stand-head > :nth-child(n + 3),
+    .stand-row .num {
+      padding-inline-end: 2px;
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stand-head > :last-child,
+    .stand-row .pts { padding-inline-end: 4px; }
+
+    .stand-row .pos,
+    .stand-row .num:not(.pts),
+    html.theme-dark .stand-row .pos,
+    html.theme-dark .stand-row .num:not(.pts) {
+      color: var(--muted);
+      font-weight: 550;
+    }
+
+    .stand-row .pts { font-weight: 750; }
+    .stand-row button.club.team-open { font-weight: 600; }
+
+    .stand-row.zone-champions { --stand-zone-color: #3b72e1; }
+    .stand-row.zone-europa { --stand-zone-color: #e99324; }
+    .stand-row.zone-conference { --stand-zone-color: #40a06c; }
+    .stand-row.zone-relegation { --stand-zone-color: #e37470; }
+
+    .stand-row:is(.zone-champions, .zone-europa, .zone-conference, .zone-relegation),
+    html.theme-dark .stand-row:is(.zone-champions, .zone-europa, .zone-conference, .zone-relegation) {
+      background: color-mix(in srgb, var(--card) 90%, var(--stand-zone-color));
+    }
+
+    .stand-row,
+    html.theme-dark .stand-row,
+    .leader-row,
+    .fanta-row {
+      position: relative;
+      border-bottom: 0;
+    }
+
+    .stand-row + .stand-row::before,
+    .leader-row + .leader-row::before,
+    .fanta-row + .fanta-row::before {
+      content: "";
+      position: absolute;
+      inset: 0 12px auto;
+      height: 1px;
+      background: var(--line);
+      opacity: .8;
+      pointer-events: none;
+    }
+
+    .leader-row + .leader-row::before { inset-inline-start: 45px; }
+    .fanta-row + .fanta-row::before { inset-inline: 0; }
+
+    .leader-row .leader-value {
+      padding-inline-end: 4px;
+      text-align: end;
+      font-weight: 750;
+    }
+
+    .stand-legend,
+    html.theme-dark .stand-legend {
+      gap: 7px 13px;
+      padding: 11px 12px;
+      font-size: 11.5px;
+    }
+
+    .fanta-intro { max-width: 46ch; line-height: 1.45; }
+    .fanta-card { box-shadow: var(--ui-card-shadow); }
+    .fanta-card .section-title { font-size: 19px; letter-spacing: -.026em; }
+    .fanta-search { background: var(--surface-soft); }
+
+    .fanta-person strong {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      line-height: 1.2;
+    }
+
+    .fanta-role-title {
+      margin-top: 15px;
+      font-size: 12px;
+      letter-spacing: .025em;
+    }
+
+    .fanta-tools button,
+    .fanta-import-label { background: var(--surface-soft); }
+
+    .match-page-close,
+    .team-sheet-close { border: 1px solid var(--line); }
+
+    .match-page-summary {
+      grid-template-columns: minmax(0, 1fr) clamp(80px, 23vw, 104px) minmax(0, 1fr);
+      align-items: start;
+      padding-block: 20px 17px;
+      background: var(--card);
+      box-shadow: var(--ui-card-shadow);
+    }
+
+    .match-page-team-name {
+      font-size: clamp(13px, 3.8vw, 15px);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.18;
+    }
+
+    .match-page-scorebox { align-self: center; }
+    .match-page-score { font-size: clamp(26px, 8.15vw, 36px); letter-spacing: -.045em; }
+
+    .match-page-status:not(.live):not(.done) {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .match-page .detail-panel,
+    html.theme-dark .match-page .detail-panel { box-shadow: var(--ui-card-shadow); }
+
+    .match-stat-row + .match-stat-row,
+    html.theme-dark .match-stat-row + .match-stat-row { border-top-color: var(--line); }
+
+    .match-stat-half,
+    html.theme-dark .match-stat-half { background: var(--surface-muted); }
+
+    .team-sheet-stats {
+      gap: 0;
+      padding: 6px 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--ui-radius-card);
+      background: var(--card);
+    }
+
+    .team-sheet-stat,
+    html.theme-dark .team-sheet-stat {
+      padding: 8px 4px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .team-sheet-stat + .team-sheet-stat { box-shadow: inset 1px 0 var(--line); }
+    .team-sheet-stat-label { font-weight: 600; letter-spacing: .025em; }
+    .team-sheet-stat-value { font-size: 21px; letter-spacing: -.035em; }
+    .team-sheet-section-title { letter-spacing: .035em; }
+
   </style>
   <link
     rel="stylesheet"
@@ -3343,7 +3747,10 @@
 <body>
   <div class="top">
     <header>
-      <h1>Serie A Live</h1>
+      <div class="brand">
+        <img src="seriea-live-v3-180.png" alt="" width="34" height="34">
+        <h1>Serie A Live</h1>
+      </div>
       <div class="header-actions">
         <button class="refresh-btn theme-btn" id="themeBtn" type="button" aria-label="Attiva modalità scura" title="Tema">
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
@@ -3362,7 +3769,7 @@
     <div id="content">
       <div class="message"><div class="spinner"></div>Carico i dati…</div>
     </div>
-    <div class="footnote">Dati da ESPN. Nel tabellino sono mostrati gol, assist, cartellini, rigori e sostituzioni quando disponibili.</div>
+    <div class="footnote">Dati ESPN · Orari italiani</div>
   </main>
 
 
@@ -3658,7 +4065,7 @@
     const host=document.getElementById("fantaSearchResults");
     if(!host)return;
     const q=normFantaName(fantaSearchValue);
-    if(!q){host.innerHTML='<div class="fanta-caption">Cerca per nome o squadra per aggiungere un giocatore.</div>';return}
+    if(!q){host.innerHTML="";return}
     const found=fantaDirectory.filter(p=>(normFantaName(p.name)+" "+normFantaName(p.team)).includes(q) && !fantaRoster.some(x=>fantaKey(x)===fantaKey(p))).slice(0,35);
     host.innerHTML=found.length?`<div class="fanta-caption">${found.length===35?"Primi 35 risultati":"Risultati"}</div>${found.map(p=>fantaPlayerRow(p,"search")).join("")}`:
       `<div class="fanta-empty">${fantaDirectoryLoaded?"Nessun giocatore trovato nella lista ESPN.":"Caricamento rose ESPN in corso…"}</div>`;
@@ -3998,11 +4405,11 @@
 
   function dateLabel(iso){
     const d = new Date(iso);
-    return d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
+    return d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",timeZone:"Europe/Rome"});
   }
 
   function timeLabel(iso){
-    return new Date(iso).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+    return new Date(iso).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Rome"});
   }
 
   function teamName(c){
@@ -4525,7 +4932,7 @@
       new Date(league.season.startDate).getFullYear();
 
     const y2 = String(seasonYear + 1).slice(-2);
-    seasonText = `Serie A ${seasonYear}/${y2}`;
+    seasonText = `Stagione ${seasonYear}/${y2}`;
     seasonLabel.textContent = seasonText;
 
     seasonStartDate = new Date(league.season.startDate);
@@ -6095,10 +6502,15 @@
       }
     }
 
-    const score = c => {
-      const n = Number.parseInt(c?.score,10);
-      return Number.isFinite(n) ? n : 0;
-    };
+    const fixtureNote = {
+      STATUS_POSTPONED:"Rinviata",
+      STATUS_CANCELED:"Annullata",
+      STATUS_CANCELLED:"Annullata",
+      STATUS_ABANDONED:"Interrotta",
+      STATUS_SUSPENDED:"Sospesa"
+    }[ev?.status?.type?.name] || "";
+    const kickoff = ev?.date && Number.isFinite(Date.parse(ev.date)) && comp?.timeValid !== false
+      ? timeLabel(ev.date) : "";
 
     let statusText = "Da giocare";
     if(status === "done") statusText = "Finale";
@@ -6121,18 +6533,20 @@
       date:ev.date,
       status,
       statusText,
+      fixtureNote,
+      kickoff,
       home:{
         id:home?.id,
         name:teamName(home),
         logo:teamLogo(home),
-        score:score(home),
+        score:competitorScoreNumber(home,null),
         color:teamPrimaryColor(home)
       },
       away:{
         id:away?.id,
         name:teamName(away),
         logo:teamLogo(away),
-        score:score(away),
+        score:competitorScoreNumber(away,null),
         color:teamPrimaryColor(away)
       },
       matchEvents,
@@ -7199,17 +7613,22 @@
     return null;
   }
 
+  function matchScoreText(m){
+    return m.home.score == null || m.away.score == null ? "—" : `${m.home.score}–${m.away.score}`;
+  }
+
   function matchPageSummaryHtml(m){
     const statusClass =
-      m.status === "live"
+      m.fixtureNote ? "" : m.status === "live"
         ? "live"
         : m.status === "done"
           ? "done"
           : "";
 
-    const scoreCenter = m.status === "pre"
-      ? `<div class="match-page-ko">${esc(timeLabel(m.date))}</div>`
-      : `<div class="match-page-score">${esc(m.home.score)}–${esc(m.away.score)}</div>`;
+    const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
+      ? m.kickoff ? `<div class="match-page-ko">${esc(m.kickoff)}</div>` : ""
+      : `<div class="match-page-score">${esc(matchScoreText(m))}</div>`;
+    const statusText = m.fixtureNote || (m.status === "pre" && !m.kickoff ? "Orario da definire" : m.statusText);
 
     return `<div class="match-page-summary">
       <div class="match-page-team">
@@ -7223,7 +7642,7 @@
       <div class="match-page-scorebox">
         ${scoreCenter}
         <span class="match-page-status ${statusClass}">
-          ${esc(m.statusText)}
+          ${esc(statusText)}
         </span>
       </div>
 
@@ -7435,7 +7854,7 @@
           aria-selected="${eventsActive ? "true" : "false"}"
           data-detail-tab="events"
           data-detail-match="${esc(String(m.id))}"
-        >EVENTI</button>
+        >Eventi</button>
 
         <button
           class="detail-tab ${statisticsActive ? "active" : ""}"
@@ -7444,7 +7863,7 @@
           aria-selected="${statisticsActive ? "true" : "false"}"
           data-detail-tab="statistics"
           data-detail-match="${esc(String(m.id))}"
-        >STATISTICHE</button>
+        >Statistiche</button>
 
         <button
           class="detail-tab ${formationsActive ? "active" : ""}"
@@ -7453,7 +7872,7 @@
           aria-selected="${formationsActive ? "true" : "false"}"
           data-detail-tab="formations"
           data-detail-match="${esc(String(m.id))}"
-        >FORMAZIONI</button>
+        >Formazioni</button>
       </div>
 
       <div class="detail-panel">
@@ -7462,78 +7881,59 @@
     </div>`;
   }
 
-  function matchHtml(m){
-    const scoreCenter = m.status === "pre"
-      ? `<div class="ko">${esc(timeLabel(m.date))}</div>`
-      : `<div class="score">${m.home.score}–${m.away.score}</div>`;
+  function matchTeamButtonHtml(team,side){
+    const crest = team.logo
+      ? `<img class="${juventusLogoClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
+      : esc(String(team.name || "—").charAt(0));
+    return `<button class="team team-open team-${side}" type="button" data-team-open
+        data-team-id="${esc(team.id)}" data-team-name="${esc(team.name)}"
+        data-team-logo="${esc(team.logo || "")}" aria-label="Apri scheda ${esc(team.name)}">
+      <span class="team-crest" aria-hidden="true">${crest}</span>
+      <span class="team-name">${esc(team.name)}</span>
+    </button>`;
+  }
 
-    const statusClass =
-      m.status === "live"
-        ? "live"
-        : m.status === "done"
-          ? "done"
-          : "";
-
+  function matchHtml(m,featured=false){
+    const hasKickoff = m.status === "pre" && m.kickoff;
+    const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
+      ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
+      : `<div class="score">${esc(matchScoreText(m))}</div>`;
+    const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
+    const statusClass = m.fixtureNote ? "" : m.status;
+    const quiet = !m.fixtureNote && (m.status === "done" || hasKickoff) ? " status-quiet" : "";
     const id = String(m.id);
 
-    return `<article class="match ${esc(m.status)}" data-match-id="${esc(id)}">
+    return `<article class="match ${esc(m.status)} ${featured ? "match-featured" : "match-compact"}" data-match-id="${esc(id)}">
       <div class="match-main">
-        <button
-          class="team team-open"
-          type="button"
-          data-team-open
-          data-team-id="${esc(m.home.id)}"
-          data-team-name="${esc(m.home.name)}"
-          data-team-logo="${esc(m.home.logo || "")}"
-          aria-label="Apri scheda ${esc(m.home.name)}"
-        >
-          ${m.home.logo ? `<img class="${juventusLogoClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="" loading="lazy">` : ""}
-          <div class="team-name">${esc(m.home.name)}</div>
-        </button>
-
+        ${matchTeamButtonHtml(m.home,"home")}
         <div class="scorebox">
           ${scoreCenter}
-          <span class="status ${statusClass}">${esc(m.statusText)}</span>
+          <span class="status ${esc(statusClass)}${quiet}">${esc(statusText)}</span>
         </div>
-
-        <button
-          class="team team-open"
-          type="button"
-          data-team-open
-          data-team-id="${esc(m.away.id)}"
-          data-team-name="${esc(m.away.name)}"
-          data-team-logo="${esc(m.away.logo || "")}"
-          aria-label="Apri scheda ${esc(m.away.name)}"
-        >
-          ${m.away.logo ? `<img class="${juventusLogoClass(m.away.name,m.away.id).trim()}" src="${esc(m.away.logo)}" alt="" loading="lazy">` : ""}
-          <div class="team-name">${esc(m.away.name)}</div>
-        </button>
+        ${matchTeamButtonHtml(m.away,"away")}
       </div>
-
-      <button
-        class="events-toggle"
-        type="button"
-        data-match-open="${esc(id)}"
-        aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}"
-      >
-        Dettagli partita
+      <button class="events-toggle" type="button" data-match-open="${esc(id)}"
+        aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}">
+        ${featured ? "Dettagli partita" : ""}
       </button>
     </article>`;
   }
 
-  function matchDateGroupsHtml(matches){
+  function matchDateGroupsHtml(matches,featured=null){
     const groups = new Map();
     for(const match of matches){
-      const day = new Date(match.date).toLocaleDateString("it-IT");
+      const day = match.date ? italyCalendarDayKey(match.date) : null;
       if(!groups.has(day)){
-        groups.set(day,{label:dateLabel(match.date),matches:[]});
+        groups.set(day,{label:day ? dateLabel(match.date) : "Data da definire",matches:[]});
       }
       groups.get(day).matches.push(match);
     }
 
-    return [...groups.values()].map(({label,matches})=>
-      `<div class="date-label">${esc(label)}</div>${matches.map(matchHtml).join("")}`
-    ).join("");
+    return [...groups.values()].map(({label,matches})=>{
+      const spotlight = matches[0] === featured ? matchHtml(featured,true) : "";
+      const list = (spotlight ? matches.slice(1) : matches).map(match=>matchHtml(match)).join("");
+      return `<div class="date-label">${esc(label)}</div>${spotlight}${list ? `<div class="match-list">${list}</div>` : ""}`;
+    }).join("");
   }
 
   function resetMatchDetailsAfterRefresh(){
@@ -7775,10 +8175,13 @@
     }
 
     // Ordine di calcio d'inizio all'interno di ciascuno stato.
-    models.sort((a,b)=>new Date(a.date)-new Date(b.date));
-    const liveModels = models.filter(match=>match.status === "live");
-    const scheduledModels = models.filter(match=>match.status === "pre");
-    const finishedModels = models.filter(match=>match.status === "done");
+    const kickoffOrder = match => match.date && Number.isFinite(Date.parse(match.date))
+      ? Date.parse(match.date) : Infinity;
+    models.sort((a,b)=>kickoffOrder(a)-kickoffOrder(b));
+    const liveModels = models.filter(match=>match.status === "live" && !match.fixtureNote);
+    const scheduledModels = models.filter(match=>match.status === "pre" && !match.fixtureNote);
+    const changedModels = models.filter(match=>match.fixtureNote);
+    const finishedModels = models.filter(match=>match.status === "done" && !match.fixtureNote);
 
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
@@ -7794,11 +8197,18 @@
 
     if(liveModels.length){
       html += `<h2 class="match-section-title is-live">In diretta</h2>`;
-      html += liveModels.map(matchHtml).join("");
+      html += matchHtml(liveModels[0],true);
+      if(liveModels.length > 1){
+        html += `<div class="match-list">${liveModels.slice(1).map(match=>matchHtml(match)).join("")}</div>`;
+      }
     }
     if(scheduledModels.length){
       html += `<h2 class="match-section-title">Da giocare</h2>`;
-      html += matchDateGroupsHtml(scheduledModels);
+      html += matchDateGroupsHtml(scheduledModels,liveModels.length ? null : scheduledModels[0]);
+    }
+    if(changedModels.length){
+      html += `<h2 class="match-section-title">Variazioni</h2>`;
+      html += matchDateGroupsHtml(changedModels);
     }
     if(finishedModels.length){
       html += `<h2 class="match-section-title">Partite concluse</h2>`;
@@ -7909,7 +8319,7 @@
     );
   }
 
-  function competitorScoreNumber(comp){
+  function competitorScoreNumber(comp,fallback=0){
     const candidates = [
       comp?.score,
       comp?.score?.value,
@@ -7921,7 +8331,7 @@
       if(Number.isFinite(n)) return n;
     }
 
-    return 0;
+    return fallback;
   }
 
   function normalizedStandingRows(entries){
@@ -8292,7 +8702,8 @@
     return d.toLocaleDateString("it-IT",{
       weekday:"short",
       day:"numeric",
-      month:"short"
+      month:"short",
+      timeZone:"Europe/Rome"
     });
   }
 
