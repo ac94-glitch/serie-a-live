@@ -3372,6 +3372,10 @@
       grid-column:1;
       grid-row:1;
       justify-content:flex-start;
+    }
+    .page-title{
+      margin:0;
+      color:var(--ink);
       font-size:clamp(1.55rem,7vw,2rem);
       line-height:1.1;
       font-weight:750;
@@ -3422,7 +3426,34 @@
       letter-spacing: -.038em;
     }
 
-    .stats-switch { margin-bottom: 20px; }
+    .stats-heading{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      min-height:44px;
+      margin:2px 0 16px;
+    }
+
+    .stats-switch{
+      margin:0 0 14px;
+      padding:4px;
+      border-radius:var(--ui-radius-card);
+      background:var(--card);
+    }
+    .stats-switch button{
+      border-radius:var(--ui-radius-control);
+      font-size:.875rem;
+      font-weight:650;
+    }
+    .stats-switch button.active{box-shadow:none}
+    .stand-live-note,html.theme-dark .stand-live-note{
+      margin:0 3px 8px;
+      color:var(--muted);
+      font-size:.875rem;
+      line-height:1.25;
+      font-weight:600;
+    }
 
     .stats-switch button.active,
     .match-page .detail-tab.active,
@@ -3470,7 +3501,7 @@
 
     .stand-row:is(.zone-champions, .zone-europa, .zone-conference, .zone-relegation),
     html.theme-dark .stand-row:is(.zone-champions, .zone-europa, .zone-conference, .zone-relegation) {
-      background: color-mix(in srgb, var(--card) 90%, var(--stand-zone-color));
+      background:linear-gradient(100deg,color-mix(in srgb,var(--card) 89%,var(--stand-zone-color)),var(--card) 59%);
     }
 
     .stand-row,
@@ -3507,6 +3538,7 @@
       gap: 7px 13px;
       padding: 11px 12px;
       font-size: 11.5px;
+      background:var(--surface-soft);
     }
 
     .fanta-intro { max-width: 46ch; line-height: 1.45; }
@@ -3606,6 +3638,11 @@
       --result-loss-ink:#ffb1b8;
     }
     .match-card{cursor:pointer}
+    .match-card,.stats-table,html.theme-dark .stats-table{
+      border:var(--ui-border);
+      border-radius:var(--ui-radius-card);
+      box-shadow:var(--ui-card-shadow);
+    }
     .match-card.result-home{
       background:linear-gradient(100deg,var(--result-win),var(--card) 50%,var(--result-loss));
     }
@@ -3986,7 +4023,15 @@
         `<button type="button" data-stats-tab="${key}" class="${activeStatsTab===key?"active":""}" aria-pressed="${activeStatsTab===key}">${label}</button>`).join("")}
     </div>`;
   }
-  function wrapStatsHtml(html){return fantaStatsSwitcher()+html}
+  function wrapStatsHtml(html,{live=false}={}){
+    const title = {standings:"Classifica",scorers:"Marcatori",assists:"Assist"}[activeStatsTab];
+    return `<div class="stats-heading">
+        <h2 class="page-title">${title}</h2>
+        ${live ? '<span class="stand-live-badge"><span class="stand-live-dot"></span>LIVE</span>' : ""}
+      </div>${fantaStatsSwitcher()}
+      ${live ? '<div class="stand-live-note">Proiezione sui risultati delle partite in corso</div>' : ""}
+      ${html}`;
+  }
   function fantaPlayerRow(p,mode){
     const key=encodeURIComponent(fantaKey(p));
     return `<div class="fanta-row"><div class="fanta-person"><strong>${esc(p.name)}</strong><small>${esc(p.team||"Squadra non disponibile")}</small></div>
@@ -4374,9 +4419,7 @@
       return;
     }
 
-    content.innerHTML = skeletonTableHtml(
-      activeTab === "standings" ? 10 : 8
-    );
+    content.innerHTML = wrapStatsHtml(skeletonTableHtml(activeStatsTab === "standings" ? 10 : 8));
   }
 
   function dateLabel(iso){
@@ -8183,7 +8226,7 @@
 
     let html = `<div class="round-nav">
       <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
-      <div class="round-center">Giornata ${selectedRound}</div>
+      <div class="round-center page-title">Giornata ${selectedRound}</div>
       <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
     </div>${today}`;
 
@@ -8509,18 +8552,7 @@
         });
       }
 
-      const title = isLiveProjection
-        ? `<div class="stand-title-wrap">
-            <h2 class="section-title">Classifica</h2>
-            <span class="stand-live-badge">
-              <span class="stand-live-dot"></span>LIVE
-            </span>
-          </div>
-          <div class="stand-live-note">Proiezione sui risultati delle partite in corso</div>`
-        : `<h2 class="section-title">Classifica</h2>`;
-
-      let html = `${title}
-      <div class="table-card">
+      let html = `<div class="table-card stats-table">
         <div class="stand-head">
           <div>#</div><div>Squadra</div><div>PG</div><div>V</div><div>N</div><div>P</div><div>DR</div><div>PT</div>
         </div>`;
@@ -8567,7 +8599,7 @@
 
       if(activeTab !== "stats" || activeStatsTab !== "standings") return;
 
-      content.innerHTML = activeTab === "stats" ? wrapStatsHtml(html) : html;
+      content.innerHTML = wrapStatsHtml(html,{live:isLiveProjection});
       setupTeamLinks();
       setUpdated();
     }catch(e){
@@ -9283,7 +9315,7 @@
         content.innerHTML = wrapStatsHtml(`<div class="message">${isGoals ? "Nessun marcatore" : "Nessun assist"} disponibile al momento.</div>`);
         return;
       }
-      let html = `<h2 class="section-title">${isGoals ? "Marcatori" : "Assist"}</h2><div class="table-card">`;
+      let html = '<div class="table-card stats-table">';
       rows.forEach(r=>{
         const logo = leaderTeamLogo(r.team);
 
