@@ -3747,6 +3747,127 @@
     .team-schedule-row.win .team-schedule-value{color:var(--result-win-ink)}
     .team-schedule-row.loss .team-schedule-value{color:var(--result-loss-ink)}
 
+    .timeline-feed{
+      --home-event-color:#185dbf;
+      --away-event-color:#8c531c;
+      background:var(--card);
+    }
+    html.theme-dark .timeline-feed{
+      --home-event-color:#a8cdff;
+      --away-event-color:#ffcf91;
+    }
+    .timeline-filters{
+      display:flex;
+      flex-wrap:wrap;
+      gap:6px;
+      padding:8px;
+      background:var(--surface-soft);
+      border-bottom:1px solid var(--line);
+    }
+    .timeline-filters button{
+      min-height:44px;
+      flex:1 1 90px;
+      padding:4px 10px;
+      border:0;
+      border-radius:11px;
+      background:transparent;
+      font-size:.875rem;
+      font-weight:650;
+      color:var(--muted);
+      cursor:pointer;
+    }
+    .timeline-filters button[aria-pressed="true"]{
+      background:var(--accent-soft);
+      color:var(--accent);
+    }
+    .timeline-filters button:focus-visible{outline-offset:-2px}
+    .timeline-feed-row{
+      --event-side-color:var(--home-event-color);
+      position:relative;
+      display:grid;
+      grid-template-columns:2.5rem 1.5rem minmax(0,1fr) clamp(2.6rem,15vw,5.25rem);
+      align-items:center;
+      gap:7px;
+      min-height:55px;
+      padding:8px 10px;
+      border-bottom:1px solid var(--line);
+    }
+    .timeline-feed-row.away{--event-side-color:var(--away-event-color)}
+    .timeline-feed-row.is-key{
+      background:linear-gradient(110deg,var(--accent-soft),var(--card) 90%);
+    }
+    .timeline-feed-row::before{
+      content:"";
+      position:absolute;
+      inset:11px auto 11px 0;
+      width:2px;
+      border-radius:2px;
+      background:var(--event-side-color);
+      opacity:.8;
+    }
+    .timeline-feed-row.away::before{inset-inline:auto 0}
+    .timeline-feed-row:last-child{border-bottom:0}
+    .timeline-feed-row .timeline-icon{grid-column:2;grid-row:1;width:24px;min-width:0;height:24px}
+    .timeline-feed-minute{
+      grid-area:1 / 1;
+      color:var(--muted);
+      font-size:.8125rem;
+      font-weight:700;
+      font-variant-numeric:tabular-nums;
+      white-space:nowrap;
+    }
+    .timeline-feed-info{
+      grid-area:1 / 3;
+      min-width:0;
+      line-height:1.28;
+      overflow-wrap:anywhere;
+      text-align:left;
+      font-size:.9375rem;
+    }
+    .timeline-feed-info .timeline-main{color:var(--ink);font-weight:620}
+    .timeline-feed-info :is(.timeline-main,.timeline-sub-in,.timeline-sub-out,.timeline-event-note,.timeline-assist){
+      white-space:normal;
+      overflow-wrap:anywhere;
+    }
+    .timeline-feed-label{
+      display:block;
+      color:var(--muted);
+      font-size:.6875rem;
+      font-weight:700;
+      margin-bottom:2px;
+    }
+    .timeline-feed-info :is(.timeline-assist,.timeline-sub-out,.timeline-event-note){font-size:.8125rem}
+    .timeline-feed-info .timeline-sub-in{color:var(--result-win-ink)}
+    .timeline-feed-info :is(.timeline-sub-out,.timeline-event-note.danger){color:var(--result-loss-ink)}
+    .timeline-feed-info .timeline-event-note.success{color:var(--result-win-ink)}
+    .timeline-feed-team{
+      grid-area:1 / 4;
+      color:var(--event-side-color);
+      font-size:.6875rem;
+      font-weight:700;
+      line-height:1.18;
+      overflow-wrap:anywhere;
+      text-align:right;
+    }
+    .timeline-feed .timeline-period.interval{
+      margin:0;
+      padding:9px 10px;
+      background:var(--surface-soft);
+      border-bottom:1px solid var(--line);
+    }
+    .timeline-feed[data-timeline-mode="key"] .timeline-feed-row:not(.is-key),
+    .timeline-feed[data-timeline-mode="key"]:has(.timeline-key-empty) .timeline-feed-events,
+    .timeline-feed:not([data-timeline-mode="key"]) .timeline-key-empty{display:none}
+    .timeline-key-empty{margin:0}
+    .timeline-penalty-symbol{
+      display:block;
+      width:13px;
+      height:13px;
+      border:1.5px solid var(--event-side-color);
+      border-radius:50%;
+      background:radial-gradient(circle,var(--event-side-color) 2px,transparent 2.5px);
+    }
+
   </style>
   <link
     rel="stylesheet"
@@ -3901,6 +4022,7 @@
   let matchPageScrollY = 0;
   let matchPageOpenId = "";
   let matchPageModel = null;
+  let matchPageTimelineMode = "all";
 
   const expandedMatchDetails = new Set();
   const matchDetailTabs = new Map();
@@ -6652,6 +6774,10 @@
       return varMonitorIcon();
     }
 
+    if(e.kind === "penaltyawarded" && !e.varConfirmed){
+      return '<span class="timeline-penalty-symbol" aria-hidden="true"></span>';
+    }
+
     if(e.kind === "penaltyawarded" || e.kind === "varpenalty"){
       return varMonitorIcon("positive");
     }
@@ -6707,6 +6833,11 @@
 
     if(e.kind === "varreview"){
       return `<div class="timeline-main">Decisione VAR</div>`;
+    }
+
+    if(e.kind === "penaltyawarded" && !e.varConfirmed){
+      return `<div class="timeline-main">Rigore assegnato</div>
+        ${e.player ? `<span class="timeline-event-note">${fantaNameHtml(e.player)}</span>` : ""}`;
     }
 
     if(e.kind === "penaltyawarded" || e.kind === "varpenalty"){
@@ -6776,28 +6907,27 @@
     });
   }
 
-  function timelineRowsHtml(events){
-    return events.map(e=>`
-      <div class="timeline-row ${e.side === "home" ? "home-event" : "away-event"}">
-        <div class="timeline-info home">
-          ${e.side === "home" ? eventInfoHtml(e) : ""}
+  const keyTimelineKinds = new Set([
+    "goal","goaldisallowed","vargoal","varnogoal","varpenalty",
+    "varnopenalty","penaltyawarded","penmiss","pensaved","red","secondyellow"
+  ]);
+
+  function timelineRowsHtml(events,match){
+    return events.map(event=>{
+      const side = event.side === "away" ? "away" : "home";
+      const team = match[side].name;
+      const isKey = keyTimelineKinds.has(event.kind);
+      const eventLabel = {goal:"Gol",yellow:"Cartellino giallo",red:"Cartellino rosso",sub:"Sostituzione"}[event.kind];
+      return `<div class="timeline-feed-row ${side}${isKey ? " is-key" : ""}">
+        <div class="timeline-feed-minute">${eventMinuteHtml(event) || "—"}</div>
+        <div class="timeline-icon">${eventIcon(event)}</div>
+        <div class="timeline-feed-info">
+          ${eventLabel ? `<span class="timeline-feed-label">${eventLabel}</span>` : ""}
+          ${eventInfoHtml(event)}
         </div>
-
-        ${e.side === "away"
-          ? `<div class="timeline-minute away">${eventMinuteHtml(e)}</div>`
-          : `<div></div>`}
-
-        <div class="timeline-icon">${eventIcon(e)}</div>
-
-        ${e.side === "home"
-          ? `<div class="timeline-minute home">${eventMinuteHtml(e)}</div>`
-          : `<div></div>`}
-
-        <div class="timeline-info away">
-          ${e.side === "away" ? eventInfoHtml(e) : ""}
-        </div>
-      </div>
-    `).join("");
+        <span class="timeline-feed-team">${esc(team)}</span>
+      </div>`;
+    }).join("");
   }
 
   function halftimeScoreFromEvents(events){
@@ -6856,7 +6986,7 @@
       String(m.statusText || "").toLowerCase() === "intervallo";
 
     const secondHtml = secondHalf.length
-      ? timelineRowsHtml(secondHalf)
+      ? timelineRowsHtml(secondHalf,m)
       : "";
 
     const intervalHtml = hasReachedHalftime
@@ -6871,14 +7001,23 @@
       : "";
 
     const firstHtml = firstHalf.length
-      ? timelineRowsHtml(firstHalf)
+      ? timelineRowsHtml(firstHalf,m)
       : "";
 
     // LIVE-first reading: newest events at the top.
-    return `<div class="events">
-      ${secondHtml}
-      ${intervalHtml}
-      ${firstHtml}
+    const showsKeyEvents = matchPageTimelineMode === "key";
+    const hasKeyEvents = displayEvents.some(event=>keyTimelineKinds.has(event.kind));
+    return `<div class="timeline-feed" data-timeline-mode="${matchPageTimelineMode}">
+      <div class="timeline-filters" role="group" aria-label="Filtra gli eventi">
+        <button type="button" data-timeline-filter="all" aria-pressed="${!showsKeyEvents}">Tutti</button>
+        <button type="button" data-timeline-filter="key" aria-pressed="${showsKeyEvents}">Momenti chiave</button>
+      </div>
+      <div class="timeline-feed-events">
+        ${secondHtml}
+        ${intervalHtml}
+        ${firstHtml}
+      </div>
+      ${hasKeyEvents ? "" : '<p class="timeline-key-empty detail-message">Nessun momento chiave da mostrare.</p>'}
     </div>`;
   }
 
@@ -7715,6 +7854,16 @@
     `;
 
     if(!loading){
+      const timelineFeed = matchPageContent.querySelector(".timeline-feed");
+      timelineFeed?.querySelectorAll("[data-timeline-filter]").forEach(button=>{
+        button.addEventListener("click",()=>{
+          matchPageTimelineMode = button.dataset.timelineFilter;
+          timelineFeed.dataset.timelineMode = matchPageTimelineMode;
+          timelineFeed.querySelectorAll("[data-timeline-filter]").forEach(filter=>{
+            filter.setAttribute("aria-pressed",String(filter === button));
+          });
+        });
+      });
       matchPageContent.querySelectorAll("[data-detail-tab]").forEach(btn=>{
         btn.addEventListener("click",()=>{
           const tab = String(btn.dataset.detailTab || "");
@@ -7787,6 +7936,7 @@
 
     const token = ++matchPageRequestToken;
     matchPageOpenId = String(id);
+    matchPageTimelineMode = "all";
 
     const basicModel = await matchModel(ev);
     if(token !== matchPageRequestToken) return;
