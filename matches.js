@@ -1,0 +1,125 @@
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1";
+const MINUTE = 60_000;
+const WAIT_AT_KICKOFF = 5 * MINUTE;
+const KICKOFF_WINDOW = 45 * MINUTE;
+const MAX_LIVE_WINDOW = 6 * 60 * MINUTE;
+
+async function readFeed(path) {
+  const response = await fetch(ESPN + path, { signal: AbortSignal.timeout(8_000) });
+  if (!response.ok) throw new Error(`ESPN HTTP ${response.status}`);
+  return response.json();
+}
+
+function scoreOf(competitor) {
+  const value = competitor?.score?.value ?? competitor?.score;
+  return value == null || value === "" || !/^\d+$/.test(String(value)) ? null : Number(value);
+}
+
+export function matchSnapshot(event, competition = event?.competitions?.[0]) {
+  const kickoff = Date.parse(competition?.date || event?.date);
+  const home = competition?.competitors?.find(team => team.homeAway === "home");
+  const away = competition?.competitors?.find(team => team.homeAway === "away");
+  const status = (competition?.status || event?.status)?.type;
+  if (!competition?.id || !home || !away || !status || !Number.isFinite(kickoff)) return null;
+
+  const name = String(status.name);
+  const stopped = /POSTPONED|CANCELED|CANCELLED|SUSPENDED|ABANDONED/.test(name);
+  const finished = !stopped && (status.completed === true || status.state === "post");
+  const state = stopped ? "stopped" : finished ? "done" : status.state === "in" && !name.includes("DELAYED") ? "live" : "pre";
+  const goals = (competition.details || []).filter(event => event.scoringPlay && !event.shootout).map(event => {
+    const athlete = (event.athletesInvolved || event.participants || [])[0];
+    const player = athlete?.athlete || athlete;
+    return {
+      side: String(event.team?.id) === String(home.id ?? home.team?.id) ? "home" :
+        String(event.team?.id) === String(away.id ?? away.team?.id) ? "away" : "",
+      player: player?.shortName || player?.displayName || player?.fullName || "",
+      minute: Number(event.clock?.value) || 0
+    };
+  });
+
+  return {
+    id: String(competition.id), kickoff, state,
+    home: home.team?.shortDisplayName || home.team?.displayName || "Casa",
+    away: away.team?.shortDisplayName || away.team?.displayName || "Ospiti",
+    scoreHome: scoreOf(home), scoreAway: scoreOf(away), goals
+  };
+}
+
+export async function fetchMatch(id) {
+  const data = await readFeed(`/summary?event=${encodeURIComponent(id)}`);
+  if (data.header?.league?.slug !== "ita.1" && String(data.header?.league?.id) !== "730") return null;
+  const snapshot = matchSnapshot(data.header, data.header?.competitions?.[0]);
+  return snapshot?.id === id ? snapshot : null;
+}
+
+function scoreboardDate(time) {
+  return new Date(time).toISOString().slice(0, 10).replaceAll("-", "");
+}
+
+export async function fetchScoreboard(matches, now) {
+  const first = scoreboardDate(Math.min(now, ...matches.map(match => match.kickoff)));
+  const last = scoreboardDate(now);
+  const dates = first === last ? first : `${first}-${last}`;
+  const data = await readFeed(`/scoreboard?dates=${dates}&limit=100`);
+  return new Map((data.events || []).flatMap(event => {
+    const match = matchSnapshot(event);
+    return match ? [[match.id, match]] : [];
+  }));
+}
+
+export function nextCheck(match, snapshot, now) {
+  if (snapshot?.state === "done") return null;
+  if (snapshot?.kickoff > now) return snapshot.kickoff;
+  if (snapshot?.state === "stopped") return null;
+
+  const kickoff = snapshot?.kickoff ?? match.kickoff;
+  if (snapshot?.state === "live" || match.state === "live") {
+    return now < kickoff + MAX_LIVE_WINDOW ? now + MINUTE : null;
+  }
+  // Check a few times around kick-off when the feed has yet to confirm live play.
+  return now < kickoff + KICKOFF_WINDOW ? now + WAIT_AT_KICKOFF : null;
+}
+
+function scoreText(home, away) {
+  return home == null || away == null ? "" : `${home}–${away}`;
+}
+
+export function matchAlerts(previous, current) {
+  const notifications = [];
+  if (!["live", "done"].includes(current.state)) return notifications;
+
+  const score = scoreText(current.scoreHome, current.scoreAway);
+  const titleScore = `${current.home} ${score || "–"} ${current.away}`;
+  const goals = current.goals.filter(goal => goal.side).sort((a, b) => a.minute - b.minute);
+  const progress = {home: 0, away: 0};
+  const knownHistory = goals.filter(goal => goal.side === "home").length === current.scoreHome &&
+    goals.filter(goal => goal.side === "away").length === current.scoreAway;
+  const overtake = {
+    home: previous.scoreHome ?? 0,
+    away: previous.scoreAway ?? 0
+  };
+
+  if (knownHistory) {
+    for (const goal of goals) {
+      progress[goal.side]++;
+      if (progress[goal.side] <= overtake[goal.side]) continue;
+      notifications.push({
+        key: `goal-${goal.side}-${progress[goal.side]}`,
+        title: `⚽ Gol · ${current.home} ${scoreText(progress.home, progress.away)} ${current.away}`,
+        body: goal.player || "Punteggio aggiornato"
+      });
+    }
+  } else if (current.scoreHome > overtake.home || current.scoreAway > overtake.away) {
+    // When the feed omits the scorers, report only the score it confirms.
+    notifications.push({
+      key: `score-${current.scoreHome}-${current.scoreAway}`,
+      title: `⚽ Gol · ${titleScore}`,
+      body: "Punteggio aggiornato"
+    });
+  }
+
+  if (current.state === "done") {
+    notifications.push({ key: "ft", title: `🏁 Finale · ${titleScore}`, body: "Risultato finale" });
+  }
+  return notifications;
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "serie-a-live-push",
+  "main": "worker.js",
+  "compatibility_date": "2026-07-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "APP_URL": "https://ac94-glitch.github.io/serie-a-live/"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "MATCH_MONITOR", "class_name": "MatchMonitor" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchMonitor"] }]
+}
