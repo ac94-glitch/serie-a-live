@@ -2,7 +2,7 @@
   "use strict";
 
   // Paste the public URL printed by `npm run deploy` in the Cloudflare folder.
-  const PUSH_API = "";
+  const PUSH_API = "https://serie-a-live-push.alessio-canniz.workers.dev";
   const TOKEN_KEY = "serie-a-live-push-token";
   const button = document.getElementById("matchPushButton");
   const message = document.getElementById("matchPushMessage");
