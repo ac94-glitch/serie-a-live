@@ -3748,13 +3748,8 @@
     .team-schedule-row.loss .team-schedule-value{color:var(--result-loss-ink)}
 
     .timeline-feed{
-      --home-event-color:#185dbf;
-      --away-event-color:#8c531c;
+      --timeline-row-height:60px;
       background:var(--card);
-    }
-    html.theme-dark .timeline-feed{
-      --home-event-color:#a8cdff;
-      --away-event-color:#ffcf91;
     }
     .timeline-filters{
       display:flex;
@@ -3781,81 +3776,96 @@
       color:var(--accent);
     }
     .timeline-filters button:focus-visible{outline-offset:-2px}
+    .timeline-feed-events{padding:8px 7px}
     .timeline-feed-row{
-      --event-side-color:var(--home-event-color);
       position:relative;
       display:grid;
-      grid-template-columns:2.5rem 1.5rem minmax(0,1fr) clamp(2.6rem,15vw,5.25rem);
+      grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);
       align-items:center;
-      gap:7px;
-      min-height:55px;
-      padding:8px 10px;
-      border-bottom:1px solid var(--line);
+      gap:8px;
+      height:var(--timeline-row-height);
+      padding:0 4px;
     }
-    .timeline-feed-row.away{--event-side-color:var(--away-event-color)}
     .timeline-feed-row.is-key{
-      background:linear-gradient(110deg,var(--accent-soft),var(--card) 90%);
+      --timeline-fade:to right;
+      background:linear-gradient(var(--timeline-fade),color-mix(in srgb,var(--accent-soft) 67%,var(--card)),var(--card) 53%)
+        center / 100% calc(100% - 6px) no-repeat;
     }
+    .timeline-feed-row.away.is-key{--timeline-fade:to left}
     .timeline-feed-row::before{
       content:"";
       position:absolute;
-      inset:11px auto 11px 0;
-      width:2px;
-      border-radius:2px;
-      background:var(--event-side-color);
-      opacity:.8;
+      inset:0 auto 0 50%;
+      width:1px;
+      background:linear-gradient(var(--line) calc(50% - 12px),transparent calc(50% - 12px) calc(50% + 12px),var(--line) calc(50% + 12px));
+      pointer-events:none;
     }
-    .timeline-feed-row.away::before{inset-inline:auto 0}
-    .timeline-feed-row:last-child{border-bottom:0}
-    .timeline-feed-row .timeline-icon{grid-column:2;grid-row:1;width:24px;min-width:0;height:24px}
-    .timeline-feed-minute{
-      grid-area:1 / 1;
+    .timeline-feed-row .timeline-icon{
+      grid-area:1 / 2;
+      justify-self:center;
+      width:24px;
+      min-width:0;
+      height:24px;
       color:var(--muted);
-      font-size:.8125rem;
+    }
+    .timeline-feed-row .timeline-icon > span{display:grid;place-items:center}
+    .timeline-feed-row .timeline-icon .event-ph{color:inherit;font-size:18px}
+    .timeline-feed-row .timeline-icon[data-event-kind="goal"]{color:var(--result-win-ink)}
+    .timeline-feed-row .timeline-icon.own-goal,
+    .timeline-feed-row .timeline-icon:is([data-event-kind="penmiss"],[data-event-kind="goaldisallowed"],[data-event-kind="varnogoal"],[data-event-kind="varnopenalty"],[data-event-kind="injury"]){
+      color:var(--result-loss-ink);
+    }
+    .timeline-feed-row .timeline-icon:is([data-event-kind="varpenalty"],[data-event-kind="penaltyawarded"],[data-event-kind="pensaved"]){color:var(--accent)}
+    .timeline-feed-row .timeline-icon .substitution-ph.in{color:var(--result-win-ink)}
+    .timeline-feed-row .timeline-icon .substitution-ph.out{color:var(--result-loss-ink)}
+    .timeline-feed-row .event-card{width:9px;height:13px;transform:rotate(10deg)}
+    .timeline-feed-minute{
+      grid-area:1 / 3;
+      justify-self:start;
+      color:var(--muted);
+      font-size:.75rem;
       font-weight:700;
       font-variant-numeric:tabular-nums;
       white-space:nowrap;
     }
+    .timeline-feed-row.away .timeline-feed-minute{grid-column:1;justify-self:end}
     .timeline-feed-info{
-      grid-area:1 / 3;
+      grid-area:1 / 1;
       min-width:0;
-      line-height:1.28;
-      overflow-wrap:anywhere;
-      text-align:left;
-      font-size:.9375rem;
-    }
-    .timeline-feed-info .timeline-main{color:var(--ink);font-weight:620}
-    .timeline-feed-info :is(.timeline-main,.timeline-sub-in,.timeline-sub-out,.timeline-event-note,.timeline-assist){
-      white-space:normal;
-      overflow-wrap:anywhere;
-    }
-    .timeline-feed-label{
-      display:block;
-      color:var(--muted);
-      font-size:.6875rem;
-      font-weight:700;
-      margin-bottom:2px;
-    }
-    .timeline-feed-info :is(.timeline-assist,.timeline-sub-out,.timeline-event-note){font-size:.8125rem}
-    .timeline-feed-info .timeline-sub-in{color:var(--result-win-ink)}
-    .timeline-feed-info :is(.timeline-sub-out,.timeline-event-note.danger){color:var(--result-loss-ink)}
-    .timeline-feed-info .timeline-event-note.success{color:var(--result-win-ink)}
-    .timeline-feed-team{
-      grid-area:1 / 4;
-      color:var(--event-side-color);
-      font-size:.6875rem;
-      font-weight:700;
-      line-height:1.18;
-      overflow-wrap:anywhere;
       text-align:right;
+      font-size:.875rem;
+      line-height:1.28;
     }
+    .timeline-feed-row.away .timeline-feed-info{grid-column:3;text-align:left}
+    .timeline-feed-info .timeline-main{color:var(--ink);font-weight:650}
+    .timeline-feed-info :is(.timeline-assist,.timeline-sub-in,.timeline-sub-out,.timeline-event-note,.timeline-name){
+      display:block;
+      min-width:0;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .timeline-feed-info :is(.timeline-assist,.timeline-sub-out,.timeline-event-note){font-size:.75rem}
+    .timeline-feed-info .timeline-sub-in{color:var(--result-win-ink)}
+    .timeline-feed-info .timeline-sub-out{color:var(--result-loss-ink)}
+    .timeline-feed-info .timeline-goal{
+      display:flex;
+      align-items:baseline;
+      justify-content:flex-end;
+      gap:.25em;
+    }
+    .timeline-feed-row.away .timeline-goal{justify-content:flex-start}
+    .timeline-goal abbr{text-decoration:none}
+    .timeline-goal :is(.timeline-running-score,abbr){flex:none}
+    .timeline-running-score{color:var(--accent);font-size:.85em;font-variant-numeric:tabular-nums}
     .timeline-feed .timeline-period.interval{
+      min-height:var(--timeline-row-height);
       margin:0;
-      padding:9px 10px;
-      background:var(--surface-soft);
-      border-bottom:1px solid var(--line);
+      padding:0 4px;
     }
+    .timeline-feed .timeline-period.interval span{background:none}
     .timeline-feed[data-timeline-mode="key"] .timeline-feed-row:not(.is-key),
+    .timeline-feed[data-timeline-mode="key"] .timeline-period,
     .timeline-feed[data-timeline-mode="key"]:has(.timeline-key-empty) .timeline-feed-events,
     .timeline-feed:not([data-timeline-mode="key"]) .timeline-key-empty{display:none}
     .timeline-key-empty{margin:0}
@@ -3863,9 +3873,13 @@
       display:block;
       width:13px;
       height:13px;
-      border:1.5px solid var(--event-side-color);
+      border:1.5px solid currentColor;
       border-radius:50%;
-      background:radial-gradient(circle,var(--event-side-color) 2px,transparent 2.5px);
+      background:radial-gradient(circle,currentColor 2px,transparent 2.5px);
+    }
+    @media(max-width:360px){
+      .timeline-feed-row{gap:5px}
+      .timeline-feed-info{font-size:.8125rem}
     }
 
   </style>
@@ -4022,7 +4036,7 @@
   let matchPageScrollY = 0;
   let matchPageOpenId = "";
   let matchPageModel = null;
-  let matchPageTimelineMode = "all";
+  let matchPageTimelineMode = null;
 
   const expandedMatchDetails = new Set();
   const matchDetailTabs = new Map();
@@ -6713,10 +6727,7 @@
   }
 
   function missedPenaltyIcon(){
-    return `<span class="pen-miss-wrap" aria-label="Rigore sbagliato">
-      <i class="ph ph-soccer-ball" aria-hidden="true"></i>
-      <i class="ph ph-x" aria-hidden="true"></i>
-    </span>`;
+    return '<i class="ph ph-x event-ph" aria-hidden="true"></i>';
   }
 
   function savedPenaltyIcon(){
@@ -6799,82 +6810,54 @@
     return `<span class="event-card yellow" aria-label="Cartellino giallo"></span>`;
   }
 
-  function eventInfoHtml(e){
+  function timelineEventLabel(e){
+    switch(e.kind){
+      case "goal": return e.ownGoal ? "Autogol" : e.penalty ? "Gol su rigore" : "Gol";
+      case "sub": return "Sostituzione";
+      case "injury": return "Infortunio";
+      case "red": return "Cartellino rosso";
+      case "secondyellow": return "Espulsione per doppia ammonizione";
+      case "goaldisallowed":
+      case "varnogoal": return "Gol annullato";
+      case "vargoal": return "Gol convalidato dal VAR";
+      case "varreview": return "Controllo VAR";
+      case "varnopenalty": return e.penaltyRevoked ? "Rigore revocato" : "Rigore negato";
+      case "penaltyawarded": return e.varConfirmed ? "Rigore assegnato dopo VAR" : "Rigore assegnato";
+      case "varpenalty": return "Rigore assegnato dopo VAR";
+      case "penmiss": return "Rigore sbagliato";
+      case "pensaved": return "Rigore parato";
+      default: return "Cartellino giallo";
+    }
+  }
+
+  function eventInfoHtml(e,label,score,finished){
     if(e.kind === "sub"){
-      return `
-        <div class="timeline-sub-in">${fantaNameHtml(e.playerIn)}</div>
-        <span class="timeline-sub-out">${fantaNameHtml(e.playerOut)}</span>
-      `;
+      return `<div class="timeline-sub-in">${fantaNameHtml(e.playerIn)}</div>
+        <span class="timeline-sub-out">${fantaNameHtml(e.playerOut)}</span>`;
     }
 
-    if(e.kind === "injury"){
-      return `<div class="timeline-main">${fantaNameHtml(e.player)}</div>
-        <span class="timeline-event-note danger">Infortunio</span>`;
+    const player = e.player && e.player !== "—" ? fantaNameHtml(e.player) : "";
+
+    if(e.kind === "goal"){
+      const suffix = e.ownGoal ? "(OG)" : e.penalty ? "(Rig.)" : "";
+      const assist = !finished && e.assist && !e.ownGoal && !e.penalty
+        ? `<span class="timeline-assist">${assistPassIcon()}${fantaNameHtml(e.assist)}</span>`
+        : "";
+      return `<div class="timeline-main timeline-goal">
+        ${score ? `<span class="timeline-running-score">${esc(score)}</span>` : ""}
+        <span class="timeline-name">${player || "Gol"}</span>
+        ${suffix ? `<abbr title="${esc(label)}">${suffix}</abbr>` : ""}
+      </div>${assist}`;
     }
 
-    if(e.kind === "goaldisallowed"){
-      const player = e.player && e.player !== "—"
-        ? `<div class="timeline-main">${fantaNameHtml(e.player)}</div>`
-        : `<div class="timeline-main">Decisione VAR</div>`;
-
-      return `${player}
-        <span class="timeline-event-note danger">Gol annullato</span>`;
+    if(e.kind.startsWith("var") || e.kind === "penaltyawarded" || e.kind === "goaldisallowed"){
+      return `<div class="timeline-main">${esc(label)}</div>`;
     }
 
-    if(e.kind === "varnogoal"){
-      return `<div class="timeline-main">Decisione VAR</div>
-        <span class="timeline-event-note danger">Gol annullato</span>`;
-    }
-
-    if(e.kind === "vargoal"){
-      return `<div class="timeline-main">Decisione VAR</div>
-        <span class="timeline-event-note success">Gol convalidato</span>`;
-    }
-
-    if(e.kind === "varreview"){
-      return `<div class="timeline-main">Decisione VAR</div>`;
-    }
-
-    if(e.kind === "penaltyawarded" && !e.varConfirmed){
-      return `<div class="timeline-main">Rigore assegnato</div>
-        ${e.player ? `<span class="timeline-event-note">${fantaNameHtml(e.player)}</span>` : ""}`;
-    }
-
-    if(e.kind === "penaltyawarded" || e.kind === "varpenalty"){
-      return `<div class="timeline-main">Decisione VAR</div>
-        <span class="timeline-event-note success">Rigore assegnato</span>`;
-    }
-
-    if(e.kind === "varnopenalty"){
-      return `<div class="timeline-main">Decisione VAR</div>
-        <span class="timeline-event-note danger">${e.penaltyRevoked ? "Rigore revocato" : "Rigore negato"}</span>`;
-    }
-
-    if(e.kind === "secondyellow"){
-      return `<div class="timeline-main">${fantaNameHtml(e.player)}</div>
-        <span class="timeline-event-note danger">Secondo giallo</span>`;
-    }
-
-    if(e.kind === "penmiss"){
-      return `<div class="timeline-main">${fantaNameHtml(e.player)}</div>
-        <span class="timeline-event-note danger">Rigore sbagliato</span>`;
-    }
-
-    if(e.kind === "pensaved"){
-      return `<div class="timeline-main">${fantaNameHtml(e.player)}</div>
-        <span class="timeline-event-note">Rigore parato</span>`;
-    }
-
-    const assist = e.kind === "goal" && e.assist && !e.ownGoal
-      ? `<span class="timeline-assist">${assistPassIcon()}${fantaNameHtml(e.assist)}</span>`
+    const note = player && (e.kind === "penmiss" || e.kind === "pensaved")
+      ? `<span class="timeline-event-note">${esc(label)}</span>`
       : "";
-
-    const note = e.kind === "goal" && e.penalty
-      ? `<span class="timeline-event-note">Rigore</span>`
-      : "";
-
-    const og = e.ownGoal ? " (OG)" : "";
-    return `<div class="timeline-main">${fantaNameHtml(e.player)}${esc(og)}</div>${note}${assist}`;
+    return `<div class="timeline-main">${player || esc(label)}</div>${note}`;
   }
 
   function eventMinuteHtml(e){
@@ -6907,25 +6890,32 @@
     });
   }
 
-  const keyTimelineKinds = new Set([
-    "goal","goaldisallowed","vargoal","varnogoal","varpenalty",
-    "varnopenalty","penaltyawarded","penmiss","pensaved","red","secondyellow"
-  ]);
+  const keyTimelineKinds = new Set(["goal","penmiss"]);
+  const finalTimelineKinds = new Set(["goal","penmiss","pensaved","yellow","secondyellow","red","sub"]);
 
-  function timelineRowsHtml(events,match){
+  function timelineGoalScores(match,events){
+    const score = {home:0,away:0};
+    const goals = new Map();
+    for(const event of events){
+      if(event.kind !== "goal") continue;
+      if(event.side !== "home" && event.side !== "away") return new Map();
+      score[event.side]++;
+      goals.set(event,`${score.home}–${score.away}`);
+    }
+    // Partial event feeds cannot establish the running score reliably.
+    return score.home === match.home.score && score.away === match.away.score ? goals : new Map();
+  }
+
+  function timelineRowsHtml(events,goalScores,finished){
     return events.map(event=>{
       const side = event.side === "away" ? "away" : "home";
-      const team = match[side].name;
       const isKey = keyTimelineKinds.has(event.kind);
-      const eventLabel = {goal:"Gol",yellow:"Cartellino giallo",red:"Cartellino rosso",sub:"Sostituzione"}[event.kind];
+      const eventLabel = timelineEventLabel(event);
       return `<div class="timeline-feed-row ${side}${isKey ? " is-key" : ""}">
         <div class="timeline-feed-minute">${eventMinuteHtml(event) || "—"}</div>
-        <div class="timeline-icon">${eventIcon(event)}</div>
-        <div class="timeline-feed-info">
-          ${eventLabel ? `<span class="timeline-feed-label">${eventLabel}</span>` : ""}
-          ${eventInfoHtml(event)}
-        </div>
-        <span class="timeline-feed-team">${esc(team)}</span>
+        <div class="timeline-icon${event.ownGoal ? " own-goal" : ""}" role="img" data-event-kind="${esc(event.kind)}"
+          aria-label="${esc(eventLabel)}" title="${esc(eventLabel)}"><span aria-hidden="true">${eventIcon(event)}</span></div>
+        <div class="timeline-feed-info">${eventInfoHtml(event,eventLabel,goalScores.get(event),finished)}</div>
       </div>`;
     }).join("");
   }
@@ -6951,7 +6941,8 @@
 
   function eventsDescending(events){
     return [...events].sort((a,b)=>
-      eventMinuteValue(b.minute) - eventMinuteValue(a.minute)
+      eventMinuteValue(b.minute) - eventMinuteValue(a.minute) ||
+      b._sourceOrder - a._sourceOrder
     );
   }
 
@@ -6960,11 +6951,16 @@
       return `<div class="detail-message">Partita non iniziata.</div>`;
     }
 
-    if(!timeline.length){
+    const finished = m.status === "done";
+    const displayEvents = finished
+      ? timeline.filter(event=>finalTimelineKinds.has(event.kind))
+      : timelineDisplayEvents(timeline);
+
+    if(!displayEvents.length){
       return `<div class="detail-message">Nessun evento disponibile.</div>`;
     }
 
-    const displayEvents = timelineDisplayEvents(timeline);
+    const goalScores = timelineGoalScores(m,displayEvents);
 
     const firstHalf = eventsDescending(
       displayEvents.filter(
@@ -6982,11 +6978,11 @@
 
     const hasReachedHalftime =
       secondHalf.length > 0 ||
-      m.status === "done" ||
+      finished ||
       String(m.statusText || "").toLowerCase() === "intervallo";
 
     const secondHtml = secondHalf.length
-      ? timelineRowsHtml(secondHalf,m)
+      ? timelineRowsHtml(secondHalf,goalScores,finished)
       : "";
 
     const intervalHtml = hasReachedHalftime
@@ -7001,13 +6997,14 @@
       : "";
 
     const firstHtml = firstHalf.length
-      ? timelineRowsHtml(firstHalf,m)
+      ? timelineRowsHtml(firstHalf,goalScores,finished)
       : "";
 
     // LIVE-first reading: newest events at the top.
-    const showsKeyEvents = matchPageTimelineMode === "key";
+    const timelineMode = matchPageTimelineMode ?? (finished ? "key" : "all");
+    const showsKeyEvents = timelineMode === "key";
     const hasKeyEvents = displayEvents.some(event=>keyTimelineKinds.has(event.kind));
-    return `<div class="timeline-feed" data-timeline-mode="${matchPageTimelineMode}">
+    return `<div class="timeline-feed" data-timeline-mode="${timelineMode}">
       <div class="timeline-filters" role="group" aria-label="Filtra gli eventi">
         <button type="button" data-timeline-filter="all" aria-pressed="${!showsKeyEvents}">Tutti</button>
         <button type="button" data-timeline-filter="key" aria-pressed="${showsKeyEvents}">Momenti chiave</button>
@@ -7936,7 +7933,7 @@
 
     const token = ++matchPageRequestToken;
     matchPageOpenId = String(id);
-    matchPageTimelineMode = "all";
+    matchPageTimelineMode = null;
 
     const basicModel = await matchModel(ev);
     if(token !== matchPageRequestToken) return;
