@@ -3746,6 +3746,112 @@
     .team-sheet-stat-value { font-size: 21px; letter-spacing: -.035em; }
     .team-sheet-section-title { letter-spacing: .035em; }
 
+    /* Risultati e profilo squadra */
+    :root{
+      --result-win:#dff4e8;
+      --result-loss:#fce5e7;
+      --result-draw:#e8eaf0;
+      --result-win-ink:#09613e;
+      --result-loss-ink:#972836;
+    }
+    html.theme-dark{
+      --result-win:#1b3d31;
+      --result-loss:#43262d;
+      --result-draw:#2b2e37;
+      --result-win-ink:#99dfbe;
+      --result-loss-ink:#ffb1b8;
+    }
+    .match[data-match-id]{cursor:pointer}
+    .match-result.result-home{
+      background:linear-gradient(100deg,var(--result-win),var(--card) 50%,var(--result-loss));
+    }
+    .match-result.result-away{
+      background:linear-gradient(100deg,var(--result-loss),var(--card) 50%,var(--result-win));
+    }
+    .match-result.result-neutral{
+      background:linear-gradient(110deg,var(--result-draw),var(--surface-soft) 52%,var(--result-draw));
+    }
+    .match-result .match-main{
+      padding-block:15px 12px;
+      min-height:107px;
+    }
+    .match-result .team{
+      min-height:76px;
+      font-size:clamp(.875rem,4vw,1.0625rem);
+    }
+    .match-result .team-crest{width:45px;height:45px;padding:4px;background:var(--card);border-radius:13px}
+    .match-result .score{font-size:clamp(1.75rem,8vw,2.1rem)}
+    .match-result .status.done,
+    html.theme-dark .match-result .status.done{background:var(--surface-muted);color:var(--muted)}
+    .match-result .events-toggle{
+      justify-content:space-between;
+      background:var(--surface-soft);
+      padding-inline:15px;
+      font-size:.875rem;
+    }
+    .team-sheet-top,html.theme-dark .team-sheet-top{
+      display:grid;
+      grid-template-columns:52px minmax(0,1fr) 44px;
+      align-items:center;
+      gap:10px;
+      padding:15px;
+      border-radius:20px;
+      border:1px solid var(--line);
+      background:linear-gradient(125deg,var(--accent-soft),var(--card) 82%);
+    }
+    .team-sheet-top .team-sheet-logo{height:52px;width:52px;padding:5px;border-radius:13px;background:var(--card)}
+    .team-sheet-top .team-sheet-name{font-size:clamp(1.15rem,5.3vw,1.55rem);white-space:normal;overflow-wrap:anywhere}
+    .team-sheet-section .team-sheet-section-title{
+      margin:0 0 8px;
+      color:var(--ink);
+      font-size:1.0625rem;
+      text-transform:none;
+      letter-spacing:-.02em;
+      font-weight:700;
+    }
+    .team-record > span{min-width:0;font-size:.6875rem}
+    .team-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
+    .team-goals > span{
+      display:grid;
+      gap:3px;
+      padding:10px 6px;
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:var(--card);
+    }
+    .team-goals strong{font-size:1.25rem}
+    .team-schedule{
+      overflow:hidden;
+      border:1px solid var(--line);
+      border-radius:16px;
+      background:var(--card);
+    }
+    .team-schedule-row{
+      width:100%;
+      min-height:57px;
+      display:grid;
+      grid-template-columns:28px minmax(0,1fr) auto 10px;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      color:var(--ink);
+      background:transparent;
+      border:0;
+      font:inherit;
+      text-align:left;
+      cursor:pointer;
+    }
+    .team-schedule-row + .team-schedule-row{border-top:1px solid var(--line)}
+    .team-schedule-row:active{background:var(--surface-muted)}
+    .team-schedule-row:focus-visible{outline-offset:-3px}
+    .team-schedule-row img{width:26px;height:26px;object-fit:contain}
+    .team-schedule-opponent{min-width:0;overflow-wrap:anywhere}
+    .team-schedule-opponent strong{display:block;font-size:.875rem}
+    .team-schedule-opponent small{display:block;color:var(--muted);font-size:.75rem}
+    .team-schedule-value{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums}
+    .team-schedule-row.win .team-schedule-value{color:var(--result-win-ink)}
+    .team-schedule-row.loss .team-schedule-value{color:var(--result-loss-ink)}
+
   </style>
   <link
     rel="stylesheet"
@@ -7902,16 +8008,24 @@
   }
 
   function matchHtml(m,featured=false){
+    const finished = m.status === "done" && !m.fixtureNote;
+    let style = featured ? "match-featured" : "match-compact";
+    if(finished){
+      style = "match-result result-neutral";
+      if(m.home.score != null && m.away.score != null && m.home.score !== m.away.score){
+        style = m.home.score > m.away.score ? "match-result result-home" : "match-result result-away";
+      }
+    }
     const hasKickoff = m.status === "pre" && m.kickoff;
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
       ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
       : `<div class="score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
     const statusClass = m.fixtureNote ? "" : m.status;
-    const quiet = !m.fixtureNote && (m.status === "done" || hasKickoff) ? " status-quiet" : "";
+    const quiet = hasKickoff ? " status-quiet" : "";
     const id = String(m.id);
 
-    return `<article class="match ${esc(m.status)} ${featured ? "match-featured" : "match-compact"}" data-match-id="${esc(id)}">
+    return `<article class="match ${esc(m.status)} ${style}" data-match-id="${esc(id)}">
       <div class="match-main">
         ${matchTeamButtonHtml(m.home,"home")}
         <div class="scorebox">
@@ -7922,7 +8036,7 @@
       </div>
       <button class="events-toggle" type="button" data-match-open="${esc(id)}"
         aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}">
-        ${featured ? "Dettagli partita" : ""}
+        ${featured || finished ? "Dettagli partita" : ""}
       </button>
     </article>`;
   }
@@ -7942,7 +8056,9 @@
         Boolean(match.kickoff) && Date.parse(match.date) === featuredKickoff;
       const spotlight = matches.filter(isFeatured).map(match=>matchHtml(match,true)).join("");
       const list = matches.filter(match=>!isFeatured(match)).map(match=>matchHtml(match)).join("");
-      return `<div class="date-label">${esc(label)}</div>${spotlight}${list ? `<div class="match-list">${list}</div>` : ""}`;
+      const listClass = matches.every(match=>match.status === "done" && !match.fixtureNote)
+        ? "result-list" : "match-list";
+      return `<div class="date-label">${esc(label)}</div>${spotlight}${list ? `<div class="${listClass}">${list}</div>` : ""}`;
     }).join("");
   }
 
@@ -8041,6 +8157,7 @@
     let startTime = 0;
     let startedInsideContent = false;
     let blocked = false;
+    let suppressTapUntil = 0;
 
     const clearFeedback = ()=>{
       content.classList.remove(
@@ -8072,6 +8189,8 @@
       }
 
       const target = e.target;
+      suppressTapUntil = 0;
+      if(matchPageOpenId || !teamSheetBackdrop.hidden) return;
       startedInsideContent = !!(
         content &&
         target instanceof Node &&
@@ -8080,9 +8199,7 @@
 
       if(!startedInsideContent) return;
 
-      blocked = !!target?.closest(
-        "button,a,input,select,textarea,[data-detail-tab],[data-details-toggle],[data-match-open]"
-      );
+      blocked = !target?.closest(".match") && !!target?.closest("button,a,input,select,textarea");
 
       if(blocked) return;
 
@@ -8130,6 +8247,7 @@
         elapsed <= 1400;
 
       if(!isHorizontal) return;
+      suppressTapUntil = performance.now() + 450;
 
       // left = next round, right = previous round
       const direction = dx < 0 ? 1 : -1;
@@ -8137,6 +8255,13 @@
 
       await moveRound(direction);
     },{capture:true,passive:true});
+
+    content.addEventListener("click",event=>{
+      if(event.detail && performance.now() < suppressTapUntil && event.target.closest(".match")){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },true);
 
     document.addEventListener("pointercancel",e=>{
       if(e.pointerId !== pointerId) return;
@@ -8245,9 +8370,11 @@
 
     setupTeamLinks();
 
-    content.querySelectorAll("[data-match-open]").forEach(btn=>{
-      btn.addEventListener("click",()=>{
-        const id = String(btn.dataset.matchOpen || "");
+    content.querySelectorAll(".match[data-match-id]").forEach(card=>{
+      card.addEventListener("click",event=>{
+        const control = event.target.closest("button,a,input,select,textarea");
+        if(control && !control.hasAttribute("data-match-open")) return;
+        const id = String(card.dataset.matchId || "");
         if(!id) return;
         openMatchPage(id);
       });
@@ -8639,12 +8766,13 @@
     const opponent = competitors.find(c=>c !== mine) || null;
     if(!opponent) return null;
 
-    const mineScore = competitorScoreNumber(mine);
-    const opponentScore = competitorScoreNumber(opponent);
+    const mineScore = competitorScoreNumber(mine,null);
+    const opponentScore = competitorScoreNumber(opponent,null);
     const state = stateOf(ev);
 
     let result = "";
-    if(state === "done"){
+    if(state === "done" && mineScore != null && opponentScore != null &&
+      !/^STATUS_(CANCELED|CANCELLED|ABANDONED|POSTPONED|SUSPENDED)$/.test(ev.status?.type?.name || "")){
       result =
         mineScore > opponentScore
           ? "V"
@@ -8676,7 +8804,7 @@
 
   function teamFormHtml(teamEvents){
     const lastFive = teamEvents
-      .filter(x=>x.state === "done")
+      .filter(x=>x.result)
       .slice(-5);
 
     if(!lastFive.length){
@@ -8718,35 +8846,23 @@
     });
   }
 
-  function teamFixtureHtml(label,item,isNext=false){
-    if(!item){
-      return `<div class="team-fixture">
-        <div class="team-fixture-label">${esc(label)}</div>
-        <div class="team-fixture-sub" style="margin-top:12px">Non disponibile</div>
-      </div>`;
-    }
-
-    const opponentLogo = item.opponentLogo
-      ? `<img class="${juventusLogoClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" loading="lazy">`
-      : "";
-
-    const main = isNext
-      ? esc(timeLabel(item.ev.date))
-      : `${esc(item.mineScore)}–${esc(item.opponentScore)}`;
-
-    const sub = isNext
-      ? `${esc(teamFixtureDate(item.ev.date))} · ${esc(item.venue)}`
-      : `${esc(teamFixtureDate(item.ev.date))} · ${esc(item.venue)}`;
-
-    return `<div class="team-fixture">
-      <div class="team-fixture-label">${esc(label)}</div>
-      <div class="team-fixture-opponent">
-        ${opponentLogo}
-        <span>${esc(item.opponentName)}</span>
-      </div>
-      <div class="team-fixture-main">${main}</div>
-      <div class="team-fixture-sub">${sub}</div>
-    </div>`;
+  function teamScheduleHtml(matches,upcoming){
+    if(!matches.length) return '<div class="team-form-empty">Nessuna partita disponibile.</div>';
+    return `<div class="team-schedule">${matches.map(item=>{
+      const parsed = item.ev.date && Number.isFinite(Date.parse(item.ev.date));
+      const date = parsed ? teamFixtureDate(item.ev.date) : "Data da definire";
+      const knownTime = parsed && item.ev.competitions?.[0]?.timeValid !== false;
+      const score = item.mineScore == null || item.opponentScore == null
+        ? "—" : `${item.mineScore}–${item.opponentScore}`;
+      const value = upcoming ? (knownTime ? timeLabel(item.ev.date) : "Da definire") : score;
+      const resultClass = {V:"win",P:"loss",N:"draw"}[item.result] || "";
+      return `<button class="team-schedule-row ${resultClass}" type="button" data-team-fixture="${esc(item.ev.id)}">
+        ${item.opponentLogo ? `<img class="${juventusLogoClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" loading="lazy">` : "<span></span>"}
+        <span class="team-schedule-opponent"><strong>${esc(item.opponentName)}</strong><small>${esc(date)} · ${esc(item.venue)}</small></span>
+        <span class="team-schedule-value">${esc(value)}</span>
+        <span aria-hidden="true">›</span>
+      </button>`;
+    }).join("")}</div>`;
   }
 
   function teamTopScorer(teamId,teamNameText=""){
@@ -8931,11 +9047,8 @@
     try{
       // Full-season data is loaded only when the user explicitly opens
       // a team sheet. Startup stays lightweight.
-      await ensureSeasonCalendar();
-
-      const [standing] = await Promise.all([
-        teamStandingContext(id,name)
-      ]);
+      await ensureSeasonCalendar().catch(()=>{});
+      const standing = await teamStandingContext(id,name).catch(()=>({}));
 
       if(token !== teamSheetRequestToken) return;
 
@@ -8961,20 +9074,11 @@
         resolvedName
       );
 
-      const completed = teamEvents.filter(x=>x.state === "done");
-      const upcoming = teamEvents.filter(x=>x.state === "pre");
-
-      const lastMatch = completed.at(-1) || null;
-
-      const futureMatches = upcoming.filter(
-        x=>new Date(x.ev.date).getTime() >= Date.now() - 2*60*60*1000
-      );
-
-      const nextMatch = futureMatches[0] || upcoming[0] || null;
-      const followingMatch =
-        futureMatches[1] ||
-        (upcoming[0] === nextMatch ? upcoming[1] : upcoming[0]) ||
-        null;
+      const completed = teamEvents.filter(x=>x.result).slice(-5).reverse();
+      const upcoming = teamEvents.filter(x=>
+        x.state === "pre" && Date.parse(x.ev.date) >= Date.now() &&
+        !/^STATUS_(POSTPONED|CANCELED|CANCELLED|ABANDONED|SUSPENDED)$/.test(x.ev.status?.type?.name || "")
+      ).slice(0,5);
 
       const scorer = teamTopScorer(
         row?.id || id,
@@ -9016,9 +9120,9 @@
         </div>
 
         <div class="team-record">
-          <span>V <strong>${esc(row?.w ?? "—")}</strong></span>
-          <span>N <strong>${esc(row?.d ?? "—")}</strong></span>
-          <span>P <strong>${esc(row?.l ?? "—")}</strong></span>
+          <span>Vittorie <strong>${esc(row?.w ?? "—")}</strong></span>
+          <span>Pareggi <strong>${esc(row?.d ?? "—")}</strong></span>
+          <span>Sconfitte <strong>${esc(row?.l ?? "—")}</strong></span>
         </div>
 
         <div class="team-sheet-section">
@@ -9027,11 +9131,21 @@
         </div>
 
         <div class="team-sheet-section">
-          <div class="team-fixtures">
-            ${teamFixtureHtml("Ultima partita",lastMatch,false)}
-            ${teamFixtureHtml("Prossima",nextMatch,true)}
-            ${teamFixtureHtml("Successiva",followingMatch,true)}
+          <h3 class="team-sheet-section-title">Gol</h3>
+          <div class="team-record team-goals">
+            <span>Fatti <strong>${esc(row?.gf ?? "—")}</strong></span>
+            <span>Subiti <strong>${esc(row?.ga ?? "—")}</strong></span>
           </div>
+        </div>
+
+        <div class="team-sheet-section">
+          <h3 class="team-sheet-section-title">Ultimi risultati</h3>
+          ${teamScheduleHtml(completed,false)}
+        </div>
+
+        <div class="team-sheet-section">
+          <h3 class="team-sheet-section-title">Prossime partite</h3>
+          ${teamScheduleHtml(upcoming,true)}
         </div>
 
         <div class="team-sheet-section">
@@ -9046,6 +9160,12 @@
         </div>
       `;
 
+      teamSheetContent.querySelectorAll("[data-team-fixture]").forEach(button=>{
+        button.addEventListener("click",()=>{
+          closeTeamSheet();
+          openMatchPage(button.dataset.teamFixture);
+        });
+      });
       bindTeamSheetClose();
     }catch(_){
       if(token !== teamSheetRequestToken) return;
