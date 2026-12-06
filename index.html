@@ -3643,19 +3643,19 @@
       border-radius:var(--ui-radius-card);
       box-shadow:var(--ui-card-shadow);
     }
-    .match-card.result-home{
+    .match-tint.result-home{
       background:linear-gradient(100deg,var(--result-win),var(--card) 50%,var(--result-loss));
     }
-    .match-card.result-away{
+    .match-tint.result-away{
       background:linear-gradient(100deg,var(--result-loss),var(--card) 50%,var(--result-win));
     }
-    .match-card.result-neutral{
+    .match-tint.result-neutral{
       background:linear-gradient(110deg,var(--result-draw),var(--surface-soft) 52%,var(--result-draw));
     }
-    .match-card.is-next{
+    .match-tint.is-next{
       background:linear-gradient(110deg,var(--accent-soft),var(--card) 76%);
     }
-    .match-card.live,html.theme-dark .match-card.live{
+    .match-tint.is-live,html.theme-dark .match-tint.is-live{
       background:linear-gradient(120deg,var(--live-surface),var(--card) 85%);
     }
     .match-card .match-main{
@@ -3688,17 +3688,16 @@
     }
     .match-card .events-toggle:active{background:var(--surface-muted)}
     .match-card button:focus-visible{outline-offset:-2px;border-radius:10px}
-    .team-sheet-top,html.theme-dark .team-sheet-top{
-      display:grid;
-      grid-template-columns:52px minmax(0,1fr) 44px;
-      align-items:center;
-      gap:10px;
-      padding:15px;
-      border-radius:20px;
-      border:1px solid var(--line);
-      background:linear-gradient(125deg,var(--accent-soft),var(--card) 82%);
+    .team-sheet-top{
+      --team-crest-size:clamp(60px,18vw,72px);
+      grid-template-columns:var(--team-crest-size) minmax(0,1fr) 44px;
+      gap:12px;
+      padding:8px 2px 16px;
     }
-    .team-sheet-top .team-sheet-logo{height:52px;width:52px;padding:5px;border-radius:13px;background:var(--card)}
+    .team-sheet-top .team-sheet-logo{
+      width:var(--team-crest-size);
+      height:var(--team-crest-size);
+    }
     .team-sheet-top .team-sheet-name{font-size:clamp(1.15rem,5.3vw,1.55rem);white-space:normal;overflow-wrap:anywhere}
     .team-sheet-section .team-sheet-section-title{
       margin:0 0 8px;
@@ -7636,6 +7635,16 @@
     return m.home.score == null || m.away.score == null ? "—" : `${m.home.score}–${m.away.score}`;
   }
 
+  function matchAppearance(m,isNext=false){
+    if(m.fixtureNote) return "";
+    if(m.status === "live") return "is-live";
+    if(m.status !== "done") return isNext ? "is-next" : "";
+    if(m.home.score == null || m.away.score == null || m.home.score === m.away.score){
+      return "result-neutral";
+    }
+    return m.home.score > m.away.score ? "result-home" : "result-away";
+  }
+
   function matchPageSummaryHtml(m){
     const statusClass =
       m.fixtureNote ? "" : m.status === "live"
@@ -7649,7 +7658,9 @@
       : `<div class="match-page-score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !m.kickoff ? "Orario da definire" : m.statusText);
 
-    return `<div class="match-page-summary">
+    const card = content.querySelector(`.match[data-match-id="${CSS.escape(String(m.id))}"]`);
+    const appearance = matchAppearance(m,card?.classList.contains("is-next"));
+    return `<div class="match-page-summary match-tint ${appearance}">
       <div class="match-page-team">
         ${m.home.logo
           ? `<img class="${juventusLogoClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="" loading="eager">`
@@ -7913,14 +7924,7 @@
   }
 
   function matchHtml(m,isNext=false){
-    const finished = m.status === "done" && !m.fixtureNote;
-    let appearance = isNext ? "is-next" : "";
-    if(finished){
-      appearance = "result-neutral";
-      if(m.home.score != null && m.away.score != null && m.home.score !== m.away.score){
-        appearance = m.home.score > m.away.score ? "result-home" : "result-away";
-      }
-    }
+    const appearance = matchAppearance(m,isNext);
     const hasKickoff = m.status === "pre" && m.kickoff;
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
       ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
@@ -7929,7 +7933,7 @@
     const statusClass = m.fixtureNote ? "" : m.status;
     const id = String(m.id);
 
-    return `<article class="match match-card ${esc(m.status)} ${appearance}" data-match-id="${esc(id)}">
+    return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}" data-match-id="${esc(id)}">
       <div class="match-main">
         ${matchTeamButtonHtml(m.home,"home")}
         <div class="scorebox">
@@ -8928,6 +8932,7 @@
     document.body.style.right = "0";
 
     teamSheetBackdrop.hidden = false;
+    teamSheet.scrollTop = 0;
     bindTeamSheetClose();
 
     try{
