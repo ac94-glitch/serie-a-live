@@ -3396,13 +3396,6 @@
       letter-spacing:.01em;
     }
     .date-label::first-letter{text-transform:uppercase}
-    .match-list{
-      background:var(--card);
-      border:1px solid var(--line);
-      border-radius:var(--ui-radius-card);
-      overflow:hidden;
-    }
-    .match-list + .date-label{margin-top:16px}
     .match .team{
       color:inherit;
       -webkit-tap-highlight-color:transparent;
@@ -3418,155 +3411,6 @@
       font-weight:750;
     }
     .match .team-crest img{display:block;width:100%;height:100%;object-fit:contain}
-    .match .status.status-quiet{
-      position:absolute;
-      width:1px;
-      height:1px;
-      padding:0;
-      overflow:hidden;
-      clip-path:inset(50%);
-      white-space:nowrap;
-    }
-
-    .match-compact{
-      display:grid;
-      grid-template-columns:minmax(0,1fr) clamp(64px,19vw,90px) 44px;
-      grid-template-rows:minmax(52px,auto) minmax(52px,auto);
-      align-items:center;
-      padding:3px 4px 3px 12px;
-      border:0;
-      border-radius:0;
-      margin:0;
-      background:var(--card);
-      box-shadow:none;
-    }
-    .match-list .match-compact + .match-compact{border-top:1px solid var(--line)}
-    .match-compact .match-main{display:contents}
-    .match-compact .team-home{grid-area:1 / 1}
-    .match-compact .team-away{grid-area:2 / 1}
-    .match-compact .team{
-      min-height:52px;
-      flex-direction:row;
-      justify-content:flex-start;
-      gap:8px;
-      padding:4px 6px 4px 0;
-      text-align:left;
-      font-size:1rem;
-      line-height:1.2;
-      font-weight:600;
-    }
-    .match-compact .team:focus-visible{outline-offset:-2px;border-radius:9px}
-    .match-compact .team-crest{width:31px;height:31px;padding:2px}
-    .match-compact .scorebox{
-      grid-area:1 / 2 / span 2;
-      display:flex;
-      flex-direction:column;
-      justify-content:center;
-      align-items:flex-end;
-      gap:2px;
-      min-width:0;
-      text-align:right;
-    }
-    .match-compact .score,.match-compact .ko{
-      font-size:1.3125rem;
-      font-weight:750;
-      letter-spacing:-.025em;
-    }
-    .match-compact .status{
-      margin:0;
-      font-size:.75rem;
-      white-space:normal;
-      overflow-wrap:anywhere;
-      text-align:right;
-    }
-    .match-compact.live,html.theme-dark .match-compact.live{
-      background:linear-gradient(110deg,var(--card) 45%,var(--live-surface));
-    }
-    .match-compact .events-toggle{
-      grid-area:1 / 3 / span 2;
-      border:0;
-      min-width:44px;
-      min-height:48px;
-      border-radius:12px;
-      color:var(--muted);
-    }
-    .match-compact .events-toggle::after{margin:0;width:8px;height:8px}
-    .match-compact .events-toggle:focus-visible{outline-offset:-2px}
-
-    .match-featured, .match-featured.live, html.theme-dark .match-featured.live{
-      --stage-ink:#f9fbff;
-      --stage-muted:#d8e6ff;
-      --stage-edge:#455e91;
-      --stage-background:radial-gradient(ellipse at 86% 0%,#345da9,transparent 58%),
-        linear-gradient(130deg,#294a8d,#17264c 64%,#131c35);
-      position:relative;
-      z-index:0;
-      isolation:isolate;
-      border:1px solid var(--stage-edge);
-      border-radius:24px;
-      background:var(--stage-background);
-      color:var(--stage-ink);
-      overflow:hidden;
-      box-shadow:0 8px 18px rgba(12,21,46,.13);
-      margin:0 0 10px;
-    }
-    .match-featured.live, html.theme-dark .match-featured.live{
-      --stage-muted:#ffd5dc;
-      --stage-edge:#774556;
-      --stage-background:radial-gradient(ellipse at 10% 12%,#883b53,transparent 58%),
-        radial-gradient(ellipse at 94% -12%,#644163,transparent 63%),
-        linear-gradient(130deg,#562638,#311e32 65%,#211925);
-    }
-    .match-featured::before{
-      content:"";
-      pointer-events:none;
-      position:absolute;
-      z-index:-1;
-      inset:0;
-      background:
-        linear-gradient(to right,transparent calc(50% - .5px),#ffffff16 50%,transparent calc(50% + .5px)),
-        radial-gradient(circle at 50% 49%,transparent 56px,#ffffff1b 57px,transparent 58px);
-      mask-image:linear-gradient(#000 52%,transparent 78%);
-    }
-    .match-featured .match-main{
-      padding:22px 10px 16px;
-      min-height:142px;
-      grid-template-columns:minmax(0,1fr) clamp(74px,24vw,110px) minmax(0,1fr);
-    }
-    .match-featured .team{
-      min-height:86px;
-      gap:8px;
-      font-size:clamp(.875rem,4.1vw,1.0625rem);
-      font-weight:700;
-    }
-    .match-featured .team-crest{
-      width:56px;height:56px;padding:6px;
-      border:1px solid #ffffff27;
-      background:#ffffff19;color:var(--stage-ink);
-      border-radius:16px;
-    }
-    .match-featured .score{font-size:clamp(2.2rem,10vw,2.85rem);line-height:1.08;letter-spacing:-.06em}
-    .match-featured .ko{font-size:clamp(1.75rem,8.5vw,2.25rem);line-height:1.08;letter-spacing:-.056em}
-    .match-featured .status,html.theme-dark .match-featured .status{
-      background:#ffffff1a;
-      color:var(--stage-muted);
-      padding:4px 8px;
-      font-size:.72rem;
-      white-space:normal;
-      overflow-wrap:anywhere;
-    }
-    .match-featured .events-toggle{
-      justify-content:space-between;
-      min-height:48px;
-      font-size:.9375rem;
-      color:var(--stage-ink);
-      background:#09091a2d;
-      border-color:#ffffff30;
-      padding-inline:16px;
-    }
-    .match-featured .events-toggle:active{background:#ffffff22}
-    .match-featured button:focus-visible{outline-color:var(--stage-muted);outline-offset:-3px}
-    .match-featured .events-toggle::after{opacity:.84}
     .match-page-status{white-space:normal;overflow-wrap:anywhere}
 
     /* Statistiche, Fanta e schede */
@@ -3761,34 +3605,52 @@
       --result-win-ink:#99dfbe;
       --result-loss-ink:#ffb1b8;
     }
-    .match[data-match-id]{cursor:pointer}
-    .match-result.result-home{
+    .match-card{cursor:pointer}
+    .match-card.result-home{
       background:linear-gradient(100deg,var(--result-win),var(--card) 50%,var(--result-loss));
     }
-    .match-result.result-away{
+    .match-card.result-away{
       background:linear-gradient(100deg,var(--result-loss),var(--card) 50%,var(--result-win));
     }
-    .match-result.result-neutral{
+    .match-card.result-neutral{
       background:linear-gradient(110deg,var(--result-draw),var(--surface-soft) 52%,var(--result-draw));
     }
-    .match-result .match-main{
-      padding-block:15px 12px;
-      min-height:107px;
+    .match-card.is-next{
+      background:linear-gradient(110deg,var(--accent-soft),var(--card) 76%);
     }
-    .match-result .team{
+    .match-card.live,html.theme-dark .match-card.live{
+      background:linear-gradient(120deg,var(--live-surface),var(--card) 85%);
+    }
+    .match-card .match-main{
+      padding-block:15px 12px;
+      min-height:112px;
+    }
+    .match-card .team{
       min-height:76px;
       font-size:clamp(.875rem,4vw,1.0625rem);
     }
-    .match-result .team-crest{width:45px;height:45px;padding:4px;background:var(--card);border-radius:13px}
-    .match-result .score{font-size:clamp(1.75rem,8vw,2.1rem)}
-    .match-result .status.done,
-    html.theme-dark .match-result .status.done{background:var(--surface-muted);color:var(--muted)}
-    .match-result .events-toggle{
+    .match-card .team-crest{
+      width:45px;height:45px;padding:4px;
+      background:var(--card);
+      border-radius:13px;
+    }
+    .match-card .team-name{
+      display:-webkit-box;
+      -webkit-box-orient:vertical;
+      -webkit-line-clamp:2;
+    }
+    .match-card .score,.match-card .ko{font-size:clamp(1.55rem,7.5vw,2.1rem);font-weight:750}
+    .match-card .status{white-space:normal;overflow-wrap:anywhere}
+    .match-card .status.done,
+    html.theme-dark .match-card .status.done{background:var(--surface-muted);color:var(--muted)}
+    .match-card .events-toggle{
       justify-content:space-between;
       background:var(--surface-soft);
       padding-inline:15px;
       font-size:.875rem;
     }
+    .match-card .events-toggle:active{background:var(--surface-muted)}
+    .match-card button:focus-visible{outline-offset:-2px;border-radius:10px}
     .team-sheet-top,html.theme-dark .team-sheet-top{
       display:grid;
       grid-template-columns:52px minmax(0,1fr) 44px;
@@ -8007,13 +7869,13 @@
     </button>`;
   }
 
-  function matchHtml(m,featured=false){
+  function matchHtml(m,isNext=false){
     const finished = m.status === "done" && !m.fixtureNote;
-    let style = featured ? "match-featured" : "match-compact";
+    let appearance = isNext ? "is-next" : "";
     if(finished){
-      style = "match-result result-neutral";
+      appearance = "result-neutral";
       if(m.home.score != null && m.away.score != null && m.home.score !== m.away.score){
-        style = m.home.score > m.away.score ? "match-result result-home" : "match-result result-away";
+        appearance = m.home.score > m.away.score ? "result-home" : "result-away";
       }
     }
     const hasKickoff = m.status === "pre" && m.kickoff;
@@ -8022,21 +7884,20 @@
       : `<div class="score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
     const statusClass = m.fixtureNote ? "" : m.status;
-    const quiet = hasKickoff ? " status-quiet" : "";
     const id = String(m.id);
 
-    return `<article class="match ${esc(m.status)} ${style}" data-match-id="${esc(id)}">
+    return `<article class="match match-card ${esc(m.status)} ${appearance}" data-match-id="${esc(id)}">
       <div class="match-main">
         ${matchTeamButtonHtml(m.home,"home")}
         <div class="scorebox">
           ${scoreCenter}
-          <span class="status ${esc(statusClass)}${quiet}">${esc(statusText)}</span>
+          <span class="status ${esc(statusClass)}">${esc(statusText)}</span>
         </div>
         ${matchTeamButtonHtml(m.away,"away")}
       </div>
       <button class="events-toggle" type="button" data-match-open="${esc(id)}"
         aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}">
-        ${featured || finished ? "Dettagli partita" : ""}
+        Dettagli partita
       </button>
     </article>`;
   }
@@ -8052,13 +7913,9 @@
     }
 
     return [...groups.values()].map(({label,matches})=>{
-      const isFeatured = match => featuredKickoff !== null &&
-        Boolean(match.kickoff) && Date.parse(match.date) === featuredKickoff;
-      const spotlight = matches.filter(isFeatured).map(match=>matchHtml(match,true)).join("");
-      const list = matches.filter(match=>!isFeatured(match)).map(match=>matchHtml(match)).join("");
-      const listClass = matches.every(match=>match.status === "done" && !match.fixtureNote)
-        ? "result-list" : "match-list";
-      return `<div class="date-label">${esc(label)}</div>${spotlight}${list ? `<div class="${listClass}">${list}</div>` : ""}`;
+      const cards = matches.map(match=>matchHtml(match,featuredKickoff !== null &&
+        Boolean(match.kickoff) && Date.parse(match.date) === featuredKickoff)).join("");
+      return `<div class="date-label">${esc(label)}</div>${cards}`;
     }).join("");
   }
 
@@ -8332,10 +8189,7 @@
 
     if(liveModels.length){
       html += `<h2 class="match-section-title is-live">In diretta</h2>`;
-      html += matchHtml(liveModels[0],true);
-      if(liveModels.length > 1){
-        html += `<div class="match-list">${liveModels.slice(1).map(match=>matchHtml(match)).join("")}</div>`;
-      }
+      html += liveModels.map(match=>matchHtml(match)).join("");
     }
     if(scheduledModels.length){
       html += `<h2 class="match-section-title">Da giocare</h2>`;
