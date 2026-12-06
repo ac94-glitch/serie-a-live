@@ -93,6 +93,12 @@ function scoreText(home, away) {
   return home == null || away == null ? "" : `${home}–${away}`;
 }
 
+export const DEFAULT_TITLES = { goal: "⚽ Gol", final: "🏁 Finale" };
+
+export function notificationTitle(type, score, preferences = {}) {
+  return `${preferences[type] || DEFAULT_TITLES[type]} · ${score}`;
+}
+
 export function matchAlerts(previous, current) {
   const notifications = [];
   if (!["live", "done"].includes(current.state)) return notifications;
@@ -114,7 +120,8 @@ export function matchAlerts(previous, current) {
       if (progress[goal.side] <= overtake[goal.side]) continue;
       notifications.push({
         key: `goal-${goal.side}-${progress[goal.side]}`,
-        title: `⚽ Gol · ${current.home} ${scoreText(progress.home, progress.away)} ${current.away}`,
+        type: "goal",
+        score: `${current.home} ${scoreText(progress.home, progress.away)} ${current.away}`,
         body: goal.player || "Punteggio aggiornato"
       });
     }
@@ -122,13 +129,14 @@ export function matchAlerts(previous, current) {
     // When the feed omits the scorers, report only the score it confirms.
     notifications.push({
       key: `score-${current.scoreHome}-${current.scoreAway}`,
-      title: `⚽ Gol · ${titleScore}`,
+      type: "goal",
+      score: titleScore,
       body: "Punteggio aggiornato"
     });
   }
 
   if (current.state === "done") {
-    notifications.push({ key: "ft", title: `🏁 Finale · ${titleScore}`, body: "Risultato finale" });
+    notifications.push({ key: "ft", type: "final", score: titleScore, body: "Risultato finale" });
   }
   return notifications;
 }

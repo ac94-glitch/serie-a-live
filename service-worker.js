@@ -13,10 +13,12 @@ self.addEventListener("push", event => {
   } catch {
     return;
   }
-  if (!payload?.title || !/^\d{1,20}$/.test(String(payload.matchId))) return;
+  if (!payload?.title) return;
+  const isMatch = /^\d{1,20}$/.test(String(payload.matchId));
+  if (!isMatch && payload.type !== "test") return;
   const scope = self.registration.scope;
   const url = new URL(scope);
-  url.searchParams.set("match", String(payload.matchId));
+  if (isMatch) url.searchParams.set("match", String(payload.matchId));
 
   event.waitUntil(self.registration.showNotification(payload.title, {
     body: payload.body || "",

@@ -1571,11 +1571,35 @@
     }
 
     .match-page-toolbar-spacer{width:34px;height:34px}
-    .app-push-btn[hidden]{display:none}
-    .header-actions .app-push-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
-    .app-push-btn:disabled{opacity:.55}
-    .app-push-message{margin:0 auto;max-width:760px;color:var(--muted);font-size:.75rem;text-align:center}
-    .app-push-message:not(:empty){padding:0 16px 8px}
+    .app-push-btn[hidden],.app-push-panel[hidden],.app-push-panel [hidden]{display:none}
+    .header-actions .app-push-btn.is-active,.header-actions .app-push-btn[aria-expanded="true"]{
+      background:var(--accent-soft);color:var(--accent);
+    }
+    .app-push-panel{
+      max-width:440px;margin:0 auto 10px;padding:12px;
+      border:1px solid var(--line);border-radius:16px;background:var(--card);
+    }
+    @media(max-width:472px){.app-push-panel{margin-inline:16px}}
+    .app-push-panel h2{margin:0 0 8px;font-size:1rem}
+    .app-push-actions{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
+    .app-push-panel button,.app-push-panel input{
+      min-height:40px;padding:6px 10px;border:1px solid var(--line);
+      border-radius:10px;background:var(--surface-soft);color:var(--ink);font:inherit;
+    }
+    .app-push-panel button[aria-pressed="true"],.app-push-panel button.primary{
+      color:var(--accent);background:var(--accent-soft);
+    }
+    .app-push-panel button:disabled{opacity:.55}
+    .app-push-panel label{display:grid;gap:5px;font-size:.8125rem}
+    .app-push-panel input{width:100%;font-size:16px}
+    .app-push-preview{
+      display:grid;gap:4px;padding:10px;margin-bottom:8px;
+      border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);
+      overflow-wrap:anywhere;font-size:.875rem;
+    }
+    .app-push-preview small,.app-push-message{color:var(--muted);font-size:.75rem}
+    .app-push-message{margin:0}
+    .app-push-message:not(:empty){margin-top:8px}
 
     .match-page-scroll{
       min-height:0;
@@ -3902,7 +3926,7 @@
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
         </button>
         <button class="refresh-btn app-push-btn" id="appPushButton" type="button"
-          aria-label="Attiva avvisi per tutta la Serie A" aria-pressed="false" hidden>
+          aria-label="Notifiche Serie A" aria-controls="appPushPanel" aria-expanded="false" hidden>
           <i class="ph ph-bell" aria-hidden="true"></i>
         </button>
         <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Aggiorna dati" title="Aggiorna">
@@ -3912,7 +3936,25 @@
       <div class="season" id="seasonLabel">Serie A</div>
       <div class="updated" id="updated">—</div>
     </header>
-    <p class="app-push-message" id="appPushMessage" role="status"></p>
+    <section class="app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading" hidden>
+      <h2 id="appPushHeading">Notifiche Serie A</h2>
+      <div class="app-push-actions" role="group" aria-label="Tipo di anteprima">
+        <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
+        <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
+      </div>
+      <div class="app-push-preview">
+        <small>Anteprima · Serie A Live</small>
+        <strong id="appPushPreviewTitle"></strong>
+        <span id="appPushPreviewBody"></span>
+      </div>
+      <label>Intestazione <input id="appPushTitle" maxlength="40"></label>
+      <div class="app-push-actions">
+        <button type="button" id="appPushToggle" aria-pressed="false">Attiva avvisi</button>
+        <button type="button" id="appPushSave" hidden>Salva testo</button>
+        <button class="primary" type="button" id="appPushTest" hidden>Invia prova</button>
+      </div>
+      <p class="app-push-message" id="appPushMessage" role="status"></p>
+    </section>
   </div>
 
   <main>
@@ -3988,7 +4030,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=2"></script>
+<script src="push.js?v=3"></script>
 <script>
 (() => {
   "use strict";
