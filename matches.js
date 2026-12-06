@@ -67,6 +67,15 @@ export async function fetchScoreboard(matches, now) {
   }));
 }
 
+export async function fetchCalendar(now) {
+  const first = scoreboardDate(now - 12 * 60 * MINUTE);
+  const last = scoreboardDate(now + 8 * 24 * 60 * MINUTE);
+  const data = await readFeed(`/scoreboard?dates=${first}-${last}&limit=100`);
+  return (data.events || []).map(event => matchSnapshot(event))
+    .filter(match => match && (match.state === "live" ||
+      (match.state === "pre" && match.kickoff > now - KICKOFF_WINDOW)));
+}
+
 export function nextCheck(match, snapshot, now) {
   if (snapshot?.state === "done") return null;
   if (snapshot?.kickoff > now) return snapshot.kickoff;

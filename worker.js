@@ -1,8 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import webPush from "web-push";
-import { fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
+import { fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const ALL_MATCHES = "all";
 const DELIVERY_BATCH = 20;
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const MATCH_PATTERN = /^\d{1,20}$/;
@@ -50,7 +52,7 @@ export default {
         result = response({ error: "Servizio temporaneamente non disponibile." }, 503);
       }
     } else {
-      const match = path.match(/^\/matches\/(\d{1,20})$/);
+      const match = path.match(/^\/matches\/(all|\d{1,20})$/);
       const token = request.headers.get("X-Subscription-Token");
       if (!match || !["GET", "POST", "DELETE"].includes(request.method)) {
         result = response({ error: "Risorsa non trovata." }, 404);
@@ -100,6 +102,9 @@ export class MatchMonitor extends DurableObject {
         match_id TEXT NOT NULL, token TEXT NOT NULL, created INTEGER NOT NULL,
         subscription TEXT NOT NULL, PRIMARY KEY (match_id, token)
       );
+      CREATE TABLE IF NOT EXISTS calendar_check (
+        id INTEGER PRIMARY KEY CHECK (id = 1), due INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS sent_keys (
         match_id TEXT NOT NULL, alert_key TEXT NOT NULL, PRIMARY KEY (match_id, alert_key)
       );
@@ -139,7 +144,18 @@ export class MatchMonitor extends DurableObject {
   }
 
   async subscribe(id, token, subscription) {
+    if (id === ALL_MATCHES && TOKEN_PATTERN.test(token) && validSubscription(subscription)) {
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("DELETE FROM watches WHERE token = ? AND match_id <> ?", token, ALL_MATCHES);
+        this.saveWatch(id, token, subscription);
+        this.sql.exec("INSERT OR IGNORE INTO calendar_check VALUES (1, ?)", Date.now());
+      });
+      await this.schedule();
+      return true;
+    }
+
     if (!MATCH_PATTERN.test(id) || !TOKEN_PATTERN.test(token) || !validSubscription(subscription)) return false;
+    if (this.isSubscribed(ALL_MATCHES, token)) return true;
 
     const existing = this.sql.exec("SELECT 1 FROM matches WHERE id = ?", id).toArray().length;
     if (!existing) {
@@ -152,17 +168,26 @@ export class MatchMonitor extends DurableObject {
       this.sql.exec("INSERT OR IGNORE INTO matches VALUES (?, ?, ?)", id, due, JSON.stringify(snapshot));
     }
 
-    this.sql.exec(`INSERT INTO watches (match_id, token, created, subscription) VALUES (?, ?, ?, ?)
-      ON CONFLICT (match_id, token) DO UPDATE SET subscription = excluded.subscription`,
-    id, token, Date.now(), JSON.stringify(subscription));
+    this.saveWatch(id, token, subscription);
     await this.schedule();
     return true;
   }
 
+  saveWatch(id, token, subscription) {
+    this.sql.exec(`INSERT INTO watches (match_id, token, created, subscription) VALUES (?, ?, ?, ?)
+      ON CONFLICT (match_id, token) DO UPDATE SET subscription = excluded.subscription`,
+    id, token, Date.now(), JSON.stringify(subscription));
+  }
+
   async unsubscribe(id, token) {
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec("DELETE FROM watches WHERE match_id = ? AND token = ?", id, token);
-      this.sql.exec("DELETE FROM deliveries WHERE match_id = ? AND token = ?", id, token);
+      if (id === ALL_MATCHES) {
+        this.sql.exec("DELETE FROM watches WHERE token = ?", token);
+        this.sql.exec("DELETE FROM deliveries WHERE token = ?", token);
+      } else {
+        this.sql.exec("DELETE FROM watches WHERE match_id = ? AND token = ?", id, token);
+        this.sql.exec("DELETE FROM deliveries WHERE match_id = ? AND token = ?", id, token);
+      }
       this.removeUnwatched();
     });
     await this.schedule();
@@ -175,13 +200,17 @@ export class MatchMonitor extends DurableObject {
   }
 
   removeUnwatched() {
+    if (this.sql.exec("SELECT 1 FROM watches WHERE match_id = ? LIMIT 1", ALL_MATCHES).toArray().length) return;
+    this.sql.exec("DELETE FROM calendar_check");
     const ids = this.sql.exec("SELECT id FROM matches WHERE id NOT IN (SELECT match_id FROM watches)").toArray();
     for (const { id } of ids) this.removeMatch(id);
   }
 
   async schedule() {
     const [{ due }] = this.sql.exec(`SELECT MIN(due) AS due
-      FROM (SELECT MIN(due) AS due FROM matches UNION ALL SELECT MIN(due) FROM deliveries)`).toArray();
+      FROM (SELECT MIN(due) AS due FROM matches
+        UNION ALL SELECT MIN(due) FROM deliveries
+        UNION ALL SELECT MIN(due) FROM calendar_check)`).toArray();
     if (due == null) {
       await this.ctx.storage.deleteAlarm();
     } else {
@@ -200,8 +229,13 @@ export class MatchMonitor extends DurableObject {
             title: alert.title, body: alert.body, matchId: id, tag: `serie-a-${id}-${alert.key}`
           });
           this.sql.exec(`INSERT INTO deliveries (match_id, token, subscription, payload, due)
-            SELECT match_id, token, subscription, ?, ? FROM watches WHERE match_id = ? AND created <= ?`,
-          payload, now, id, now);
+            SELECT ?, watch.token, watch.subscription, ?, ? FROM watches AS watch
+            WHERE watch.match_id IN (?, ?) AND watch.created <= ?
+              AND (watch.match_id = ? OR NOT EXISTS (
+                SELECT 1 FROM watches AS global
+                WHERE global.token = watch.token AND global.match_id = ? AND global.created <= ?
+              ))`,
+          id, payload, now, id, ALL_MATCHES, now, ALL_MATCHES, ALL_MATCHES, now);
         }
       }
 
@@ -212,6 +246,34 @@ export class MatchMonitor extends DurableObject {
         this.sql.exec("UPDATE matches SET due = ?, snapshot = ? WHERE id = ?",
           due, JSON.stringify(current || previous), id);
       }
+    });
+  }
+
+  async refreshCalendar(now) {
+    if (!this.sql.exec("SELECT 1 FROM calendar_check WHERE due <= ?", now).toArray().length) return;
+
+    let matches;
+    try {
+      matches = await fetchCalendar(now);
+    } catch (error) {
+      console.warn("Aggiornamento calendario non riuscito:", error.message);
+      this.sql.exec("UPDATE calendar_check SET due = ?", now + 30 * MINUTE);
+      return;
+    }
+
+    this.ctx.storage.transactionSync(() => {
+      if (!this.sql.exec("SELECT 1 FROM calendar_check").toArray().length) return;
+      for (const match of matches) {
+        const [existing] = this.sql.exec("SELECT snapshot FROM matches WHERE id = ?", match.id).toArray();
+        const previous = existing && JSON.parse(existing.snapshot);
+        if (!previous) {
+          this.sql.exec("INSERT INTO matches VALUES (?, ?, ?)", match.id, Math.max(match.kickoff, now), JSON.stringify(match));
+        } else if (previous.state === "pre" && match.state === "pre" && match.kickoff !== previous.kickoff) {
+          this.sql.exec("UPDATE matches SET due = ?, snapshot = ? WHERE id = ?",
+            Math.max(match.kickoff, now), JSON.stringify(match), match.id);
+        }
+      }
+      this.sql.exec("UPDATE calendar_check SET due = ?", now + DAY);
     });
   }
 
@@ -290,6 +352,7 @@ export class MatchMonitor extends DurableObject {
 
   async alarm() {
     const now = Date.now();
+    await this.refreshCalendar(now);
     await this.scan(now);
     await this.deliver(now);
     await this.schedule();

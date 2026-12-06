@@ -1570,14 +1570,12 @@
       line-height:1;
     }
 
-    .match-page-push{justify-self:start}
-    .match-page-push[hidden],.match-page-push-message[hidden]{display:none}
-    .match-page-push[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
-    .match-page-push:disabled{opacity:.55}
-    .match-page-push-message{
-      margin:0;padding:4px 16px 8px;color:var(--muted);
-      font-size:.75rem;text-align:center;
-    }
+    .match-page-toolbar-spacer{width:34px;height:34px}
+    .app-push-btn[hidden]{display:none}
+    .header-actions .app-push-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+    .app-push-btn:disabled{opacity:.55}
+    .app-push-message{margin:0 auto;max-width:760px;color:var(--muted);font-size:.75rem;text-align:center}
+    .app-push-message:not(:empty){padding:0 16px 8px}
 
     .match-page-scroll{
       min-height:0;
@@ -3903,6 +3901,10 @@
         <button class="refresh-btn theme-btn" id="themeBtn" type="button" aria-label="Attiva modalità scura" title="Tema">
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
         </button>
+        <button class="refresh-btn app-push-btn" id="appPushButton" type="button"
+          aria-label="Attiva avvisi per tutta la Serie A" aria-pressed="false" hidden>
+          <i class="ph ph-bell" aria-hidden="true"></i>
+        </button>
         <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Aggiorna dati" title="Aggiorna">
           <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
         </button>
@@ -3910,6 +3912,7 @@
       <div class="season" id="seasonLabel">Serie A</div>
       <div class="updated" id="updated">—</div>
     </header>
+    <p class="app-push-message" id="appPushMessage" role="status"></p>
   </div>
 
   <main>
@@ -3931,12 +3934,7 @@
   >
     <section class="match-page-shell">
       <div class="match-page-toolbar">
-        <div>
-          <button class="match-page-close match-page-push" id="matchPushButton" type="button"
-            aria-label="Attiva notifiche Gol e Finale" aria-pressed="false" hidden>
-            <i class="ph ph-bell" aria-hidden="true"></i>
-          </button>
-        </div>
+        <div class="match-page-toolbar-spacer" aria-hidden="true"></div>
 
         <div class="match-page-toolbar-title" id="matchPageTitle">
           Dettagli partita
@@ -3952,7 +3950,6 @@
         </button>
       </div>
 
-      <p class="match-page-push-message" id="matchPushMessage" role="status" hidden></p>
       <div class="match-page-scroll" id="matchPageScroll">
         <div id="matchPageContent"></div>
       </div>
@@ -3991,7 +3988,7 @@
     </nav>
   </div>
 
-<script src="push.js"></script>
+<script src="push.js?v=2"></script>
 <script>
 (() => {
   "use strict";
@@ -7839,7 +7836,6 @@
   function renderMatchPageModel(m,{loading=false}={}){
     if(!m || !matchPageContent) return;
 
-    window.serieAMatchPush?.(m);
     const id = String(m.id);
     const defaultTab = m.status === "pre" ? "formations" : "events";
     const activeDetailTab = matchDetailTabs.get(id) || defaultTab;
@@ -7931,7 +7927,6 @@
     matchPageRequestToken++;
     matchPageOpenId = "";
     matchPageModel = null;
-    window.serieAMatchPush?.(null);
 
     if(matchPage){
       matchPage.hidden = true;
