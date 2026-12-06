@@ -2990,7 +2990,7 @@
       border-radius:21px;
       background:transparent;
       color:var(--muted);
-      font-size:.6875rem;
+      font-size:.75rem;
       line-height:1.15;
       font-weight:650;
       text-align:center;
@@ -3385,13 +3385,13 @@
 
     .match-section-title{
       margin:26px 0 9px;
-      font-size:1.125rem;
+      font-size:1.3125rem;
       font-weight:750;
     }
     .round-nav + .match-section-title{margin-top:15px}
     .date-label{
       margin:15px 3px 7px;
-      font-size:.75rem;
+      font-size:.875rem;
       font-weight:600;
       letter-spacing:.01em;
     }
@@ -3430,10 +3430,10 @@
 
     .match-compact{
       display:grid;
-      grid-template-columns:minmax(0,1fr) clamp(59px,18vw,82px) 44px;
-      grid-template-rows:minmax(44px,auto) minmax(44px,auto);
+      grid-template-columns:minmax(0,1fr) clamp(64px,19vw,90px) 44px;
+      grid-template-rows:minmax(52px,auto) minmax(52px,auto);
       align-items:center;
-      padding:2px 4px 2px 10px;
+      padding:3px 4px 3px 12px;
       border:0;
       border-radius:0;
       margin:0;
@@ -3445,18 +3445,18 @@
     .match-compact .team-home{grid-area:1 / 1}
     .match-compact .team-away{grid-area:2 / 1}
     .match-compact .team{
-      min-height:44px;
+      min-height:52px;
       flex-direction:row;
       justify-content:flex-start;
       gap:8px;
       padding:4px 6px 4px 0;
       text-align:left;
-      font-size:.875rem;
+      font-size:1rem;
       line-height:1.2;
       font-weight:600;
     }
     .match-compact .team:focus-visible{outline-offset:-2px;border-radius:9px}
-    .match-compact .team-crest{width:26px;height:26px;padding:2px}
+    .match-compact .team-crest{width:31px;height:31px;padding:2px}
     .match-compact .scorebox{
       grid-area:1 / 2 / span 2;
       display:flex;
@@ -3468,12 +3468,13 @@
       text-align:right;
     }
     .match-compact .score,.match-compact .ko{
-      font-size:1.0625rem;
-      font-weight:700;
+      font-size:1.3125rem;
+      font-weight:750;
       letter-spacing:-.025em;
     }
     .match-compact .status{
       margin:0;
+      font-size:.75rem;
       white-space:normal;
       overflow-wrap:anywhere;
       text-align:right;
@@ -3485,11 +3486,11 @@
       grid-area:1 / 3 / span 2;
       border:0;
       min-width:44px;
-      min-height:44px;
+      min-height:48px;
       border-radius:12px;
       color:var(--muted);
     }
-    .match-compact .events-toggle::after{margin:0;width:6px;height:6px}
+    .match-compact .events-toggle::after{margin:0;width:8px;height:8px}
     .match-compact .events-toggle:focus-visible{outline-offset:-2px}
 
     .match-featured, .match-featured.live, html.theme-dark .match-featured.live{
@@ -3528,19 +3529,24 @@
       mask-image:linear-gradient(#000 52%,transparent 78%);
     }
     .match-featured .match-main{
-      padding:20px 10px 15px;
-      min-height:126px;
+      padding:22px 10px 16px;
+      min-height:142px;
       grid-template-columns:minmax(0,1fr) clamp(74px,24vw,110px) minmax(0,1fr);
     }
-    .match-featured .team{min-height:80px;gap:8px;font-weight:650}
+    .match-featured .team{
+      min-height:86px;
+      gap:8px;
+      font-size:clamp(.875rem,4.1vw,1.0625rem);
+      font-weight:700;
+    }
     .match-featured .team-crest{
-      width:49px;height:49px;padding:6px;
+      width:56px;height:56px;padding:6px;
       border:1px solid #ffffff27;
       background:#ffffff19;color:var(--stage-ink);
       border-radius:16px;
     }
-    .match-featured .score{font-size:clamp(2rem,10vw,2.7rem);line-height:1.08;letter-spacing:-.06em}
-    .match-featured .ko{font-size:clamp(1.6rem,8vw,2.15rem);line-height:1.08;letter-spacing:-.056em}
+    .match-featured .score{font-size:clamp(2.2rem,10vw,2.85rem);line-height:1.08;letter-spacing:-.06em}
+    .match-featured .ko{font-size:clamp(1.75rem,8.5vw,2.25rem);line-height:1.08;letter-spacing:-.056em}
     .match-featured .status,html.theme-dark .match-featured .status{
       background:#ffffff1a;
       color:var(--stage-muted);
@@ -3551,6 +3557,8 @@
     }
     .match-featured .events-toggle{
       justify-content:space-between;
+      min-height:48px;
+      font-size:.9375rem;
       color:var(--stage-ink);
       background:#09091a2d;
       border-color:#ffffff30;
@@ -7919,7 +7927,7 @@
     </article>`;
   }
 
-  function matchDateGroupsHtml(matches,featured=null){
+  function matchDateGroupsHtml(matches,featuredKickoff=null){
     const groups = new Map();
     for(const match of matches){
       const day = match.date ? italyCalendarDayKey(match.date) : null;
@@ -7930,8 +7938,10 @@
     }
 
     return [...groups.values()].map(({label,matches})=>{
-      const spotlight = matches[0] === featured ? matchHtml(featured,true) : "";
-      const list = (spotlight ? matches.slice(1) : matches).map(match=>matchHtml(match)).join("");
+      const isFeatured = match => featuredKickoff !== null &&
+        Boolean(match.kickoff) && Date.parse(match.date) === featuredKickoff;
+      const spotlight = matches.filter(isFeatured).map(match=>matchHtml(match,true)).join("");
+      const list = matches.filter(match=>!isFeatured(match)).map(match=>matchHtml(match)).join("");
       return `<div class="date-label">${esc(label)}</div>${spotlight}${list ? `<div class="match-list">${list}</div>` : ""}`;
     }).join("");
   }
@@ -8204,7 +8214,8 @@
     }
     if(scheduledModels.length){
       html += `<h2 class="match-section-title">Da giocare</h2>`;
-      html += matchDateGroupsHtml(scheduledModels,liveModels.length ? null : scheduledModels[0]);
+      const next = liveModels.length ? null : scheduledModels.find(match=>match.kickoff);
+      html += matchDateGroupsHtml(scheduledModels,next ? Date.parse(next.date) : null);
     }
     if(changedModels.length){
       html += `<h2 class="match-section-title">Variazioni</h2>`;
