@@ -3947,6 +3947,8 @@
   const COMPETITIONS = {
     "ita.1": {name:"Serie A", country:"Italia", logo:12},
     "eng.1": {name:"Premier League", country:"Inghilterra", logo:23},
+    "uefa.champions": {name:"Champions League", country:"Europa", logo:2, cup:true},
+    "uefa.europa": {name:"Europa League", country:"Europa", logo:2310, cup:true},
     "esp.1": {
       name:"LaLiga", country:"Spagna", logo:15,
       // The 2026/27 ESPN fixture IDs form 38 verified blocks of 10.
@@ -4943,6 +4945,63 @@
     await hydrateSeasonCalendar();
   }
 
+  const cupRoundLabels = new Map();
+
+  async function loadCupFixtures(board){
+    const months = [];
+    const cursor = new Date(Date.UTC(seasonStartDate.getUTCFullYear(),seasonStartDate.getUTCMonth(),1));
+    while(cursor <= seasonEndDate){
+      months.push(fmtDateKey(cursor).slice(0,6));
+      cursor.setUTCMonth(cursor.getUTCMonth()+1);
+    }
+    const batches = await mapConcurrent(months,3,async month=>{
+      const data = await getJson(`${SITE}/scoreboard?dates=${month}&limit=200`);
+      if(!Array.isArray(data.events)) throw new Error("Calendario UEFA non disponibile");
+      return data.events;
+    });
+    const unique = new Map();
+    for(const ev of [...batches.flat(),...(board.events || [])]){
+      if(ev.id && ev.season?.year === seasonYear && Number.isFinite(Date.parse(ev.date))){
+        unique.set(String(ev.id),ev);
+      }
+    }
+    allEvents = [...unique.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+    const groups = new Map();
+    const phases = {
+      "knockout-round-playoffs":"Playoff","knockout-phase-play-offs":"Playoff",
+      "round-of-16":"Ottavi","quarterfinals":"Quarti","quarter-finals":"Quarti",
+      "semifinals":"Semifinali","semi-finals":"Semifinali","final":"Finale"
+    };
+    let leagueRound = 0;
+    cupRoundLabels.clear();
+    calendarRoundByDate.clear();
+    for(const ev of allEvents){
+      const stage = ev.season.slug || "";
+      const comp = ev.competitions?.[0];
+      const leg = Number(comp?.leg?.value);
+      const date = new Date(ev.date);
+      const day = fmtDateKey(date);
+      date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+      const key = phases[stage] ? stage+"-"+leg : stage+"-"+fmtDateKey(date);
+      if(!groups.has(key)){
+        const n = groups.size+1;
+        groups.set(key,{number:n,events:[]});
+        const label = stage === "league-phase" ? "Giornata "+(++leagueRound)
+          : phases[stage] || comp?.series?.title || "Turno UEFA";
+        cupRoundLabels.set(n,label+(leg === 1 ? " · Andata" : leg === 2 ? " · Ritorno" : ""));
+      }
+      const group = groups.get(key);
+      group.events.push(ev);
+      calendarRoundByDate.set(day,group.number);
+      loadedCalendarDays.add(day);
+    }
+    rounds = Object.fromEntries([...groups.values()].map(g=>[g.number,g.events]));
+    seasonCalendarLoaded = true;
+    currentRound = detectCurrentRound();
+    selectedRound = currentRound;
+    setUpdated();
+  }
+
   async function loadSeason(){
     const board = await getJson(`${SITE}/scoreboard?_=${Date.now()}`);
     const league = board?.leagues?.[0];
@@ -4958,6 +5017,8 @@
     seasonStartDate = new Date(league.season.startDate);
     seasonEndDate = new Date(league.season.endDate);
     if(activeTab !== "today") renderBrand();
+
+    if(competition.cup) return loadCupFixtures(board);
 
     // Build the real chronological matchday numbering immediately from
     // ESPN's season calendar. This keeps partial first-paint data aligned
@@ -8348,7 +8409,7 @@
       : "";
 
     let html = `<div class="round-nav">
-      <div class="round-center page-title">Giornata ${selectedRound}</div>
+      <div class="round-center page-title">${esc(cupRoundLabels.get(selectedRound) || `Giornata ${selectedRound}`)}</div>
       <div class="round-controls">
         ${today}
         <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
@@ -8405,6 +8466,7 @@
   function leagueStandingZones(entries){
     if(leagueId === defaultLeague) return null;
     const zones = new Map();
+    if(competition.cup) return zones;
     for(const entry of entries){
       const position = Number(entry.note?.rank ?? stat(entry,["rank","position"]));
       const description = String(entry.note?.description || "").toLowerCase();
@@ -8459,6 +8521,7 @@
       const id = String(ev?.id || "");
       if(!id || seen.has(id)) continue;
       if(stateOf(ev) !== "live") continue;
+      if(competition.cup && ev.season?.slug !== "league-phase") continue;
 
       seen.add(id);
       live.push(ev);
@@ -9561,7 +9624,8 @@ document.querySelectorAll(".tab").forEach(btn=>{
       standingsBaseFetchedAt = 0;
       leadersCache = {scorers:null,assists:null};
 
-      for(const roundNumber of roundsToRefresh){
+      if(competition.cup) await loadSeason();
+      else for(const roundNumber of roundsToRefresh){
         await refreshRoundFromEspn(roundNumber);
       }
 
