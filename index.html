@@ -3561,7 +3561,7 @@
     .match-tint.result-neutral{
       background:linear-gradient(110deg,var(--result-draw),var(--surface-soft) 52%,var(--result-draw));
     }
-    .match-tint.is-next{
+    .match-tint.is-scheduled{
       background:linear-gradient(110deg,var(--accent-soft),var(--card) 76%);
     }
     .match-tint.is-live,html.theme-dark .match-tint.is-live{
@@ -3596,6 +3596,14 @@
     }
     .match-card .events-toggle:active{background:var(--surface-muted)}
     .match-card button:focus-visible{outline-offset:-2px;border-radius:10px}
+    .match-card.is-scheduled{margin-bottom:7px}
+    .match-card.is-scheduled .match-main{min-height:90px;padding-block:9px}
+    .match-card.is-scheduled .team{min-height:62px;gap:4px}
+    .match-card.is-scheduled .team-crest{width:38px;height:38px}
+    .match-kickoff-date{
+      display:block;margin-top:3px;color:var(--muted);
+      font-size:.75rem;font-weight:650;line-height:1.2;
+    }
     .team-sheet-top{
       --team-crest-size:clamp(60px,18vw,72px);
       grid-template-columns:var(--team-crest-size) minmax(0,1fr) 44px;
@@ -4357,6 +4365,12 @@
   function dateLabel(iso){
     const d = new Date(iso);
     return d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",timeZone:"Europe/Rome"});
+  }
+
+  function shortMatchDateLabel(iso){
+    return new Date(iso).toLocaleDateString("it-IT",{
+      weekday:"short",day:"numeric",month:"short",timeZone:"Europe/Rome"
+    });
   }
 
   function timeLabel(iso){
@@ -7595,10 +7609,10 @@
     return m.home.score == null || m.away.score == null ? "—" : `${m.home.score}–${m.away.score}`;
   }
 
-  function matchAppearance(m,isNext=false){
+  function matchAppearance(m){
     if(m.fixtureNote) return "";
     if(m.status === "live") return "is-live";
-    if(m.status !== "done") return isNext ? "is-next" : "";
+    if(m.status === "pre") return "is-scheduled";
     if(m.home.score == null || m.away.score == null || m.home.score === m.away.score){
       return "result-neutral";
     }
@@ -7618,8 +7632,7 @@
       : `<div class="match-page-score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !m.kickoff ? "Orario da definire" : m.statusText);
 
-    const card = content.querySelector(`.match[data-match-id="${CSS.escape(String(m.id))}"]`);
-    const appearance = matchAppearance(m,card?.classList.contains("is-next"));
+    const appearance = matchAppearance(m);
     return `<div class="match-page-summary match-tint ${appearance}">
       <div class="match-page-team">
         ${m.home.logo
@@ -7894,14 +7907,22 @@
     </button>`;
   }
 
-  function matchHtml(m,isNext=false){
-    const appearance = matchAppearance(m,isNext);
-    const hasKickoff = m.status === "pre" && m.kickoff;
+  function matchHtml(m){
+    const appearance = matchAppearance(m);
+    const scheduled = appearance === "is-scheduled";
+    const hasKickoff = scheduled && m.kickoff;
+    const scheduledDate = scheduled && Number.isFinite(Date.parse(m.date))
+      ? shortMatchDateLabel(m.date) : "";
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
       ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
       : `<div class="score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
     const statusClass = m.fixtureNote ? "" : m.status;
+    const subline = scheduled
+      ? `${scheduledDate ? `<span class="match-kickoff-date">${esc(scheduledDate)}</span>` : ""}${
+          !hasKickoff ? `<span class="match-kickoff-date">${scheduledDate ? "Orario da definire" : "Data da definire"}</span>` : ""
+        }`
+      : `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
     const id = String(m.id);
 
     return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}" data-match-id="${esc(id)}">
@@ -7909,7 +7930,7 @@
         ${matchTeamButtonHtml(m.home,"home")}
         <div class="scorebox">
           ${scoreCenter}
-          <span class="status ${esc(statusClass)}">${esc(statusText)}</span>
+          ${subline}
         </div>
         ${matchTeamButtonHtml(m.away,"away")}
       </div>
@@ -7920,7 +7941,7 @@
     </article>`;
   }
 
-  function matchDateGroupsHtml(matches,featuredKickoff=null){
+  function matchDateGroupsHtml(matches){
     const groups = new Map();
     for(const match of matches){
       const day = match.date ? italyCalendarDayKey(match.date) : null;
@@ -7930,11 +7951,9 @@
       groups.get(day).matches.push(match);
     }
 
-    return [...groups.values()].map(({label,matches})=>{
-      const cards = matches.map(match=>matchHtml(match,featuredKickoff !== null &&
-        Boolean(match.kickoff) && Date.parse(match.date) === featuredKickoff)).join("");
-      return `<div class="date-label">${esc(label)}</div>${cards}`;
-    }).join("");
+    return [...groups.values()].map(({label,matches})=>
+      `<div class="date-label">${esc(label)}</div>${matches.map(matchHtml).join("")}`
+    ).join("");
   }
 
   function resetMatchDetailsAfterRefresh(){
@@ -8211,8 +8230,7 @@
     }
     if(scheduledModels.length){
       html += `<h2 class="match-section-title">Da giocare</h2>`;
-      const next = liveModels.length ? null : scheduledModels.find(match=>match.kickoff);
-      html += matchDateGroupsHtml(scheduledModels,next ? Date.parse(next.date) : null);
+      html += scheduledModels.map(matchHtml).join("");
     }
     if(changedModels.length){
       html += `<h2 class="match-section-title">Variazioni</h2>`;
