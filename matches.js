@@ -56,24 +56,34 @@ function scoreboardDate(time) {
   return new Date(time).toISOString().slice(0, 10).replaceAll("-", "");
 }
 
-export async function fetchScoreboard(matches, now) {
-  const first = scoreboardDate(Math.min(now, ...matches.map(match => match.kickoff)));
-  const last = scoreboardDate(now);
-  const dates = first === last ? first : `${first}-${last}`;
-  const data = await readFeed(`/scoreboard?dates=${dates}&limit=100`);
-  return new Map((data.events || []).flatMap(event => {
-    const match = matchSnapshot(event);
-    return match ? [[match.id, match]] : [];
-  }));
+async function scoreboardFor(dates) {
+  const feeds = await Promise.all(dates.map(date => readFeed(`/scoreboard?dates=${date}&limit=100`)));
+  const matches = new Map();
+  for (const feed of feeds) {
+    for (const event of feed.events || []) {
+      const match = matchSnapshot(event);
+      if (match) matches.set(match.id, match);
+    }
+  }
+  return matches;
+}
+
+export function fetchScoreboard(matches) {
+  const dates = [...new Set(matches.map(match => scoreboardDate(match.kickoff)))];
+  return scoreboardFor(dates);
 }
 
 export async function fetchCalendar(now) {
-  const first = scoreboardDate(now - 12 * 60 * MINUTE);
-  const last = scoreboardDate(now + 8 * 24 * 60 * MINUTE);
-  const data = await readFeed(`/scoreboard?dates=${first}-${last}&limit=100`);
-  return (data.events || []).map(event => matchSnapshot(event))
-    .filter(match => match && (match.state === "live" ||
-      (match.state === "pre" && match.kickoff > now - KICKOFF_WINDOW)));
+  const deadline = now + 8 * 24 * 60 * MINUTE;
+  const months = [...new Set([
+    scoreboardDate(now - 12 * 60 * MINUTE).slice(0, 6),
+    scoreboardDate(deadline).slice(0, 6)
+  ])];
+  // ESPN accepts a single month or day, but rejects ranges for this feed.
+  const matches = await scoreboardFor(months);
+  return [...matches.values()].filter(match =>
+    (match.state === "live" && match.kickoff > now - MAX_LIVE_WINDOW) ||
+    (match.state === "pre" && match.kickoff > now - KICKOFF_WINDOW && match.kickoff <= deadline));
 }
 
 export function nextCheck(match, snapshot, now) {

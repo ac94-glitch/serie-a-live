@@ -58,8 +58,17 @@ export default {
       } catch {
         result = response({ error: "Servizio temporaneamente non disponibile." }, 503);
       }
+    } else if (path === "/notifications/test/receipt" && request.method === "POST") {
+      try {
+        const { receipt } = await request.json();
+        if (typeof receipt !== "string" || !/^[\da-f-]{36}$/.test(receipt)) throw new RangeError();
+        await monitor.confirmTest(receipt);
+        result = response({ ok: true });
+      } catch {
+        result = response({ error: "Conferma non valida." }, 400);
+      }
     } else if (
-      (path === "/notifications/test" && request.method === "POST") ||
+      (path === "/notifications/test" && ["GET", "POST"].includes(request.method)) ||
       (path === "/notifications/preferences" && ["GET", "PUT"].includes(request.method))
     ) {
       const token = request.headers.get("X-Subscription-Token");
@@ -68,7 +77,10 @@ export default {
       } else {
         try {
           if (request.method === "GET") {
-            result = response(await monitor.preferences(token));
+            const data = path === "/notifications/test"
+              ? await monitor.testStatus(token)
+              : await monitor.preferences(token);
+            result = response(data);
           } else {
             const body = await request.text();
             if (body.length > 1024) throw new RangeError();
@@ -154,6 +166,10 @@ export class MatchMonitor extends DurableObject {
       CREATE TABLE IF NOT EXISTS notification_titles (
         token TEXT PRIMARY KEY, goal TEXT NOT NULL, final TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS test_results (
+        token TEXT PRIMARY KEY, receipt TEXT UNIQUE NOT NULL, created INTEGER NOT NULL,
+        state TEXT NOT NULL, code INTEGER
+      );
       CREATE TABLE IF NOT EXISTS sent_keys (
         match_id TEXT NOT NULL, alert_key TEXT NOT NULL, PRIMARY KEY (match_id, alert_key)
       );
@@ -204,6 +220,17 @@ export class MatchMonitor extends DurableObject {
     return true;
   }
 
+  testStatus(token) {
+    const [test] = this.sql.exec("SELECT state, code FROM test_results WHERE token = ? AND created > ?",
+      token, Date.now() - DAY).toArray();
+    return test || { state: "none", code: null };
+  }
+
+  confirmTest(receipt) {
+    this.sql.exec("UPDATE test_results SET state = 'shown', code = NULL WHERE receipt = ? AND created > ?",
+      receipt, Date.now() - DAY);
+  }
+
   async queueTest(token, type, title) {
     const now = Date.now();
     const outcome = this.ctx.storage.transactionSync(() => {
@@ -212,8 +239,14 @@ export class MatchMonitor extends DurableObject {
       this.sql.exec("DELETE FROM test_requests WHERE expires <= ?", now);
       const rate = this.sql.exec("INSERT OR IGNORE INTO test_requests VALUES (?, ?)", token, now + MINUTE);
       if (!rate.rowsWritten) return "limited";
+      const receipt = crypto.randomUUID();
+      this.sql.exec("DELETE FROM test_results WHERE created <= ?", now - DAY);
+      this.sql.exec(`INSERT INTO test_results VALUES (?, ?, ?, 'queued', NULL)
+        ON CONFLICT (token) DO UPDATE SET receipt = excluded.receipt, created = excluded.created,
+        state = excluded.state, code = NULL`, token, receipt, now);
       const payload = JSON.stringify({
         type: "test",
+        receipt,
         title: notificationTitle(type, type === "goal" ? "Napoli 1–0 Lecce" : "Napoli 2–1 Lecce", { [type]: title }),
         body: type === "goal" ? "Matteo Politano · Notifica di prova" : "Risultato finale · Notifica di prova",
         tag: "serie-a-live-test"
@@ -231,6 +264,7 @@ export class MatchMonitor extends DurableObject {
       this.ctx.storage.transactionSync(() => {
         this.sql.exec("DELETE FROM watches WHERE token = ? AND match_id <> ?", token, ALL_MATCHES);
         this.saveWatch(id, token, subscription);
+        this.sql.exec("DELETE FROM test_results WHERE token = ? AND state = 'expired'", token);
         this.sql.exec("INSERT OR IGNORE INTO calendar_check VALUES (1, ?)", Date.now());
       });
       await this.schedule();
@@ -268,6 +302,7 @@ export class MatchMonitor extends DurableObject {
         this.sql.exec("DELETE FROM watches WHERE token = ?", token);
         this.sql.exec("DELETE FROM deliveries WHERE token = ?", token);
         this.sql.exec("DELETE FROM notification_titles WHERE token = ?", token);
+        this.sql.exec("DELETE FROM test_results WHERE token = ?", token);
       } else {
         this.sql.exec("DELETE FROM watches WHERE match_id = ? AND token = ?", id, token);
         this.sql.exec("DELETE FROM deliveries WHERE match_id = ? AND token = ?", id, token);
@@ -373,7 +408,7 @@ export class MatchMonitor extends DurableObject {
     const matches = due.map(row => JSON.parse(row.snapshot));
     let scoreboard;
     try {
-      scoreboard = await fetchScoreboard(matches, now);
+      scoreboard = await fetchScoreboard(matches);
     } catch (error) {
       console.warn("Controllo risultati non riuscito:", error.message);
       for (const match of matches) this.storeScan(match.id, match, null, now);
@@ -426,14 +461,23 @@ export class MatchMonitor extends DurableObject {
       status = 503;
     }
 
-    if (status === 404 || status === 410) {
+    const expired = status === 404 || status === 410;
+    const accepted = status >= 200 && status < 300;
+    const terminal = expired || accepted || (status < 500 && status !== 429) || row.attempts >= 3;
+    if (row.match_id === ALL_MATCHES && terminal) {
+      const { receipt } = JSON.parse(row.payload);
+      this.sql.exec("UPDATE test_results SET state = ?, code = ? WHERE receipt = ? AND state <> 'shown'",
+        expired ? "expired" : accepted ? "accepted" : "failed", status, receipt);
+    }
+
+    if (expired) {
       this.ctx.storage.transactionSync(() => {
         this.sql.exec("DELETE FROM watches WHERE token = ? AND subscription = ?", row.token, row.subscription);
         this.sql.exec("DELETE FROM deliveries WHERE token = ? AND subscription = ?", row.token, row.subscription);
         if (!this.isSubscribed(ALL_MATCHES, row.token)) this.sql.exec("DELETE FROM notification_titles WHERE token = ?", row.token);
         this.removeUnwatched();
       });
-    } else if ((status >= 200 && status < 300) || (status < 500 && status !== 429) || row.attempts >= 3) {
+    } else if (terminal) {
       this.sql.exec("DELETE FROM deliveries WHERE id = ?", row.id);
     } else {
       const retryAt = now + MINUTE * (row.attempts + 1);
