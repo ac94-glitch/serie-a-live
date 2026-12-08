@@ -6880,7 +6880,7 @@
     }
   }
 
-  function eventInfoHtml(e,label,score,finished){
+  function eventInfoHtml(e,label,score){
     if(e.kind === "sub"){
       return `<div class="timeline-sub-in">${fantaNameHtml(e.playerIn)}</div>
         <span class="timeline-sub-out">${fantaNameHtml(e.playerOut)}</span>`;
@@ -6890,7 +6890,7 @@
 
     if(e.kind === "goal"){
       const suffix = e.ownGoal ? "(OG)" : e.penalty ? "(Rig.)" : "";
-      const assist = !finished && e.assist && !e.ownGoal && !e.penalty
+      const assist = e.assist && !e.ownGoal && !e.penalty
         ? `<span class="timeline-assist">${assistPassIcon()}${fantaNameHtml(e.assist)}</span>`
         : "";
       return `<div class="timeline-main timeline-goal">
@@ -6956,7 +6956,7 @@
     return score.home === match.home.score && score.away === match.away.score ? goals : new Map();
   }
 
-  function timelineRowsHtml(events,goalScores,finished){
+  function timelineRowsHtml(events,goalScores){
     return events.map(event=>{
       const side = event.side === "away" ? "away" : "home";
       const isKey = keyTimelineKinds.has(event.kind);
@@ -6965,7 +6965,7 @@
         <div class="timeline-feed-minute">${eventMinuteHtml(event) || "—"}</div>
         <div class="timeline-icon${event.ownGoal ? " own-goal" : ""}" role="img" data-event-kind="${esc(event.kind)}"
           aria-label="${esc(eventLabel)}" title="${esc(eventLabel)}"><span aria-hidden="true">${eventIcon(event)}</span></div>
-        <div class="timeline-feed-info">${eventInfoHtml(event,eventLabel,goalScores.get(event),finished)}</div>
+        <div class="timeline-feed-info">${eventInfoHtml(event,eventLabel,goalScores.get(event))}</div>
       </div>`;
     }).join("");
   }
@@ -7032,7 +7032,7 @@
       String(m.statusText || "").toLowerCase() === "intervallo";
 
     const secondHtml = secondHalf.length
-      ? timelineRowsHtml(secondHalf,goalScores,finished)
+      ? timelineRowsHtml(secondHalf,goalScores)
       : "";
 
     const intervalHtml = hasReachedHalftime
@@ -7047,7 +7047,7 @@
       : "";
 
     const firstHtml = firstHalf.length
-      ? timelineRowsHtml(firstHalf,goalScores,finished)
+      ? timelineRowsHtml(firstHalf,goalScores)
       : "";
 
     // LIVE-first reading: newest events at the top.
