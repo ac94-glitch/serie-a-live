@@ -3923,7 +3923,11 @@
   const COMPETITIONS = {
     "ita.1": {name:"Serie A", country:"Italia", logo:12},
     "eng.1": {name:"Premier League", country:"Inghilterra", logo:23},
-    "esp.1": {name:"LaLiga", country:"Spagna", logo:15}
+    "esp.1": {
+      name:"LaLiga", country:"Spagna", logo:15,
+      // The 2026/27 ESPN fixture IDs form 38 verified blocks of 10.
+      matchdays:{season:2026, firstId:401882926, lastId:401882547}
+    }
   };
   const COMPETITION_KEY = "serie-a-live-competition";
   const pageUrl = new URL(window.location.href);
@@ -4598,6 +4602,12 @@
       if(Number.isFinite(x) && x > 0) return x;
     }
 
+    const matchdays = competition.matchdays;
+    const id = Number(ev?.id);
+    if(matchdays?.season === seasonYear && id >= matchdays.lastId && id <= matchdays.firstId){
+      return Math.floor((matchdays.firstId - id) / 10) + 1;
+    }
+
     // ESPN soccer events often omit week.number.
     // Use the season calendar already included in the league response
     // so a partial near-today load keeps the real matchday number.
@@ -4652,19 +4662,21 @@
     return out;
   }
 
-  function roundTitle(number){
-    if(leagueId === defaultLeague) return `Giornata ${number}`;
-    const times = (rounds[number] || []).map(event=>Date.parse(event.date)).filter(Number.isFinite);
-    if(!times.length) return "Partite";
-    const start = new Date(Math.min(...times));
-    const end = new Date(Math.max(...times));
-    const format = new Intl.DateTimeFormat("it-IT",{
-      timeZone:"Europe/Rome",day:"numeric",month:"short"
-    });
-    if(italyCalendarDayKey(start) === italyCalendarDayKey(end)) return format.format(start);
-    return typeof format.formatRange === "function"
-      ? format.formatRange(start,end)
-      : `${format.format(start)} – ${format.format(end)}`;
+  function mainRoundFixtures(fixtures){
+    // A postponed or advanced fixture retains its round. Use the main block
+    // of dates to decide which round to open on quiet days.
+    let main = [];
+    let block = [];
+    let previous = -Infinity;
+    for(const fixture of fixtures){
+      const day = Math.floor(Date.parse(fixture.date) / 86400000);
+      if(!Number.isFinite(day)) continue;
+      if(day - previous > 1) block = [];
+      block.push(fixture);
+      if(block.length > main.length) main = block;
+      previous = day;
+    }
+    return main;
   }
 
   function italyCalendarDayKey(value){
@@ -4695,11 +4707,16 @@
     if(live) return live;
 
     const today = italyCalendarDayKey(now);
-    let latest = nums[0];
+    const useMainBlock = competition.matchdays?.season === seasonYear;
+    const scheduled = new Map(nums.map(n=>[n,useMainBlock ? mainRoundFixtures(rounds[n]) : rounds[n]]));
+    const regularRounds = useMainBlock ? nums.filter(n=>scheduled.get(n).length > 2) : [];
+    const eligibleRounds = regularRounds.length ? regularRounds : nums;
+    let latest = eligibleRounds[0];
     let lastDay = null;
 
-    for(const n of nums){
-      const days = rounds[n]
+    for(const n of eligibleRounds){
+      const fixtures = scheduled.get(n);
+      const days = fixtures
         .map(event=>event?.date ? italyCalendarDayKey(event.date) : null)
         .filter(Number.isFinite);
       if(days.length && Math.min(...days) <= today){
@@ -4710,8 +4727,9 @@
 
     const next = latest + 1;
     if(lastDay === null || lastDay >= today || !rounds[next]?.length) return latest;
+    if(regularRounds.length && !regularRounds.includes(next)) return latest;
 
-    const fixtures = rounds[latest];
+    const fixtures = scheduled.get(latest);
     const settled = fixtures.every(event=>
       stateOf(event) === "done" ||
       /^STATUS_(POSTPONED|CANCELED|CANCELLED|ABANDONED)$/.test(event?.status?.type?.name || "")
@@ -4719,7 +4737,7 @@
     if(!settled) return latest;
 
     // Una risposta parziale non chiude una giornata se ESPN indica altre date.
-    const usesCalendarRound = fixtures.some(event=>{
+    const usesCalendarRound = !useMainBlock && fixtures.some(event=>{
       const date = new Date(event.date);
       return Number.isFinite(date.getTime()) &&
         calendarRoundByDate.get(fmtDateKey(date)) === latest;
@@ -4826,7 +4844,7 @@
 
       const previousCurrent = currentRound;
       const previousSelected = selectedRound;
-      const hadSelectedFixtures = Boolean(rounds[previousSelected]?.length);
+      const previousFixtures = (rounds[previousSelected] || []).map(event=>event.id).join(",");
       const wasOnCurrentRound =
         Number(previousSelected) === Number(previousCurrent);
 
@@ -4842,7 +4860,8 @@
         selectedRound = currentRound;
       }
 
-      if(activeTab === "matches" && (!hadSelectedFixtures || selectedRound !== previousSelected)){
+      const selectedFixtures = (rounds[selectedRound] || []).map(event=>event.id).join(",");
+      if(activeTab === "matches" && (selectedRound !== previousSelected || selectedFixtures !== previousFixtures)){
         renderMatches().catch(()=>{});
       }
 
@@ -8150,7 +8169,7 @@
       content.querySelector(".match");
 
     if(!alreadyShowingRound){
-      loading(leagueId === defaultLeague ? `Carico la giornata ${selectedRound}…` : "Carico le partite…");
+      loading(`Carico la giornata ${selectedRound}…`);
     }
 
     const models = await Promise.all(
@@ -8182,7 +8201,7 @@
 
     let html = `<div class="round-nav">
       <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
-      <div class="round-center page-title">${esc(roundTitle(selectedRound))}</div>
+      <div class="round-center page-title">Giornata ${selectedRound}</div>
       <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
     </div>${today}`;
 
@@ -9362,12 +9381,18 @@ document.querySelectorAll(".tab").forEach(btn=>{
     const min = new Date(Math.min(...times.map(d=>d.getTime())));
     const max = new Date(Math.max(...times.map(d=>d.getTime())));
 
-    const board = await getJson(
-      `${SITE}/scoreboard?dates=${fmtDateKey(min)}-${fmtDateKey(max)}&_=${Date.now()}`
-    );
+    const stamp = Date.now();
+    const dates = competition.matchdays?.season === seasonYear
+      ? [...new Set(times.map(fmtDateKey))]
+      : [`${fmtDateKey(min)}-${fmtDateKey(max)}`];
+    const boards = (await mapConcurrent(dates,3,day=>
+      getJson(`${SITE}/scoreboard?dates=${day}&_=${stamp}`).catch(()=>null)
+    )).filter(Boolean);
+    if(!boards.length) throw new Error("ESPN non disponibile");
 
-    const fresh = new Map((board.events || []).map(e=>[String(e.id),e]));
-    const updatedRound = evs.map(e=>fresh.get(String(e.id)) || e);
+    const fresh = new Map(boards.flatMap(board=>(board.events || []).map(e=>[String(e.id),e])));
+    const updatedRound = evs.map(e=>fresh.get(String(e.id)) || e)
+      .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
 
     rounds[roundNumber] = updatedRound;
 
