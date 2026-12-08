@@ -212,7 +212,7 @@
       align-items:center;
       margin-bottom:10px;
     }
-    .round-btn,.round-center,.today-btn{
+    .round-btn,.round-center{
       border:1px solid var(--line);
       background:var(--card);
       border-radius:13px;
@@ -233,15 +233,6 @@
       font-weight:800;
       font-size:14px;
       letter-spacing:.02em;
-    }
-    .today-wrap{text-align:center;margin:0 0 14px}
-    .today-btn{
-      min-height:34px;
-      padding:0 13px;
-      color:var(--accent);
-      font-size:12px;
-      font-weight:700;
-      box-shadow:none;
     }
     .date-label{
       margin:18px 4px 8px;
@@ -2236,7 +2227,6 @@
     /* Standard controls */
     .round-btn,
     .round-center,
-    .today-btn,
     .refresh-btn,
     .team-sheet-close,
     .match-page-close{
@@ -2478,7 +2468,6 @@
     .updated{font-size:12px}
 
     .round-center{font-size:16px}
-    .today-btn{font-size:14px}
     .date-label{font-size:14px}
 
     .team{font-size:15px}
@@ -2640,7 +2629,6 @@
     .status,
     .date-label,
     .round-center,
-    .today-btn,
     .stand-head,
     .stand-legend,
     .stand-live-note,
@@ -2841,13 +2829,13 @@
       background:var(--card);
     }
 
-    .round-btn, .round-center, .today-btn{
+    .round-btn, .round-center{
       border:0;
       box-shadow:none;
       border-radius:var(--ui-radius-control);
     }
 
-    .round-btn, .today-btn{background:var(--accent-soft);color:var(--accent)}
+    .round-btn{background:var(--accent-soft);color:var(--accent)}
     .round-btn{min-height:44px;font-size:1.65rem;line-height:1}
     .round-btn:disabled{opacity:.42}
     .round-center{
@@ -2857,8 +2845,6 @@
       font-weight:700;
       letter-spacing:-.025em;
     }
-    .today-wrap{margin:-10px 0 18px}
-    .today-btn{min-height:44px;font-size:.875rem}
 
     .match-section-title{
       margin:22px 2px 9px;
@@ -3299,7 +3285,7 @@
     .footnote{margin-top:22px}
 
     .round-nav{
-      grid-template-columns:minmax(0,1fr) 44px 44px;
+      grid-template-columns:minmax(0,1fr) auto;
       column-gap:4px;
       border:0;
       background:none;
@@ -3319,11 +3305,16 @@
       font-weight:750;
       letter-spacing:-.045em;
     }
-    #prevRound{grid-column:2;grid-row:1}
-    .round-btn{background:var(--card);border:1px solid var(--line);border-radius:50%}
+    .round-controls{display:flex;gap:4px}
+    .round-btn{width:44px;background:var(--card);border:1px solid var(--line);border-radius:50%}
     .round-btn:not(:disabled):active{background:var(--accent-soft)}
-    .today-wrap{text-align:left;margin:-5px 0 18px}
-    .today-btn{padding-inline:13px}
+    .round-current{
+      display:grid;
+      place-items:center;
+      padding:0;
+      background:var(--accent-soft);
+      font-size:1.125rem;
+    }
 
     .match-section-title{
       margin:26px 0 9px;
@@ -3596,10 +3587,10 @@
     }
     .match-card .events-toggle:active{background:var(--surface-muted)}
     .match-card button:focus-visible{outline-offset:-2px;border-radius:10px}
-    .match-card.is-scheduled{margin-bottom:7px}
-    .match-card.is-scheduled .match-main{min-height:90px;padding-block:9px}
-    .match-card.is-scheduled .team{min-height:62px;gap:4px}
-    .match-card.is-scheduled .team-crest{width:38px;height:38px}
+    .match-card.compact{margin-bottom:7px}
+    .match-card.compact .match-main{min-height:90px;padding-block:9px}
+    .match-card.compact .team{min-height:62px;gap:4px}
+    .match-card.compact .team-crest{width:38px;height:38px}
     .match-kickoff-date{
       display:block;margin-top:3px;color:var(--muted);
       font-size:.75rem;font-weight:650;line-height:1.2;
@@ -7910,22 +7901,23 @@
   function matchHtml(m){
     const appearance = matchAppearance(m);
     const scheduled = appearance === "is-scheduled";
+    const finished = m.status === "done" && !m.fixtureNote;
+    const compact = scheduled || finished;
     const hasKickoff = scheduled && m.kickoff;
-    const scheduledDate = scheduled && Number.isFinite(Date.parse(m.date))
+    const matchDate = compact && Number.isFinite(Date.parse(m.date))
       ? shortMatchDateLabel(m.date) : "";
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
       ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
       : `<div class="score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
     const statusClass = m.fixtureNote ? "" : m.status;
+    const dateLine = matchDate ? `<span class="match-kickoff-date">${esc(matchDate)}</span>` : "";
     const subline = scheduled
-      ? `${scheduledDate ? `<span class="match-kickoff-date">${esc(scheduledDate)}</span>` : ""}${
-          !hasKickoff ? `<span class="match-kickoff-date">${scheduledDate ? "Orario da definire" : "Data da definire"}</span>` : ""
-        }`
-      : `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
+      ? dateLine + (hasKickoff ? "" : `<span class="match-kickoff-date">${matchDate ? "Orario da definire" : "Data da definire"}</span>`)
+      : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
     const id = String(m.id);
 
-    return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}" data-match-id="${esc(id)}">
+    return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}${compact ? " compact" : ""}" data-match-id="${esc(id)}">
       <div class="match-main">
         ${matchTeamButtonHtml(m.home,"home")}
         <div class="scorebox">
@@ -8215,14 +8207,19 @@
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
     const today = selectedRound !== currentRound
-      ? `<div class="today-wrap"><button class="today-btn" id="todayBtn">Torna alla giornata corrente</button></div>`
+      ? `<button class="round-btn round-current" id="todayBtn" type="button" aria-label="Torna alla giornata corrente" title="Torna alla giornata corrente">
+          <i class="ph ph-calendar-dot" aria-hidden="true"></i>
+        </button>`
       : "";
 
     let html = `<div class="round-nav">
-      <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
       <div class="round-center page-title">Giornata ${selectedRound}</div>
-      <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
-    </div>${today}`;
+      <div class="round-controls">
+        ${today}
+        <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
+        <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
+      </div>
+    </div>`;
 
     if(liveModels.length){
       html += `<h2 class="match-section-title is-live">In diretta</h2>`;
@@ -8238,7 +8235,7 @@
     }
     if(finishedModels.length){
       html += `<h2 class="match-section-title">Partite concluse</h2>`;
-      html += matchDateGroupsHtml(finishedModels);
+      html += finishedModels.map(matchHtml).join("");
     }
     if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
 
