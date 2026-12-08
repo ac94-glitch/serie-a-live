@@ -2662,53 +2662,40 @@
     }
 
 
-    /* Fanta 3.7 — extends the existing app's card, text and navigation language. */
+    /* Controlli delle statistiche */
     .stats-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--ui-radius-inner)}
     .stats-switch button{border:0;background:transparent;color:var(--muted);border-radius:10px;padding:11px 2px;font-size:12px;font-weight:750;cursor:pointer}
     .stats-switch button.active{background:var(--accent-soft);color:var(--accent)}
-    .fanta-intro{font-size:13px;color:var(--muted);line-height:1.5;margin:-3px 0 14px}
-    .fanta-card{background:var(--card);border:1px solid var(--line);border-radius:var(--ui-radius-card);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
-    .fanta-search{display:block;width:100%;min-height:44px;padding:11px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-control);background:var(--surface-soft);color:var(--ink);font-size:16px;outline:none}
-    .fanta-search:focus{border-color:var(--accent)}
-    .fanta-caption{font-size:12px;color:var(--muted);margin:9px 0;line-height:1.45}
-    .fanta-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);min-height:54px}
-    .fanta-row:last-child{border-bottom:0}
-    .fanta-person{flex:1;min-width:0}
-    .fanta-person strong{display:block;font-size:14px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .fanta-person small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
-    .fanta-action{border:1px solid var(--line);background:var(--surface-soft);color:var(--accent);font-size:12px;font-weight:800;border-radius:10px;padding:9px 11px;white-space:nowrap;cursor:pointer}
-    .fanta-action.remove{color:var(--muted)}
-    .fanta-role-title{font-size:13px;font-weight:800;color:var(--ink);margin:16px 0 3px}
-    .fanta-role-count{color:var(--muted);font-weight:600}
-    .fanta-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-    .fanta-tools button,.fanta-import-label{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:var(--ui-radius-control);background:var(--surface-soft);color:var(--ink);padding:10px 12px;font-size:12px;font-weight:750;cursor:pointer}
-    .fanta-import-label input{display:none}
+    .competition-list{
+      display:grid;gap:8px;margin-top:16px;
+    }
+    .competition-card{
+      display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;
+      gap:12px;min-height:74px;padding:12px 14px;
+      border:1px solid var(--line);border-radius:var(--ui-radius-card);
+      background:var(--card);color:var(--ink);text-decoration:none;
+    }
+    .competition-card[aria-current="true"]{
+      border-color:color-mix(in srgb,var(--accent) 45%,var(--line));
+      background:var(--accent-soft);
+    }
+    .competition-card:active{background:var(--accent-soft)}
+    .competition-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .competition-card img{
+      display:block;width:48px;height:48px;object-fit:contain;
+    }
+    .competition-card strong{display:block;font-size:1rem}
+    .competition-card small{display:block;margin-top:3px;color:var(--muted);font-size:.75rem}
+    .competition-card > i{color:var(--accent);font-size:1rem}
+    .competition-card .dark-crest{display:none}
+    html.theme-dark .competition-card .light-crest{display:none}
+    html.theme-dark .competition-card .dark-crest{display:block}
 
     /* V5.12 — ESPN original Juventus crest: dark variant where available.
        CSS recoloring is used only if ESPN's dark image is unavailable. */
     html.theme-dark img.juve-logo.juve-logo-fallback{filter:brightness(0) invert(1)!important}
 
-    .fanta-star,.fanta-highlight{color:#b98919!important}
-    .fanta-highlight{font-weight:500!important;-webkit-text-stroke:0!important}
-    .fanta-highlight .fanta-star{font-weight:600!important}
-    .fanta-star{font-weight:800}
-    html.theme-dark .fanta-star,html.theme-dark .fanta-highlight{color:#f2c45b!important}
-    .fanta-star{display:inline-block;margin-right:3px}
-    .fanta-role-select{padding:7px 5px;border-radius:9px;border:1px solid var(--line);background:var(--surface-soft);color:var(--ink);font-size:16px}
-    .fanta-empty{font-size:13px;color:var(--muted);padding:12px 0}
-
-    /* V5.3 — iOS Safari: keep editable controls comfortably above the
-       16px focus-zoom threshold, without disabling user pinch zoom. */
-    @supports (-webkit-touch-callout: none) {
-      input.fanta-search,
-      select.fanta-role-select {
-        font-size:18px !important;
-        -webkit-text-size-adjust:100%;
-      }
-    }
-
-    /* V5.2 — Marcatori e Assist con la stessa densità visiva della Classifica.
-       Nessuna modifica a dati, navigazione, colori o gestione Fanta. */
+    /* Marcatori e Assist con la stessa densità visiva della Classifica. */
     .leader-row{
       grid-template-columns:25px minmax(0,1fr) 38px;
       gap:8px;
@@ -2729,8 +2716,6 @@
       height:26px;
       flex-basis:26px;
     }
-    /* V5.9 — STATISTICHE: stesso peso per nomi bianchi e nomi Fanta oro.
-       L'evidenziazione rimane solo colore + stella; nessun cambio altrove. */
     .leader-row .player-name{
       font-size:15px;
       font-weight:500;
@@ -2741,8 +2726,7 @@
       font-weight:900;
     }
 
-    /* V5.10 — Identical name typography in all three STATISTICHE views.
-       Preserve the Fanta gold/star; only normalize team-name weight. */
+    /* Peso dei nomi coerente nelle viste delle statistiche. */
     .stand-row button.club.team-open{
       font-weight:500;
     }
@@ -2753,9 +2737,6 @@
     .lineup-player.away{justify-content:flex-end;text-align:right}
     .lineup-dash{color:var(--muted);flex:0 0 auto}
     .lineup-name{color:var(--ink);font-weight:inherit}
-    .lineup-fanta-star{color:#b98919;font-weight:600;margin-left:4px;white-space:nowrap}
-    .lineup-player.away .lineup-fanta-star{margin-left:0;margin-right:4px}
-    html.theme-dark .lineup-fanta-star{color:#f2c45b}
 
 
     /* Layout per la web app installata */
@@ -3031,7 +3012,7 @@
     .tab:active{background:var(--surface-muted)}
 
 
-    /* Statistiche, Fanta e schede di dettaglio */
+    /* Statistiche e schede di dettaglio */
     .section-title {
       margin: 0 2px 12px;
       color: var(--ink);
@@ -3080,9 +3061,6 @@
     .match-page .detail-tab:focus-visible,
     .match-page-close:focus-visible,
     .team-sheet-close:focus-visible,
-    .fanta-card button:focus-visible,
-    .fanta-role-select:focus-visible,
-    .fanta-import-label:focus-within,
     .stand-row button.club:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: -2px;
@@ -3161,71 +3139,6 @@
 
     .leader-row .rank { color: var(--muted); font-weight: 600; }
     .leader-row .leader-value { color: var(--ink); font-weight: 700; }
-
-    .fanta-intro { margin: 0 2px 16px; font-size: 14px; }
-
-    .fanta-card {
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: none;
-    }
-
-    .fanta-card .section-title { font-size: 17px; letter-spacing: -.01em; }
-
-    .fanta-search {
-      min-height: 48px;
-      padding: 10px 12px;
-      background: var(--surface-muted);
-    }
-
-    .fanta-search:focus {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent);
-    }
-
-    .fanta-row {
-      gap: 8px;
-      min-height: 58px;
-      padding-block: 6px;
-      border-bottom-width: .5px;
-    }
-
-    .fanta-person strong { font-size: 15px; font-weight: 600; }
-    .fanta-role-title { margin: 17px 0 3px; color: var(--muted); font-weight: 600; }
-    .fanta-caption, .fanta-empty { font-size: 13px; }
-
-    .fanta-action,
-    .fanta-role-select,
-    .fanta-tools button,
-    .fanta-import-label {
-      min-height: 44px;
-      border-radius: var(--ui-radius-control);
-    }
-
-    .fanta-action {
-      min-width: 44px;
-      padding: 8px 10px;
-      border-color: transparent;
-      background: var(--accent-soft);
-      font-weight: 600;
-    }
-
-    .fanta-action.remove { background: var(--surface-muted); }
-    .fanta-role-select { min-width: 44px; }
-    .fanta-tools { gap: 8px; margin-top: 14px; }
-    .fanta-tools button, .fanta-import-label { flex: 1 1 115px; font-size: 13px; font-weight: 600; }
-    .fanta-import-label { position: relative; }
-
-    .fanta-import-label input {
-      display: block;
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
 
     .match-page,
     .team-sheet-backdrop {
@@ -3441,7 +3354,7 @@
     .match .team-crest img{display:block;width:100%;height:100%;object-fit:contain}
     .match-page-status{white-space:normal;overflow-wrap:anywhere}
 
-    /* Statistiche, Fanta e schede */
+    /* Statistiche e schede */
     #content > .section-title,
     .stand-title-wrap .section-title {
       font-size: clamp(24px, 6.3vw, 29px);
@@ -3530,15 +3443,13 @@
 
     .stand-row,
     html.theme-dark .stand-row,
-    .leader-row,
-    .fanta-row {
+    .leader-row {
       position: relative;
       border-bottom: 0;
     }
 
     .stand-row + .stand-row::before,
-    .leader-row + .leader-row::before,
-    .fanta-row + .fanta-row::before {
+    .leader-row + .leader-row::before {
       content: "";
       position: absolute;
       inset: 0 12px auto;
@@ -3549,7 +3460,6 @@
     }
 
     .leader-row + .leader-row::before { inset-inline-start: 45px; }
-    .fanta-row + .fanta-row::before { inset-inline: 0; }
 
     .leader-row .leader-value {
       padding-inline-end: 4px;
@@ -3564,30 +3474,6 @@
       font-size: 11.5px;
       background:var(--surface-soft);
     }
-
-    .fanta-intro { max-width: 46ch; line-height: 1.45; }
-    .fanta-card { box-shadow: var(--ui-card-shadow); }
-    .fanta-card .section-title { font-size: 19px; letter-spacing: -.026em; }
-    .fanta-search { background: var(--surface-soft); }
-
-    .fanta-person strong {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-      white-space: normal;
-      line-height: 1.2;
-    }
-
-    .fanta-role-title {
-      margin-top: 15px;
-      font-size: 12px;
-      letter-spacing: .025em;
-    }
-
-    .fanta-tools button,
-    .fanta-import-label { background: var(--surface-soft); }
 
     .match-page-close,
     .team-sheet-close { border: 1px solid var(--line); }
@@ -4024,9 +3910,9 @@
       <span class="ico" aria-hidden="true"><i class="ph ph-chart-bar"></i></span>
       <span>Statistiche</span>
     </button>
-    <button class="tab" data-tab="fanta" type="button">
-      <span class="ico" aria-hidden="true"><i class="ph ph-star"></i></span>
-      <span>Fanta</span>
+    <button class="tab" data-tab="competitions" type="button">
+      <span class="ico" aria-hidden="true"><i class="ph ph-trophy"></i></span>
+      <span>Competizioni</span>
     </button>
     </nav>
   </div>
@@ -4036,9 +3922,29 @@
 (() => {
   "use strict";
 
-  const SITE = "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1";
-  const STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer/ita.1/standings";
-  const CORE = "https://sports.core.api.espn.com/v2/sports/soccer/leagues/ita.1";
+  const COMPETITIONS = {
+    "ita.1": {name:"Serie A", country:"Italia", logo:12},
+    "eng.1": {name:"Premier League", country:"Inghilterra", logo:23}
+  };
+  const COMPETITION_KEY = "serie-a-live-competition";
+  const pageUrl = new URL(window.location.href);
+  const requestedLeague = pageUrl.searchParams.get("league");
+  const isMatchDeepLink = /^\d{1,20}$/.test(pageUrl.searchParams.get("match") || "");
+  const defaultLeague = "ita.1";
+  let preferredLeague;
+  try{
+    preferredLeague = localStorage.getItem(COMPETITION_KEY);
+    if(!isMatchDeepLink && Object.hasOwn(COMPETITIONS,requestedLeague)){
+      localStorage.setItem(COMPETITION_KEY,requestedLeague);
+    }
+  }catch(_){}
+  const leagueId = Object.hasOwn(COMPETITIONS,requestedLeague)
+    ? requestedLeague
+    : !isMatchDeepLink && Object.hasOwn(COMPETITIONS,preferredLeague) ? preferredLeague : defaultLeague;
+  const competition = COMPETITIONS[leagueId];
+  const SITE = `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueId}`;
+  const STANDINGS = `https://site.api.espn.com/apis/v2/sports/soccer/${leagueId}/standings`;
+  const CORE = `https://sports.core.api.espn.com/v2/sports/soccer/leagues/${leagueId}`;
   const REFRESH_MS = 60000;
 
   const content = document.getElementById("content");
@@ -4063,7 +3969,6 @@
   let currentRound = 1;
   let selectedRound = 1;
   let seasonYear = new Date().getFullYear();
-  let seasonText = "Serie A";
   let allEvents = [];
   let matchDetailsCache = new Map();
   let summaryCache = new Map();
@@ -4096,111 +4001,7 @@
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
     .replace(/"/g,"&quot;").replace(/'/g,"&#039;");
 
-  // Fanta: season-specific local roster. IDs preferred; normalized names are
-  // used only as fallback for ESPN events that do not expose an athlete ID.
-  const FANTA_STORE = "serie-a-live-fanta-classico-v1";
-  const fantaRoles = ["P","D","C","A"];
-  let fantaRoster = loadFantaRoster();
-  let fantaDirectory = [];
-  let fantaDirectoryLoaded = false;
-  let fantaDirectoryLoading = null;
-  let fantaSearchValue = "";
-  let fantaSearchTimer = null;
-  function normFantaName(value){
-    return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
-      .toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
-  }
-  function fantaSurname(value){
-    const v=normFantaName(value).split(" ");
-    return v.length ? v[v.length-1] : "";
-  }
-  function loadFantaRoster(){
-    try{
-      const data=JSON.parse(localStorage.getItem(FANTA_STORE)||"[]");
-      return Array.isArray(data) ? data.filter(p=>p && p.name && fantaRoles.includes(p.role)).slice(0,120) : [];
-    }catch(_){return []}
-  }
-  function saveFantaRoster(){
-    try{localStorage.setItem(FANTA_STORE,JSON.stringify(fantaRoster))}catch(_){}
-  }
-  function fantaKey(p){return p.id ? "id:"+String(p.id) : "name:"+normFantaName(p.name)+"|"+normFantaName(p.team)}
-  function isMyPlayer(name,id="",team=""){
-    const norm=normFantaName(name);
-    if(!norm) return false;
-    const abbreviated=/^[a-z]\s/.test(norm);
-    return fantaRoster.some(p=>{
-      if(id && p.id && String(id)===String(p.id)) return true;
-      const saved=normFantaName(p.name);
-      if(saved===norm) return true;
-      const short=normFantaName(shortPlayerName(p.name));
-      if(short===norm) return true;
-      // Avoid surname-only matches: distinct players can share a surname.
-      if(abbreviated && norm===short) return true;
-      return false;
-    });
-  }
-  function fantaNameHtml(name,id="",team=""){
-    const short=shortPlayerName(name);
-    return isMyPlayer(name,id,team)
-      ? `<span class="fanta-highlight"><span class="fanta-star" aria-label="Nella mia rosa">★</span>${esc(short)}</span>`
-      : esc(short);
-  }
-  function fantaFullNameHtml(name,id="",team=""){
-    return isMyPlayer(name,id,team)
-      ? `<span class="fanta-highlight"><span class="fanta-star" aria-label="Nella mia rosa">★</span>${esc(name)}</span>`
-      : esc(name);
-  }
-  function fantaRoleFromEspn(a){
-    const pos=a?.position||{};
-    const raw=[pos?.abbreviation,pos?.name,pos?.displayName,a?.position?.type].filter(Boolean).join(" ").toLowerCase();
-    if(/goalkeeper|portiere|\b(g|gk)\b|\bgoalie\b/.test(raw)) return "P";
-    if(/defender|difensore|\b(cb|lb|rb|lwb|rwb|df|d)\b/.test(raw)) return "D";
-    if(/midfield|centrocamp|\b(cm|cdm|cam|lm|rm|mf|m)\b/.test(raw)) return "C";
-    if(/forward|attacker|attaccante|striker|\b(st|cf|lw|rw|fw|f)\b/.test(raw)) return "A";
-    return "C"; // editable before adding
-  }
-  function fantaTeamCompetitors(){
-    const map=new Map();
-    for(const ev of allEvents){
-      for(const c of ev?.competitions?.[0]?.competitors||[]){
-        const t=c?.team||{};
-        if(t.id) map.set(String(t.id),{id:String(t.id),name:t.shortDisplayName||t.displayName||t.name||""});
-      }
-    }
-    return [...map.values()];
-  }
-  async function ensureFantaDirectory(){
-    if(fantaDirectoryLoaded) return;
-    if(fantaDirectoryLoading) return fantaDirectoryLoading;
-    fantaDirectoryLoading=(async()=>{
-      const teams=fantaTeamCompetitors();
-      const directory=new Map();
-      let index=0;
-      const worker=async()=>{
-        while(index<teams.length){
-          const t=teams[index++];
-          try{
-            const response=await getJson(`${SITE}/teams/${encodeURIComponent(t.id)}/roster`);
-            const groups=Array.isArray(response?.athletes)?response.athletes:(response?.roster||[]);
-            const list=flattenRosterEntries(groups);
-            for(const item of list){
-              const a=item?.athlete||item?.player||item;
-              const name=a?.displayName||a?.fullName||a?.name;
-              if(!name) continue;
-              const id=String(a?.id||"");
-              const p={id,name,team:t.name,teamId:t.id,role:fantaRoleFromEspn(a)};
-              directory.set(fantaKey(p),p);
-            }
-          }catch(_){/* unavailable team rosters should not block the page */}
-        }
-      };
-      await Promise.all(Array.from({length:Math.min(5,teams.length)},worker));
-      fantaDirectory=[...directory.values()].sort((a,b)=>a.name.localeCompare(b.name,"it"));
-      fantaDirectoryLoaded=true;
-    })().finally(()=>{fantaDirectoryLoading=null});
-    return fantaDirectoryLoading;
-  }
-  function fantaStatsSwitcher(){
+  function statsSwitcher(){
     return `<div class="stats-switch" role="group" aria-label="Statistiche">
       ${[["standings","Classifica"],["scorers","Marcatori"],["assists","Assist"]].map(([key,label])=>
         `<button type="button" data-stats-tab="${key}" class="${activeStatsTab===key?"active":""}" aria-pressed="${activeStatsTab===key}">${label}</button>`).join("")}
@@ -4211,90 +4012,30 @@
     return `<div class="stats-heading">
         <h2 class="page-title">${title}</h2>
         ${live ? '<span class="stand-live-badge"><span class="stand-live-dot"></span>LIVE</span>' : ""}
-      </div>${fantaStatsSwitcher()}
+      </div>${statsSwitcher()}
       ${live ? '<div class="stand-live-note">Proiezione sui risultati delle partite in corso</div>' : ""}
       ${html}`;
   }
-  function fantaPlayerRow(p,mode){
-    const key=encodeURIComponent(fantaKey(p));
-    return `<div class="fanta-row"><div class="fanta-person"><strong>${esc(p.name)}</strong><small>${esc(p.team||"Squadra non disponibile")}</small></div>
-      ${mode==="search"?`<select class="fanta-role-select" data-fanta-role="${key}" aria-label="Ruolo ${esc(p.name)}">${fantaRoles.map(r=>`<option value="${r}" ${r===p.role?"selected":""}>${r}</option>`).join("")}</select>`:""}
-      <button type="button" class="fanta-action ${mode==="roster"?"remove":""}" data-fanta-${mode==="roster"?"remove":"add"}="${key}">${mode==="roster"?"Rimuovi":"+ Aggiungi"}</button></div>`;
-  }
-  function renderFanta(){
+  function renderCompetitions(){
     clearError();
-    const grouped=fantaRoles.map(role=>({role,players:fantaRoster.filter(p=>p.role===role).sort((a,b)=>a.name.localeCompare(b.name,"it"))}));
-    content.innerHTML=`<h2 class="section-title">La mia rosa <span class="fanta-star">★</span></h2>
-      <p class="fanta-intro">I tuoi giocatori saranno evidenziati in oro nelle partite, nelle formazioni e nelle statistiche.</p>
-      <div class="fanta-card"><input class="fanta-search" id="fantaSearch" type="search" autocomplete="off" placeholder="Cerca giocatore o squadra…" value="${esc(fantaSearchValue)}" aria-label="Cerca giocatore">
-        <div id="fantaSearchResults" aria-live="polite"></div></div>
-      <div class="fanta-card"><div class="section-title" style="margin:0 0 5px">Giocatori (${fantaRoster.length})</div>
-        ${fantaRoster.length?grouped.map(g=>`<div class="fanta-role-title">${g.role} <span class="fanta-role-count">(${g.players.length})</span></div>${g.players.map(p=>fantaPlayerRow(p,"roster")).join("")}`).join(""):'<div class="fanta-empty">La tua rosa è vuota. Cerca un giocatore per iniziare.</div>'}
-        <div class="fanta-tools"><button type="button" id="fantaExport"><i class="ph ph-download-simple"></i> Esporta rosa</button>
-          <label class="fanta-import-label"><i class="ph ph-upload-simple"></i> Importa rosa<input type="file" id="fantaImport" accept="application/json,.json"></label></div>
-        <div class="fanta-caption">La rosa è salvata su questo dispositivo. Esporta una copia per trasferirla o recuperarla.</div></div>`;
-    const input=document.getElementById("fantaSearch");
-    input?.addEventListener("input",()=>{
-      fantaSearchValue=input.value;
-      clearTimeout(fantaSearchTimer);
-      fantaSearchTimer=setTimeout(updateFantaSearchResults,150);
-    });
-    content.querySelectorAll("[data-fanta-remove]").forEach(btn=>btn.addEventListener("click",()=>{
-      const key=decodeURIComponent(btn.dataset.fantaRemove);
-      fantaRoster=fantaRoster.filter(p=>fantaKey(p)!==key);
-      saveFantaRoster();renderFanta();
-    }));
-    document.getElementById("fantaExport")?.addEventListener("click",()=>{
-      const blob=new Blob([JSON.stringify({format:"serie-a-live-fanta-v1",players:fantaRoster},null,2)],{type:"application/json"});
-      const url=URL.createObjectURL(blob);const a=document.createElement("a");
-      a.href=url;a.download="serie-a-live-mia-rosa.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    });
-    document.getElementById("fantaImport")?.addEventListener("change",async e=>{
-      const file=e.target.files?.[0];if(!file)return;
-      try{
-        const obj=JSON.parse(await file.text());
-        if(obj?.format!=="serie-a-live-fanta-v1"||!Array.isArray(obj.players)) throw new Error("Formato non valido");
-        const next=obj.players.filter(p=>p && typeof p.name==="string" && fantaRoles.includes(p.role)).slice(0,120)
-          .map(p=>({id:String(p.id||""),name:p.name.slice(0,100),team:String(p.team||"").slice(0,80),teamId:String(p.teamId||""),role:p.role}));
-        fantaRoster=[...new Map(next.map(p=>[fantaKey(p),p])).values()];
-        saveFantaRoster();renderFanta();
-      }catch(_){alert("File rosa non valido. Importa un file esportato da Serie A Live.")}
-    });
-    updateFantaSearchResults();
-    if(!fantaDirectoryLoaded){
-      ensureFantaDirectory().then(()=>{if(activeTab==="fanta")updateFantaSearchResults()});
-    }
-  }
-  function updateFantaSearchResults(){
-    const host=document.getElementById("fantaSearchResults");
-    if(!host)return;
-    const q=normFantaName(fantaSearchValue);
-    if(!q){host.innerHTML="";return}
-    const found=fantaDirectory.filter(p=>(normFantaName(p.name)+" "+normFantaName(p.team)).includes(q) && !fantaRoster.some(x=>fantaKey(x)===fantaKey(p))).slice(0,35);
-    host.innerHTML=found.length?`<div class="fanta-caption">${found.length===35?"Primi 35 risultati":"Risultati"}</div>${found.map(p=>fantaPlayerRow(p,"search")).join("")}`:
-      `<div class="fanta-empty">${fantaDirectoryLoaded?"Nessun giocatore trovato nella lista ESPN.":"Caricamento rose ESPN in corso…"}</div>`;
-    if(fantaDirectoryLoaded && !found.length && q.length>=3){
-      host.innerHTML+=`<div class="fanta-caption">Non lo trovi? Aggiungilo manualmente, scegliendo il ruolo.</div>
-        <div class="fanta-row"><div class="fanta-person"><strong>${esc(fantaSearchValue.trim())}</strong><small>Inserimento manuale</small></div>
-        <select id="fantaManualRole" class="fanta-role-select" aria-label="Ruolo"><option>P</option><option>D</option><option selected>C</option><option>A</option></select>
-        <button class="fanta-action" id="fantaManualAdd">+ Aggiungi</button></div>`;
-      host.querySelector("#fantaManualAdd")?.addEventListener("click",()=>{
-        const name=fantaSearchValue.trim().slice(0,100);
-        const role=host.querySelector("#fantaManualRole")?.value||"C";
-        if(!name||!fantaRoles.includes(role))return;
-        const p={id:"",name,team:"",teamId:"",role};
-        if(!fantaRoster.some(x=>fantaKey(x)===fantaKey(p)))fantaRoster.push(p);
-        fantaSearchValue="";saveFantaRoster();renderFanta();
-      });
-    }
-    host.querySelectorAll("[data-fanta-add]").forEach(btn=>btn.addEventListener("click",()=>{
-      const key=decodeURIComponent(btn.dataset.fantaAdd);
-      const p=fantaDirectory.find(x=>fantaKey(x)===key);if(!p)return;
-      const role=host.querySelector(`[data-fanta-role="${btn.dataset.fantaAdd}"]`)?.value||p.role;
-      if(!fantaRoles.includes(role))return;
-      if(!fantaRoster.some(x=>fantaKey(x)===key)) fantaRoster.push({...p,role});
-      saveFantaRoster();renderFanta();
-    }));
+    const logoBase = "https://a.espncdn.com/i/leaguelogos/soccer/";
+    content.innerHTML = `<h2 class="page-title">Competizioni</h2>
+      <div class="competition-list">
+        ${Object.entries(COMPETITIONS).map(([id,league])=>{
+          const url = new URL(pageUrl);
+          url.searchParams.delete("match");
+          url.searchParams.set("league",id);
+          const isCurrent = id === leagueId;
+          return `<a class="competition-card" href="${esc(url.href)}"${isCurrent ? ' aria-current="true"' : ""}>
+            <span>
+              <img class="light-crest" src="${logoBase}500/${league.logo}.png" alt="">
+              <img class="dark-crest" src="${logoBase}500-dark/${league.logo}.png" alt="">
+            </span>
+            <span><strong>${league.name}</strong><small>${league.country}</small></span>
+            <i class="ph ph-${isCurrent ? "check" : "caret-right"}" aria-hidden="true"></i>
+          </a>`;
+        }).join("")}
+      </div>`;
   }
 
   function shortPlayerName(name){
@@ -4907,6 +4648,21 @@
     return out;
   }
 
+  function roundTitle(number){
+    if(leagueId === defaultLeague) return `Giornata ${number}`;
+    const times = (rounds[number] || []).map(event=>Date.parse(event.date)).filter(Number.isFinite);
+    if(!times.length) return "Partite";
+    const start = new Date(Math.min(...times));
+    const end = new Date(Math.max(...times));
+    const format = new Intl.DateTimeFormat("it-IT",{
+      timeZone:"Europe/Rome",day:"numeric",month:"short"
+    });
+    if(italyCalendarDayKey(start) === italyCalendarDayKey(end)) return format.format(start);
+    return typeof format.formatRange === "function"
+      ? format.formatRange(start,end)
+      : `${format.format(start)} – ${format.format(end)}`;
+  }
+
   function italyCalendarDayKey(value){
     const date = value instanceof Date ? value : new Date(value);
     if(Number.isNaN(date.getTime())) return null;
@@ -5134,15 +4890,16 @@
       new Date(league.season.startDate).getFullYear();
 
     const y2 = String(seasonYear + 1).slice(-2);
-    seasonText = `Stagione ${seasonYear}/${y2}`;
-    seasonLabel.textContent = seasonText;
+    seasonLabel.textContent = leagueId === defaultLeague
+      ? `Stagione ${seasonYear}/${y2}`
+      : `${competition.name} · ${seasonYear}/${y2}`;
 
     seasonStartDate = new Date(league.season.startDate);
     seasonEndDate = new Date(league.season.endDate);
 
     // Build the real chronological matchday numbering immediately from
     // ESPN's season calendar. This keeps partial first-paint data aligned
-    // with the actual Serie A round number.
+    // with the matchdays shown by the selected competition.
     calendarRoundByDate = buildCalendarRoundMap(
       league?.calendar || []
     );
@@ -6883,16 +6640,16 @@
 
   function eventInfoHtml(e,label,score){
     if(e.kind === "sub"){
-      return `<div class="timeline-sub-in">${fantaNameHtml(e.playerIn)}</div>
-        <span class="timeline-sub-out">${fantaNameHtml(e.playerOut)}</span>`;
+      return `<div class="timeline-sub-in">${esc(shortPlayerName(e.playerIn))}</div>
+        <span class="timeline-sub-out">${esc(shortPlayerName(e.playerOut))}</span>`;
     }
 
-    const player = e.player && e.player !== "—" ? fantaNameHtml(e.player) : "";
+    const player = e.player && e.player !== "—" ? esc(shortPlayerName(e.player)) : "";
 
     if(e.kind === "goal"){
       const suffix = e.ownGoal ? "(OG)" : e.penalty ? "(Rig.)" : "";
       const assist = e.assist && !e.ownGoal && !e.penalty
-        ? `<span class="timeline-assist">${assistPassIcon()}${fantaNameHtml(e.assist)}</span>`
+        ? `<span class="timeline-assist">${assistPassIcon()}${esc(shortPlayerName(e.assist))}</span>`
         : "";
       return `<div class="timeline-main timeline-goal">
         ${score ? `<span class="timeline-running-score">${esc(score)}</span>` : ""}
@@ -7069,14 +6826,6 @@
     </div>`;
   }
 
-  // Formazioni: testo standard per tutti, solo una stella oro per i giocatori in rosa.
-  function fantaLineupNameHtml(name,id="",side="home"){
-    const label=esc(shortPlayerName(name));
-    if(!isMyPlayer(name,id)) return label;
-    const star='<span class="lineup-fanta-star" aria-label="Nella mia rosa">★</span>';
-    return side==="away" ? `${star}${label}` : `${label}${star}`;
-  }
-
   function lineupRowsHtml(homePlayers,awayPlayers){
     const max = Math.max(homePlayers?.length || 0,awayPlayers?.length || 0);
     if(!max) return "";
@@ -7091,12 +6840,12 @@
           ${h ? `
             <span class="lineup-number">${esc(h.jersey || "")}</span>
             <span class="lineup-dash">-</span>
-            <span class="lineup-name">${fantaLineupNameHtml(h.name,h.id,"home")}</span>
+            <span class="lineup-name">${esc(shortPlayerName(h.name))}</span>
           ` : ""}
         </div>
         <div class="lineup-player away">
           ${a ? `
-            <span class="lineup-name">${fantaLineupNameHtml(a.name,a.id,"away")}</span>
+            <span class="lineup-name">${esc(shortPlayerName(a.name))}</span>
             <span class="lineup-dash">-</span>
             <span class="lineup-number">${esc(a.jersey || "")}</span>
           ` : ""}
@@ -7605,7 +7354,7 @@
       "
     >
       <span class="pitch-player-dot">${esc(player.jersey || "•")}</span>
-      <span class="pitch-player-name">${fantaNameHtml(player.name,player.id)}</span>
+      <span class="pitch-player-name">${esc(shortPlayerName(player.name))}</span>
     </div>`;
   }
 
@@ -8399,7 +8148,7 @@
       content.querySelector(".match");
 
     if(!alreadyShowingRound){
-      loading(`Carico la giornata ${selectedRound}…`);
+      loading(leagueId === defaultLeague ? `Carico la giornata ${selectedRound}…` : "Carico le partite…");
     }
 
     const models = await Promise.all(
@@ -8431,7 +8180,7 @@
 
     let html = `<div class="round-nav">
       <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
-      <div class="round-center page-title">Giornata ${selectedRound}</div>
+      <div class="round-center page-title">${esc(roundTitle(selectedRound))}</div>
       <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
     </div>${today}`;
 
@@ -8506,6 +8255,20 @@
     return "";
   }
 
+  function leagueStandingZones(entries){
+    if(leagueId === defaultLeague) return null;
+    const zones = new Map();
+    for(const entry of entries){
+      const position = Number(entry.note?.rank ?? stat(entry,["rank","position"]));
+      const description = String(entry.note?.description || "").toLowerCase();
+      if(description.includes("champions league")) zones.set(position,"zone-champions");
+      else if(description.includes("conference league")) zones.set(position,"zone-conference");
+      else if(description.includes("europa league")) zones.set(position,"zone-europa");
+      else if(description.includes("relegation")) zones.set(position,"zone-relegation");
+    }
+    return zones;
+  }
+
   function numericStandingStat(entry,names){
     const value = Number(stat(entry,names));
     return Number.isFinite(value) ? value : 0;
@@ -8541,7 +8304,7 @@
     });
   }
 
-  function liveSerieAEvents(){
+  function liveLeagueEvents(){
     const seen = new Set();
     const live = [];
 
@@ -8715,13 +8478,6 @@
       loading("Carico la classifica…");
     }
 
-    const legend = `<div class="stand-legend">
-      <span class="legend-item"><span class="legend-dot champions"></span>Champions</span>
-      <span class="legend-item"><span class="legend-dot europa"></span>Europa League</span>
-      <span class="legend-item"><span class="legend-dot conference"></span>Conference</span>
-      <span class="legend-item"><span class="legend-dot relegation"></span>Retrocessione</span>
-    </div>`;
-
     try{
       // When the user opens CLASSIFICA, first refresh the current round.
       // This gives the projection the freshest live score available.
@@ -8738,8 +8494,17 @@
 
       const entries = standingsEntriesFromPayload(standingsCache);
       if(!entries.length) throw new Error("Classifica vuota");
+      const zones = leagueStandingZones(entries);
+      const legendItems = [
+        ["champions","Champions"],
+        ["europa","Europa League"],
+        ["conference","Conference"],
+        ["relegation","Retrocessione"]
+      ].filter(([key])=>!zones || [...zones.values()].includes(`zone-${key}`));
+      const legend = legendItems.length ? `<div class="stand-legend">${legendItems.map(([key,label])=>
+        `<span class="legend-item"><span class="legend-dot ${key}"></span>${label}</span>`).join("")}</div>` : "";
 
-      const liveEvents = liveSerieAEvents();
+      const liveEvents = liveLeagueEvents();
       const isLiveProjection = liveEvents.length > 0;
 
       let rows = normalizedStandingRows(entries);
@@ -8774,7 +8539,7 @@
             ? `+${row.gd}`
             : String(row.gd);
 
-        const zone = zoneClass(pos);
+        const zone = zones ? zones.get(pos) || "" : zoneClass(pos);
         const liveClass = row.isLive ? "live-team" : "";
 
         html += `<div class="stand-row ${zone} ${liveClass}">
@@ -9028,7 +8793,7 @@
     const entries = standingsEntriesFromPayload(standingsCache);
     if(!entries.length) return {row:null,position:null,isLive:false};
 
-    const liveEvents = liveSerieAEvents();
+    const liveEvents = liveLeagueEvents();
     const isLive = liveEvents.length > 0;
 
     let rows = normalizedStandingRows(entries);
@@ -9087,7 +8852,7 @@
     window.scrollTo(0,y);
   }
 
-  function teamSheetHeaderHtml(name,logo,meta="Serie A"){
+  function teamSheetHeaderHtml(name,logo,meta=competition.name){
     logo = officialTeamLogo(logo,name);
     return `<div class="team-sheet-top">
       ${logo
@@ -9186,8 +8951,8 @@
         : "—";
 
       const liveMeta = standing.isLive
-        ? "Serie A · Classifica LIVE"
-        : "Serie A";
+        ? `${competition.name} · Classifica LIVE`
+        : competition.name;
 
       teamSheetContent.innerHTML = `
         ${teamSheetHeaderHtml(resolvedName,resolvedLogo,liveMeta)}
@@ -9244,7 +9009,7 @@
           <div class="team-sheet-section-title">Miglior marcatore</div>
           ${scorer
             ? `<div class="team-top-scorer">
-                <div class="team-top-scorer-name">${fantaFullNameHtml(scorer.name,scorer.id)}</div>
+                <div class="team-top-scorer-name">${esc(scorer.name)}</div>
                 <div class="team-top-scorer-value">${esc(scorer.value)}</div>
               </div>`
             : `<div class="team-form-empty">Dato non disponibile.</div>`
@@ -9371,7 +9136,8 @@
   }
 
   function assistStorageKey(){
-    return `serie-a-live-assists-v2-${seasonYear}`;
+    const scope = leagueId === defaultLeague ? "" : `${leagueId}-`;
+    return `serie-a-live-assists-v2-${scope}${seasonYear}`;
   }
 
   function loadAssistCache(){
@@ -9494,7 +9260,7 @@
 
     if(type === "scorers"){
       // Marcatori: conteggio diretto di ogni evento "Goal" di tutte le partite
-      // Serie A già scaricate dal calendario ESPN. Autogol esclusi; rigori inclusi.
+      // del campionato già scaricate dal calendario ESPN. Autogol esclusi; rigori inclusi.
       return seasonScorerRows();
     }
 
@@ -9532,7 +9298,7 @@
               ? `<img class="player-logo${juventusLogoClass(r.team)}" src="${esc(logo)}" alt="" loading="lazy">`
               : `<span class="player-logo" aria-hidden="true"></span>`
             }
-            <div class="player-name">${fantaFullNameHtml(r.name,r.id,r.team)}</div>
+            <div class="player-name">${esc(r.name)}</div>
           </div>
           <div class="leader-value">${esc(r.value)}</div>
         </div>`;
@@ -9549,7 +9315,7 @@
   async function renderActive(){
     if(activeTab === "matches") return renderMatches();
     if(activeTab === "stats") return activeStatsTab === "standings" ? renderStandings() : renderLeaders(activeStatsTab);
-    if(activeTab === "fanta") return renderFanta();
+    if(activeTab === "competitions") return renderCompetitions();
   }
 
 content.addEventListener("click",e=>{
@@ -9679,7 +9445,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
       if(!watchingMatches && !watchingStandings) return;
       if(!rounds[currentRound]?.length) return;
 
-      const hadLive = liveSerieAEvents().length > 0;
+      const hadLive = liveLeagueEvents().length > 0;
       if(watchingStandings && !hadLive && !roundIsNearKickoff(currentRound)) return;
 
       const refreshedRound = currentRound;
@@ -9709,7 +9475,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
       //
       // As soon as the last live match finishes, force one fresh official
       // standings fetch so the projection disappears cleanly.
-      if(hadLive && !liveSerieAEvents().length){
+      if(hadLive && !liveLeagueEvents().length){
         standingsCache = null;
         standingsBaseFetchedAt = 0;
       }
@@ -9731,31 +9497,10 @@ document.querySelectorAll(".tab").forEach(btn=>{
       setupTeamSheet();
       clearLegacyUiState();
 
-      // Every fresh app launch starts from the current matchday.
-      activeTab = "matches";
-      content.addEventListener("click",e=>{
-    const btn=e.target.closest("[data-stats-tab]");
-    if(!btn || activeTab!=="stats")return;
-    const next=btn.dataset.statsTab;
-    if(!["standings","scorers","assists"].includes(next)||next===activeStatsTab)return;
-    activeStatsTab=next;
-    renderActive();
-  });
-
-document.querySelectorAll(".tab").forEach(btn=>{
-        btn.classList.toggle(
-          "active",
-          btn.dataset.tab === "matches"
-        );
-      });
-
+      seasonLabel.textContent = competition.name;
       await loadSeason();
 
-      // loadSeason detects the current Serie A round from ESPN.
-      // Explicitly align selectedRound again before first render.
-      selectedRound = currentRound;
-
-      await renderMatches();
+      if(activeTab !== "competitions") await renderActive();
 
       const requestedMatch = new URL(window.location.href);
       const matchId = requestedMatch.searchParams.get("match");
@@ -9770,8 +9515,10 @@ document.querySelectorAll(".tab").forEach(btn=>{
         if(!document.hidden) refreshCurrentRound();
       });
     }catch(e){
-      showError("Non riesco a collegarmi ai dati di Serie A.");
-      content.innerHTML = `<div class="message">Impossibile caricare la stagione. Riprova tra poco.</div>`;
+      if(activeTab !== "competitions"){
+        showError(`Non riesco a collegarmi ai dati di ${competition.name}.`);
+        content.innerHTML = `<div class="message">Impossibile caricare la stagione. Riprova tra poco.</div>`;
+      }
     }
   }
 
