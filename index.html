@@ -44,9 +44,7 @@
       const meta = document.getElementById("themeColor");
       if (meta) meta.content = systemColor;
 
-      const statusMeta = document.getElementById("statusBarStyle");
-      if (statusMeta) statusMeta.content = dark ? "black" : "default";
-
+      document.getElementById("statusBarStyle").content = dark ? "black" : "default";
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
@@ -1148,10 +1146,12 @@
       font-variant-numeric:tabular-nums;
     }
 
+    :root{--card-gap:18px}
+
     .skeleton-stack{
       display:flex;
       flex-direction:column;
-      gap:10px;
+      gap:var(--card-gap);
     }
     .skeleton-block{
       background:var(--skeleton);
@@ -2655,7 +2655,7 @@
     .stats-switch button{border:0;background:transparent;color:var(--muted);border-radius:10px;padding:11px 2px;font-size:12px;font-weight:750;cursor:pointer}
     .stats-switch button.active{background:var(--accent-soft);color:var(--accent)}
     .competition-list{
-      display:grid;gap:8px;margin-top:16px;
+      display:grid;gap:var(--card-gap);margin-top:20px;
     }
     .competition-card{
       display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;
@@ -2734,25 +2734,22 @@
       --ui-radius-control:14px;
       --app-bar:rgba(242,242,247,.88);
       --app-tabs:rgba(255,255,255,.92);
-      --app-tab-shadow:0 6px 24px rgba(27,32,49,.16);
       --live-surface:#fff5f5;
       --live-border:#f0d1d1;
       --ui-card-shadow:0 2px 6px rgba(29,34,48,.035);
-      --tab-height:60px;
-      --tab-gap:8px;
+      --tab-height:50px;
     }
 
     html.theme-dark{
       --app-bar:rgba(16,17,20,.89);
       --app-tabs:rgba(31,32,38,.94);
-      --app-tab-shadow:0 8px 26px rgba(0,0,0,.42);
       --live-surface:#2a1d23;
       --live-border:#57303b;
       --ui-card-shadow:0 2px 8px rgba(0,0,0,.16);
     }
 
     html{-webkit-text-size-adjust:auto}
-    body{padding-bottom:calc(var(--tab-height) + 2 * var(--tab-gap) + env(safe-area-inset-bottom))}
+    body{padding-bottom:calc(var(--tab-height) + 12px + env(safe-area-inset-bottom))}
     button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible{
       outline:2px solid var(--accent);
       outline-offset:2px;
@@ -2879,7 +2876,7 @@
     }
     .match-section-title + .date-label{margin-top:5px}
 
-    .match{margin-bottom:10px}
+    .match{margin-bottom:var(--card-gap)}
     .match.live, html.theme-dark .match.live{
       border-color:var(--live-border);
       background:linear-gradient(180deg,var(--live-surface),var(--card) 80%);
@@ -2945,28 +2942,20 @@
     .bottom-nav-layer{
       position:fixed;
       z-index:29;
-      left:max(14px,env(safe-area-inset-left));
-      right:max(14px,env(safe-area-inset-right));
-      bottom:calc(var(--tab-gap) + env(safe-area-inset-bottom));
-      pointer-events:none;
+      inset:auto 0 0;
+      padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      border-top:1px solid var(--line);
+      background:var(--app-tabs);
+      -webkit-backdrop-filter:blur(20px) saturate(155%);
+      backdrop-filter:blur(20px) saturate(155%);
     }
 
     .bottom-nav{
-      width:100%;
-      max-width:440px;
+      max-width:540px;
       min-height:var(--tab-height);
       margin:0 auto;
       display:grid;
-      grid-template-columns:repeat(3,minmax(0,1fr));
-      gap:3px;
-      padding:4px;
-      border:1px solid var(--line);
-      border-radius:26px;
-      background:var(--app-tabs);
-      box-shadow:var(--app-tab-shadow);
-      -webkit-backdrop-filter:blur(20px) saturate(155%);
-      backdrop-filter:blur(20px) saturate(155%);
-      pointer-events:auto;
+      grid-template-columns:repeat(4,minmax(0,1fr));
     }
 
     .tab{
@@ -2980,21 +2969,22 @@
       gap:3px;
       padding:4px 2px;
       border:0;
-      border-radius:21px;
+      border-radius:0;
       background:transparent;
       color:var(--muted);
-      font-size:.75rem;
+      font-size:clamp(.6rem,3vw,.75rem);
       line-height:1.15;
-      font-weight:650;
+      font-weight:550;
       text-align:center;
       overflow-wrap:anywhere;
       -webkit-tap-highlight-color:transparent;
       cursor:pointer;
     }
 
-    .tab .ico{display:grid;place-items:center;width:22px;height:22px}
-    .tab .ico i{font-size:21px;line-height:1}
-    .tab.active{background:var(--accent-soft);color:var(--accent)}
+    .tab .ico{display:grid;place-items:center;width:24px;height:24px}
+    .tab .ico i{font-size:23px;line-height:1}
+    .tab.active{color:var(--accent);font-weight:700}
+    .tab:focus-visible{outline-offset:-3px}
     .tab:active{background:var(--surface-muted)}
 
 
@@ -3179,7 +3169,7 @@
     .match-page .match-details { background: var(--bg); }
 
     .match-page-summary {
-      margin: 6px var(--sheet-padding-right) 4px var(--sheet-padding-left);
+      margin: 6px var(--sheet-padding-right) 10px var(--sheet-padding-left);
       padding: 18px 12px;
       border: 1px solid var(--line);
       border-radius: var(--ui-radius-card);
@@ -3194,7 +3184,7 @@
 
     .match-page .detail-panel,
     html.theme-dark .match-page .detail-panel {
-      margin-top: 12px;
+      margin-top: var(--card-gap);
       border-radius: var(--ui-radius-card);
       background: var(--card);
     }
@@ -3224,7 +3214,7 @@
 
     .team-sheet-stat-value,
     .team-fixture-main { font-weight: 700; }
-    .team-sheet-section { margin-top: 9px; padding-top: 15px; }
+    .team-sheet-section { margin-top: var(--card-gap); padding-top: 16px; }
     .team-sheet-section-title { letter-spacing: .03em; font-weight: 600; }
 
     .team-fixture-label,
@@ -3270,6 +3260,7 @@
       flex:none;
     }
     .brand img{display:block;width:34px;height:34px;object-fit:contain}
+    .brand .today-brand-icon{border-radius:8px}
     .brand h1{font-size:clamp(1.125rem,5.25vw,1.8rem);letter-spacing:-.043em;overflow-wrap:normal}
     .top > header{row-gap:2px}
     .header-actions{gap:4px}
@@ -3317,7 +3308,7 @@
     }
 
     .match-section-title{
-      margin:26px 0 9px;
+      margin:32px 0 12px;
       font-size:1.3125rem;
       font-weight:750;
     }
@@ -3363,7 +3354,7 @@
     }
 
     .stats-switch{
-      margin:0 0 14px;
+      margin:0 0 20px;
       padding:4px;
       border-radius:var(--ui-radius-card);
       background:var(--card);
@@ -3586,8 +3577,28 @@
       font-size:.875rem;
     }
     .match-card .events-toggle:active{background:var(--surface-muted)}
+    .today-heading{margin:2px 0 16px}
+    .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
+    .today-date::first-letter{text-transform:uppercase}
+    .today-heading + .match-section-title{margin-top:15px}
+    .today-notice{margin:12px 0;color:var(--muted);font-size:.8125rem}
+    .match-tint.today-variation{
+      background:linear-gradient(110deg,color-mix(in srgb,var(--card),#c58a33 20%),var(--card) 76%);
+    }
+    .match-competition{
+      display:flex;
+      align-items:center;
+      gap:5px;
+      min-width:0;
+      margin-inline-start:auto;
+      color:var(--muted);
+      font-size:.75rem;
+      white-space:nowrap;
+    }
+    .match-competition .league-crest{flex:none}
+    .match-competition-name{overflow:hidden;text-overflow:ellipsis}
+    .match-competition img{display:block;width:15px;height:15px;object-fit:contain}
     .match-card button:focus-visible{outline-offset:-2px;border-radius:10px}
-    .match-card.compact{margin-bottom:7px}
     .match-card.compact .match-main{min-height:90px;padding-block:9px}
     .match-card.compact .team{min-height:62px;gap:4px}
     .match-card.compact .team-crest{width:38px;height:38px}
@@ -3595,6 +3606,7 @@
       display:block;margin-top:3px;color:var(--muted);
       font-size:.75rem;font-weight:650;line-height:1.2;
     }
+    .match-kickoff-date.live-clock{color:var(--live)}
     .team-sheet-top{
       --team-crest-size:clamp(60px,18vw,72px);
       grid-template-columns:var(--team-crest-size) minmax(0,1fr) 44px;
@@ -3615,7 +3627,7 @@
       font-weight:700;
     }
     .team-record > span{min-width:0;font-size:.6875rem}
-    .team-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
+    .team-goals{display:grid;gap:var(--card-gap);grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
     .team-goals > span{
       display:grid;
       gap:3px;
@@ -3899,6 +3911,10 @@
 
   <div class="bottom-nav-layer" id="bottomNavLayer">
     <nav class="bottom-nav" aria-label="Navigazione principale">
+    <button class="tab" data-tab="today" type="button">
+      <span class="ico" aria-hidden="true"><i class="ph ph-calendar-blank"></i></span>
+      <span>Oggi</span>
+    </button>
     <button class="tab active" data-tab="matches" type="button" aria-current="page">
       <span class="ico" aria-hidden="true"><i class="ph ph-soccer-ball"></i></span>
       <span>Partite</span>
@@ -3944,9 +3960,10 @@
     ? requestedLeague
     : !isMatchDeepLink && Object.hasOwn(COMPETITIONS,preferredLeague) ? preferredLeague : defaultLeague;
   const competition = COMPETITIONS[leagueId];
-  const SITE = `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueId}`;
+  const SITE_ROOT = "https://site.api.espn.com/apis/site/v2/sports/soccer";
+  const SITE = `${SITE_ROOT}/${leagueId}`;
   const STANDINGS = `https://site.api.espn.com/apis/v2/sports/soccer/${leagueId}/standings`;
-  const CORE = `https://sports.core.api.espn.com/v2/sports/soccer/leagues/${leagueId}`;
+  const CORE_ROOT = "https://sports.core.api.espn.com/v2/sports/soccer/leagues";
   const REFRESH_MS = 60000;
 
   const content = document.getElementById("content");
@@ -3989,11 +4006,16 @@
   // Solo le date ESPN caricate con successo. Non cambia lo stato dell'interfaccia.
   const loadedCalendarDays = new Set();
   let matchesRenderToken = 0;
+  let todayRenderToken = 0;
+  let todayBoards = {day:null,eventsByLeague:new Map()};
+  let todayEvents = new Map();
+  const todayEventLeagues = new WeakMap();
   let teamSheetRequestToken = 0;
   let teamSheetScrollY = 0;
   let matchPageRequestToken = 0;
   let matchPageScrollY = 0;
   let matchPageOpenId = "";
+  let matchPageSource = "matches";
   let matchPageModel = null;
   let matchPageTimelineMode = null;
 
@@ -4025,6 +4047,18 @@
       <img class="light-crest" src="${logoBase}500/${logo}.png" alt="">
       <img class="dark-crest" src="${logoBase}500-dark/${logo}.png" alt="">
     </span>`;
+  }
+
+  function renderBrand(){
+    if(activeTab === "today"){
+      leagueBrand.innerHTML = '<img class="today-brand-icon" src="seriea-live-v3-180.png" alt=""><h1>Calcio</h1>';
+      seasonLabel.textContent = "Tutte le competizioni";
+      return;
+    }
+
+    leagueBrand.innerHTML = `${leagueLogoHtml(competition.logo)}<h1>${competition.name}</h1>`;
+    const nextYear = String(seasonYear + 1).slice(-2);
+    seasonLabel.textContent = seasonStartDate ? `Stagione ${seasonYear}/${nextYear}` : "Stagione";
   }
 
   function renderCompetitions(){
@@ -4113,7 +4147,6 @@
   function syncIOSSystemChrome(theme){
     const dark = theme === "dark";
     const systemColor = dark ? "#101114" : "#f2f2f7";
-    const statusStyle = dark ? "black" : "default";
 
     const sync = ()=>{
       const themeMeta = document.getElementById("themeColor");
@@ -4121,11 +4154,7 @@
         themeMeta.setAttribute("content",systemColor);
       }
 
-      const statusMeta = document.getElementById("statusBarStyle");
-      if(statusMeta){
-        statusMeta.setAttribute("content",statusStyle);
-      }
-
+      document.getElementById("statusBarStyle").content = dark ? "black" : "default";
       document.documentElement.style.backgroundColor = systemColor;
 
       if(document.body){
@@ -4214,7 +4243,7 @@
     errorBox.style.display = "none";
   }
 
-  async function getJson(url){
+  async function getJson(url,{trackCalendarDays=true}={}){
     // ESPN scoreboard: interroga solo i giorni di partita, non tutti i
     // giorni dell'intervallo (che produrrebbero troppe richieste).
     const rangeMatch = /[?&]dates=(\d{8})-(\d{8})(?=&|$)/.exec(url);
@@ -4292,7 +4321,7 @@
           if(!Array.isArray(result?.events)){
             throw new Error("Risposta ESPN non valida");
           }
-          loadedCalendarDays.add(singleDay[1]);
+          if(trackCalendarDays) loadedCalendarDays.add(singleDay[1]);
         }
         return result;
       }catch(error){
@@ -4917,11 +4946,9 @@
       Number(league.season.year) ||
       new Date(league.season.startDate).getFullYear();
 
-    const y2 = String(seasonYear + 1).slice(-2);
-    seasonLabel.textContent = `Stagione ${seasonYear}/${y2}`;
-
     seasonStartDate = new Date(league.season.startDate);
     seasonEndDate = new Date(league.season.endDate);
+    if(activeTab !== "today") renderBrand();
 
     // Build the real chronological matchday numbering immediately from
     // ESPN's season calendar. This keeps partial first-paint data aligned
@@ -5903,9 +5930,10 @@
 
     const promise = (async()=>{
       const compId = ev?.competitions?.[0]?.id || ev.id;
+      const eventLeague = todayEventLeagues.get(ev) || leagueId;
       try{
         const data = await getJson(
-          `${CORE}/events/${encodeURIComponent(ev.id)}/competitions/${encodeURIComponent(compId)}/plays?limit=300`
+          `${CORE_ROOT}/${eventLeague}/events/${encodeURIComponent(ev.id)}/competitions/${encodeURIComponent(compId)}/plays?limit=300`
         );
 
         const plays =
@@ -6386,7 +6414,8 @@
 
   async function summaryFor(ev){
     if(summaryCache.has(ev.id)) return summaryCache.get(ev.id);
-    const promise = getJson(`${SITE}/summary?event=${encodeURIComponent(ev.id)}`);
+    const eventLeague = todayEventLeagues.get(ev) || leagueId;
+    const promise = getJson(`${SITE_ROOT}/${eventLeague}/summary?event=${encodeURIComponent(ev.id)}`);
     summaryCache.set(ev.id,promise);
     try{
       return await promise;
@@ -7579,8 +7608,9 @@
     </div>`;
   }
 
-  function findMatchEventById(id){
+  function findMatchEventById(id,source="matches"){
     const wanted = String(id || "");
+    if(source === "today") return todayEvents.get(wanted) || null;
 
     for(const ev of allEvents){
       if(String(ev?.id || "") === wanted) return ev;
@@ -7743,6 +7773,7 @@
   function closeMatchPage(){
     matchPageRequestToken++;
     matchPageOpenId = "";
+    matchPageSource = "matches";
     matchPageModel = null;
 
     if(matchPage){
@@ -7752,12 +7783,13 @@
     unlockMatchPageScroll();
   }
 
-  async function openMatchPage(id){
-    const ev = findMatchEventById(id);
+  async function openMatchPage(id,source="matches"){
+    const ev = findMatchEventById(id,source);
     if(!ev) return;
 
     const token = ++matchPageRequestToken;
     matchPageOpenId = String(id);
+    matchPageSource = source;
     matchPageTimelineMode = null;
 
     const basicModel = await matchModel(ev);
@@ -7798,7 +7830,8 @@
     if(!matchPageOpenId || matchPage?.hidden) return;
 
     const id = String(matchPageOpenId);
-    const ev = findMatchEventById(id);
+    const token = matchPageRequestToken;
+    const ev = findMatchEventById(id,matchPageSource);
     if(!ev) return;
 
     const selectedTab =
@@ -7814,7 +7847,7 @@
     try{
       const model = await fullMatchModel(ev);
 
-      if(matchPageOpenId !== id || matchPage?.hidden) return;
+      if(token !== matchPageRequestToken || matchPageOpenId !== id || matchPage?.hidden) return;
 
       matchPageModel = model;
       matchDetailTabs.set(id,selectedTab);
@@ -7886,25 +7919,28 @@
     </div>`;
   }
 
-  function matchTeamButtonHtml(team,side){
+  function matchTeamHtml(team,side,{interactive=true}={}){
     const crest = team.logo
       ? `<img class="${juventusLogoClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
       : esc(String(team.name || "—").charAt(0));
+    const identity = `<span class="team-crest" aria-hidden="true">${crest}</span>
+      <span class="team-name">${esc(team.name)}</span>`;
+    if(!interactive) return `<div class="team team-${side}">${identity}</div>`;
     return `<button class="team team-open team-${side}" type="button" data-team-open
         data-team-id="${esc(team.id)}" data-team-name="${esc(team.name)}"
         data-team-logo="${esc(team.logo || "")}" aria-label="Apri scheda ${esc(team.name)}">
-      <span class="team-crest" aria-hidden="true">${crest}</span>
-      <span class="team-name">${esc(team.name)}</span>
+      ${identity}
     </button>`;
   }
 
   function matchHtml(m){
-    const appearance = matchAppearance(m);
+    const dayLeague = COMPETITIONS[m.todayLeague];
+    const appearance = dayLeague && m.fixtureNote ? "today-variation" : matchAppearance(m);
     const scheduled = appearance === "is-scheduled";
     const finished = m.status === "done" && !m.fixtureNote;
     const compact = scheduled || finished;
     const hasKickoff = scheduled && m.kickoff;
-    const matchDate = compact && Number.isFinite(Date.parse(m.date))
+    const matchDate = !dayLeague && compact && Number.isFinite(Date.parse(m.date))
       ? shortMatchDateLabel(m.date) : "";
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
       ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
@@ -7912,23 +7948,30 @@
     const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
     const statusClass = m.fixtureNote ? "" : m.status;
     const dateLine = matchDate ? `<span class="match-kickoff-date">${esc(matchDate)}</span>` : "";
-    const subline = scheduled
+    let subline = scheduled
       ? dateLine + (hasKickoff ? "" : `<span class="match-kickoff-date">${matchDate ? "Orario da definire" : "Data da definire"}</span>`)
       : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
+    if(dayLeague){
+      const needsText = m.fixtureNote || m.status === "live" || (scheduled && !hasKickoff);
+      subline = needsText
+        ? `<span class="match-kickoff-date${m.status === "live" ? " live-clock" : ""}">${esc(statusText)}</span>`
+        : "";
+    }
     const id = String(m.id);
 
     return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}${compact ? " compact" : ""}" data-match-id="${esc(id)}">
       <div class="match-main">
-        ${matchTeamButtonHtml(m.home,"home")}
+        ${matchTeamHtml(m.home,"home",{interactive:!dayLeague})}
         <div class="scorebox">
           ${scoreCenter}
           ${subline}
         </div>
-        ${matchTeamButtonHtml(m.away,"away")}
+        ${matchTeamHtml(m.away,"away",{interactive:!dayLeague})}
       </div>
       <button class="events-toggle" type="button" data-match-open="${esc(id)}"
-        aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}">
-        Dettagli partita
+        aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}">
+        <span>Dettagli partita</span>
+        ${dayLeague ? `<span class="match-competition">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(dayLeague.name)}</span></span>` : ""}
       </button>
     </article>`;
   }
@@ -7946,6 +7989,98 @@
     return [...groups.values()].map(({label,matches})=>
       `<div class="date-label">${esc(label)}</div>${matches.map(matchHtml).join("")}`
     ).join("");
+  }
+
+  function matchSectionsHtml(models,{groupChanges=false}={}){
+    const kickoffOrder = match => match.date && Number.isFinite(Date.parse(match.date))
+      ? Date.parse(match.date) : Infinity;
+    models.sort((a,b)=>kickoffOrder(a)-kickoffOrder(b));
+    const sections = [
+      ["In diretta",models.filter(m=>m.status === "live" && !m.fixtureNote)," is-live"],
+      ["Da giocare",models.filter(m=>m.status === "pre" && !m.fixtureNote),""],
+      ["Variazioni",models.filter(m=>m.fixtureNote),""],
+      ["Partite concluse",models.filter(m=>m.status === "done" && !m.fixtureNote),""]
+    ];
+    return sections.map(([title,matches,style])=>{
+      if(!matches.length) return "";
+      const cards = groupChanges && title === "Variazioni"
+        ? matchDateGroupsHtml(matches)
+        : matches.map(matchHtml).join("");
+      return `<h2 class="match-section-title${style}">${title}</h2>${cards}`;
+    }).join("");
+  }
+
+  function setupMatchCards(source="matches"){
+    content.querySelectorAll(".match[data-match-id]").forEach(card=>{
+      card.addEventListener("click",event=>{
+        const control = event.target.closest("button,a,input,select,textarea");
+        if(control && !control.hasAttribute("data-match-open")) return;
+        const id = card.dataset.matchId;
+        if(id) openMatchPage(id,source);
+      });
+    });
+  }
+
+  async function renderToday(){
+    clearError();
+    const token = ++todayRenderToken;
+    const now = new Date();
+    const day = italyCalendarDayKey(now);
+    const dateIso = String(day).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3");
+    const previousDay = fmtDateKey(new Date(Date.parse(dateIso) - 86400000));
+    const leagues = Object.entries(COMPETITIONS);
+    const heading = `<div class="today-heading">
+      <h2 class="page-title">Oggi</h2>
+      <time class="today-date" datetime="${dateIso}">${dateLabel(now)}</time>
+    </div>`;
+    if(content.dataset.todayDay !== String(day)){
+      content.innerHTML = heading + `<div class="skeleton-stack" role="status" aria-label="Caricamento delle partite di oggi">${skeletonMatchHtml()}${skeletonMatchHtml()}</div>`;
+    }
+
+    // Include the previous feed date for kickoffs around midnight in Italy.
+    const stamp = Date.now();
+    const results = await Promise.allSettled(leagues.map(async ([id])=>{
+      const boards = await Promise.all([previousDay,day].map(date=>
+        getJson(`${SITE_ROOT}/${id}/scoreboard?dates=${date}&_=${stamp}`,{trackCalendarDays:false})
+      ));
+      const events = boards.flatMap(board=>board.events)
+        .filter(ev=>ev?.id && ev.date && italyCalendarDayKey(ev.date) === day);
+      return [id,events];
+    }));
+    if(token !== todayRenderToken || activeTab !== "today") return;
+    if(italyCalendarDayKey(new Date()) !== day) return renderToday();
+
+    const eventsByLeague = new Map(todayBoards.day === day ? todayBoards.eventsByLeague : []);
+    const unavailable = [];
+    for(const [index,result] of results.entries()){
+      if(result.status === "fulfilled") eventsByLeague.set(...result.value);
+      else unavailable.push(leagues[index][1].name);
+    }
+    const events = new Map();
+    for(const [id,fixtures] of eventsByLeague){
+      for(const fixture of fixtures){
+        todayEventLeagues.set(fixture,id);
+        events.set(String(fixture.id),fixture);
+      }
+    }
+    const models = await Promise.all([...events.values()].map(async ev=>({
+      ...await matchModel(ev),
+      todayLeague:todayEventLeagues.get(ev)
+    })));
+    if(token !== todayRenderToken || activeTab !== "today") return;
+
+    todayBoards = {day,eventsByLeague};
+    todayEvents = events;
+    const notice = unavailable.length
+      ? `<p class="today-notice" role="status">Aggiornamento non disponibile per ${esc(unavailable.join(", "))}.</p>`
+      : "";
+    const empty = unavailable.length
+      ? "Nessuna partita disponibile dai dati caricati."
+      : "Nessuna partita in programma oggi.";
+    content.innerHTML = heading + (models.length ? matchSectionsHtml(models) : `<div class="message">${empty}</div>`) + notice;
+    content.dataset.todayDay = String(day);
+    setupMatchCards("today");
+    if(unavailable.length < leagues.length) setUpdated();
   }
 
   function resetMatchDetailsAfterRefresh(){
@@ -8195,15 +8330,6 @@
       return;
     }
 
-    // Ordine di calcio d'inizio all'interno di ciascuno stato.
-    const kickoffOrder = match => match.date && Number.isFinite(Date.parse(match.date))
-      ? Date.parse(match.date) : Infinity;
-    models.sort((a,b)=>kickoffOrder(a)-kickoffOrder(b));
-    const liveModels = models.filter(match=>match.status === "live" && !match.fixtureNote);
-    const scheduledModels = models.filter(match=>match.status === "pre" && !match.fixtureNote);
-    const changedModels = models.filter(match=>match.fixtureNote);
-    const finishedModels = models.filter(match=>match.status === "done" && !match.fixtureNote);
-
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
     const today = selectedRound !== currentRound
@@ -8221,22 +8347,7 @@
       </div>
     </div>`;
 
-    if(liveModels.length){
-      html += `<h2 class="match-section-title is-live">In diretta</h2>`;
-      html += liveModels.map(match=>matchHtml(match)).join("");
-    }
-    if(scheduledModels.length){
-      html += `<h2 class="match-section-title">Da giocare</h2>`;
-      html += scheduledModels.map(matchHtml).join("");
-    }
-    if(changedModels.length){
-      html += `<h2 class="match-section-title">Variazioni</h2>`;
-      html += matchDateGroupsHtml(changedModels);
-    }
-    if(finishedModels.length){
-      html += `<h2 class="match-section-title">Partite concluse</h2>`;
-      html += finishedModels.map(matchHtml).join("");
-    }
+    html += matchSectionsHtml(models,{groupChanges:true});
     if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
 
     content.innerHTML = html;
@@ -8256,16 +8367,7 @@
     });
 
     setupTeamLinks();
-
-    content.querySelectorAll(".match[data-match-id]").forEach(card=>{
-      card.addEventListener("click",event=>{
-        const control = event.target.closest("button,a,input,select,textarea");
-        if(control && !control.hasAttribute("data-match-open")) return;
-        const id = String(card.dataset.matchId || "");
-        if(!id) return;
-        openMatchPage(id);
-      });
-    });
+    setupMatchCards();
 
     setUpdated();
   }
@@ -9349,6 +9451,7 @@
   }
 
   async function renderActive(){
+    if(activeTab === "today") return renderToday();
     if(activeTab === "matches") return renderMatches();
     if(activeTab === "stats") return activeStatsTab === "standings" ? renderStandings() : renderLeaders(activeStatsTab);
     if(activeTab === "competitions") return renderCompetitions();
@@ -9378,6 +9481,9 @@ document.querySelectorAll(".tab").forEach(btn=>{
         else tab.removeAttribute("aria-current");
       });
       activeTab = nextTab;
+      delete content.dataset.todayDay;
+      delete content.dataset.matchesRound;
+      renderBrand();
       renderActive();
       window.scrollTo({top:0,behavior:"smooth"});
     });
@@ -9432,6 +9538,12 @@ document.querySelectorAll(".tab").forEach(btn=>{
     const roundsToRefresh = new Set([wantedRound,currentRound]);
 
     try{
+      if(activeTab === "today"){
+        await renderToday();
+        if(matchPageSource === "today") await refreshOpenMatchPage();
+        return;
+      }
+
       // I tabellini e le statistiche devono essere riletti da ESPN.
       matchDetailsCache.clear();
       summaryCache.clear();
@@ -9474,6 +9586,12 @@ document.querySelectorAll(".tab").forEach(btn=>{
     roundRefreshInFlight = true;
 
     try{
+      if(activeTab === "today"){
+        await renderToday();
+        if(matchPageSource === "today") await refreshOpenMatchPage();
+        return;
+      }
+
       const wasWatchingCurrentMatches =
         activeTab === "matches" && Number(selectedRound) === Number(currentRound);
 
@@ -9539,10 +9657,10 @@ document.querySelectorAll(".tab").forEach(btn=>{
       setupTeamSheet();
       clearLegacyUiState();
 
-      leagueBrand.innerHTML = `${leagueLogoHtml(competition.logo)}<h1>${competition.name}</h1>`;
+      renderBrand();
       await loadSeason();
 
-      if(activeTab !== "competitions") await renderActive();
+      if(activeTab === "matches" || activeTab === "stats") await renderActive();
 
       const requestedMatch = new URL(window.location.href);
       const matchId = requestedMatch.searchParams.get("match");
@@ -9552,16 +9670,16 @@ document.querySelectorAll(".tab").forEach(btn=>{
         await openMatchPage(matchId);
       }
 
-      setInterval(refreshCurrentRound,REFRESH_MS);
-      document.addEventListener("visibilitychange",()=>{
-        if(!document.hidden) refreshCurrentRound();
-      });
     }catch(e){
-      if(activeTab !== "competitions"){
+      if(activeTab === "matches" || activeTab === "stats"){
         showError(`Non riesco a collegarmi ai dati di ${competition.name}.`);
         content.innerHTML = `<div class="message">Impossibile caricare la stagione. Riprova tra poco.</div>`;
       }
     }
+    setInterval(refreshCurrentRound,REFRESH_MS);
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden) refreshCurrentRound();
+    });
   }
 
   // V3.6.20 — standings team names forced to exact PARTITE typography.
