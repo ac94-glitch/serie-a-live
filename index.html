@@ -2687,9 +2687,9 @@
     .competition-card strong{display:block;font-size:1rem}
     .competition-card small{display:block;margin-top:3px;color:var(--muted);font-size:.75rem}
     .competition-card > i{color:var(--accent);font-size:1rem}
-    .competition-card .dark-crest{display:none}
-    html.theme-dark .competition-card .light-crest{display:none}
-    html.theme-dark .competition-card .dark-crest{display:block}
+    .league-crest .dark-crest{display:none}
+    html.theme-dark .league-crest .light-crest{display:none}
+    html.theme-dark .league-crest .dark-crest{display:block}
 
     /* V5.12 — ESPN original Juventus crest: dark variant where available.
        CSS recoloring is used only if ESPN's dark image is unavailable. */
@@ -3280,12 +3280,11 @@
       gap:10px;
       min-width:0;
     }
-    .brand img{
+    .brand .league-crest{
       flex:none;
-      border-radius:10px;
-      box-shadow:0 1px 5px rgba(13,54,132,.17);
     }
-    .brand h1{font-size:clamp(1.25rem,5.9vw,1.8rem);letter-spacing:-.043em}
+    .brand img{display:block;width:34px;height:34px;object-fit:contain}
+    .brand h1{font-size:clamp(1.125rem,5.25vw,1.8rem);letter-spacing:-.043em;overflow-wrap:normal}
     .top > header{row-gap:2px}
     .header-actions{gap:4px}
     .header-actions .refresh-btn,
@@ -3803,9 +3802,8 @@
 <body>
   <div class="top">
     <header>
-      <div class="brand">
-        <img src="seriea-live-v3-180.png" alt="" width="34" height="34">
-        <h1>Serie A Live</h1>
+      <div class="brand" id="leagueBrand">
+        <h1>Serie A</h1>
       </div>
       <div class="header-actions">
         <button class="refresh-btn theme-btn" id="themeBtn" type="button" aria-label="Attiva modalità scura" title="Tema">
@@ -3819,7 +3817,7 @@
           <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
         </button>
       </div>
-      <div class="season" id="seasonLabel">Serie A</div>
+      <div class="season" id="seasonLabel">Stagione</div>
       <div class="updated" id="updated">—</div>
     </header>
     <section class="app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading" hidden>
@@ -3924,7 +3922,8 @@
 
   const COMPETITIONS = {
     "ita.1": {name:"Serie A", country:"Italia", logo:12},
-    "eng.1": {name:"Premier League", country:"Inghilterra", logo:23}
+    "eng.1": {name:"Premier League", country:"Inghilterra", logo:23},
+    "esp.1": {name:"LaLiga", country:"Spagna", logo:15}
   };
   const COMPETITION_KEY = "serie-a-live-competition";
   const pageUrl = new URL(window.location.href);
@@ -3951,6 +3950,7 @@
   const errorBox = document.getElementById("error");
   const updated = document.getElementById("updated");
   const seasonLabel = document.getElementById("seasonLabel");
+  const leagueBrand = document.getElementById("leagueBrand");
   const themeBtn = document.getElementById("themeBtn");
   const themeIcon = document.getElementById("themeIcon");
   const refreshBtn = document.getElementById("refreshBtn");
@@ -4016,9 +4016,16 @@
       ${live ? '<div class="stand-live-note">Proiezione sui risultati delle partite in corso</div>' : ""}
       ${html}`;
   }
+  function leagueLogoHtml(logo){
+    const logoBase = "https://a.espncdn.com/i/leaguelogos/soccer/";
+    return `<span class="league-crest">
+      <img class="light-crest" src="${logoBase}500/${logo}.png" alt="">
+      <img class="dark-crest" src="${logoBase}500-dark/${logo}.png" alt="">
+    </span>`;
+  }
+
   function renderCompetitions(){
     clearError();
-    const logoBase = "https://a.espncdn.com/i/leaguelogos/soccer/";
     content.innerHTML = `<h2 class="page-title">Competizioni</h2>
       <div class="competition-list">
         ${Object.entries(COMPETITIONS).map(([id,league])=>{
@@ -4027,10 +4034,7 @@
           url.searchParams.set("league",id);
           const isCurrent = id === leagueId;
           return `<a class="competition-card" href="${esc(url.href)}"${isCurrent ? ' aria-current="true"' : ""}>
-            <span>
-              <img class="light-crest" src="${logoBase}500/${league.logo}.png" alt="">
-              <img class="dark-crest" src="${logoBase}500-dark/${league.logo}.png" alt="">
-            </span>
+            ${leagueLogoHtml(league.logo)}
             <span><strong>${league.name}</strong><small>${league.country}</small></span>
             <i class="ph ph-${isCurrent ? "check" : "caret-right"}" aria-hidden="true"></i>
           </a>`;
@@ -4890,9 +4894,7 @@
       new Date(league.season.startDate).getFullYear();
 
     const y2 = String(seasonYear + 1).slice(-2);
-    seasonLabel.textContent = leagueId === defaultLeague
-      ? `Stagione ${seasonYear}/${y2}`
-      : `${competition.name} · ${seasonYear}/${y2}`;
+    seasonLabel.textContent = `Stagione ${seasonYear}/${y2}`;
 
     seasonStartDate = new Date(league.season.startDate);
     seasonEndDate = new Date(league.season.endDate);
@@ -9497,7 +9499,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
       setupTeamSheet();
       clearLegacyUiState();
 
-      seasonLabel.textContent = competition.name;
+      leagueBrand.innerHTML = `${leagueLogoHtml(competition.logo)}<h1>${competition.name}</h1>`;
       await loadSeason();
 
       if(activeTab !== "competitions") await renderActive();
