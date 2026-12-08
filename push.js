@@ -5,6 +5,7 @@
   const TOKEN_KEY = "serie-a-live-push-token";
   const SUBSCRIPTION_PATH = "/matches/all";
   const PREFERENCES_PATH = "/notifications/preferences";
+  const TEST_PATH = "/notifications/test";
   const button = document.getElementById("appPushButton");
   const panel = document.getElementById("appPushPanel");
   if (!button || !panel || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
@@ -14,6 +15,7 @@
   const save = document.getElementById("appPushSave");
   const test = document.getElementById("appPushTest");
   const message = document.getElementById("appPushMessage");
+  const testMessage = document.getElementById("appPushTestStatus");
   const input = document.getElementById("appPushTitle");
   const previewTitle = document.getElementById("appPushPreviewTitle");
   const previewBody = document.getElementById("appPushPreviewBody");
@@ -33,6 +35,9 @@
   let followed = false;
   let busy = true;
   let setup;
+  let testTimer;
+  let testDeadline = 0;
+  let testCheckInProgress = false;
 
   function token() {
     let value = localStorage.getItem(TOKEN_KEY);
@@ -93,6 +98,42 @@
   function setOpen(open) {
     panel.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
+    if (open) checkTest();
+    else clearTimeout(testTimer);
+  }
+
+  async function checkTest() {
+    clearTimeout(testTimer);
+    if (!testMessage || testCheckInProgress || panel.hidden || document.hidden || !localStorage.getItem(TOKEN_KEY)) return;
+    testCheckInProgress = true;
+    try {
+      const { state, code } = await authenticated(TEST_PATH);
+      const labels = {
+        none: "",
+        queued: "Prova in attesa di invio.",
+        accepted: "Il servizio push ha accettato la prova. In attesa della conferma del dispositivo.",
+        shown: "Il dispositivo ha confermato la visualizzazione della prova.",
+        expired: "Iscrizione scaduta. Tocca Attiva avvisi per registrare di nuovo il dispositivo.",
+        failed: `Il servizio push ha rifiutato la prova (HTTP ${code}).`
+      };
+      testMessage.textContent = labels[state] || "";
+      if (state === "expired") {
+        const remote = await authenticated(SUBSCRIPTION_PATH);
+        if (!remote.subscribed) {
+          if (subscription) await subscription.unsubscribe();
+          subscription = null;
+          followed = false;
+          render();
+        }
+      }
+      if (["queued", "accepted"].includes(state) && Date.now() < testDeadline && !panel.hidden && !document.hidden) {
+        testTimer = setTimeout(checkTest, 3_000);
+      }
+    } catch {
+      testMessage.textContent = "Esito della prova temporaneamente non disponibile.";
+    } finally {
+      testCheckInProgress = false;
+    }
   }
 
   async function perform(action) {
@@ -113,6 +154,10 @@
   }
 
   button.addEventListener("click", () => setOpen(panel.hidden));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearTimeout(testTimer);
+    else checkTest();
+  });
   panel.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     setOpen(false);
@@ -143,6 +188,7 @@
       followed = false;
       savedTitles = { ...defaults };
       message.textContent = "Avvisi disattivati.";
+      if (testMessage) testMessage.textContent = "";
       return;
     }
     // Initiate the permission request directly from the tap, before any fetch.
@@ -160,8 +206,10 @@
   }));
 
   test.addEventListener("click", () => perform(async () => {
-    await authenticated("/notifications/test", "POST", { type, title: titles[type] });
+    await authenticated(TEST_PATH, "POST", { type, title: titles[type] });
     message.textContent = "Prova programmata. Torna ora alla schermata Home.";
+    testDeadline = Date.now() + 35_000;
+    checkTest();
   }));
 
   async function load() {

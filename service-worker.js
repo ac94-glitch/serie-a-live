@@ -20,12 +20,21 @@ self.addEventListener("push", event => {
   const url = new URL(scope);
   if (isMatch) url.searchParams.set("match", String(payload.matchId));
 
-  event.waitUntil(self.registration.showNotification(payload.title, {
-    body: payload.body || "",
-    icon: new URL("seriea-live-v3-192.png", scope).href,
-    tag: payload.tag,
-    data: { url: url.href }
-  }));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(payload.title, {
+      body: payload.body || "",
+      icon: new URL("seriea-live-v3-192.png", scope).href,
+      tag: payload.tag,
+      data: { url: url.href }
+    });
+    if (payload.type === "test" && payload.receipt) {
+      await fetch("https://serie-a-live-push.alessio-canniz.workers.dev/notifications/test/receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ receipt: payload.receipt })
+      }).catch(() => {});
+    }
+  })());
 });
 
 self.addEventListener("notificationclick", event => {
