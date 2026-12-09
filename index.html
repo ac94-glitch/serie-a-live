@@ -3421,13 +3421,30 @@
     .stand-row .pts { font-weight: 750; }
     .stand-row button.club.team-open { font-weight: 600; }
 
+    :root{--last16-tint:#19834e;--playoff-tint:#e5b900;--out-tint:#d94750;--conference-tint:#168c58}
+    html.theme-dark{--last16-tint:#36b877;--playoff-tint:#ffd43d;--out-tint:#ff626d;--conference-tint:#49c98a}
+    .stand-row.zone-last16,html.theme-dark .stand-row.zone-last16{
+      background:linear-gradient(100deg,color-mix(in srgb,var(--last16-tint) 35%,var(--card)),var(--card) 90%);
+    }
+    .stand-row.zone-playoff,html.theme-dark .stand-row.zone-playoff{
+      background:linear-gradient(100deg,color-mix(in srgb,var(--playoff-tint) 30%,var(--card)),var(--card) 75%);
+    }
+    .stand-row.zone-out,html.theme-dark .stand-row.zone-out{
+      background:linear-gradient(100deg,color-mix(in srgb,var(--out-tint) 26%,var(--card)),var(--card) 75%);
+    }
+    .legend-dot.out{background:var(--out-tint)}
+    .legend-dot.conference,html.theme-dark .legend-dot.conference{background:var(--conference-tint)}
+    .legend-dot.last16{background:var(--last16-tint)}
+    .legend-dot.playoff{background:var(--playoff-tint)}
     .stand-row.zone-champions { --stand-zone-color: #3b72e1; }
     .stand-row.zone-europa { --stand-zone-color: #e99324; }
-    .stand-row.zone-conference { --stand-zone-color: #40a06c; }
+    .stand-row.zone-conference,html.theme-dark .stand-row.zone-conference {
+      background:linear-gradient(100deg,color-mix(in srgb,var(--conference-tint) 34%,var(--card)),var(--card) 85%);
+    }
     .stand-row.zone-relegation { --stand-zone-color: #e37470; }
 
-    .stand-row:is(.zone-champions, .zone-europa, .zone-conference, .zone-relegation),
-    html.theme-dark .stand-row:is(.zone-champions, .zone-europa, .zone-conference, .zone-relegation) {
+    .stand-row:is(.zone-champions, .zone-europa, .zone-relegation),
+    html.theme-dark .stand-row:is(.zone-champions, .zone-europa, .zone-relegation) {
       background:linear-gradient(100deg,color-mix(in srgb,var(--card) 89%,var(--stand-zone-color)),var(--card) 59%);
     }
 
@@ -3590,6 +3607,14 @@
     .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
     .today-date::first-letter{text-transform:uppercase}
     .today-heading + .match-section-title{margin-top:15px}
+    .today-controls{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+    .today-controls select,.today-controls button{
+      min-height:44px;border:1px solid var(--line);border-radius:14px;
+      padding:0 12px;background:var(--card);color:var(--ink);font:inherit;font-size:.875rem;font-weight:650;
+    }
+    .today-controls select{flex:1;min-width:0}
+    .today-controls button{display:flex;align-items:center;gap:6px}
+    .today-controls button[aria-pressed="true"]{background:var(--live-surface);border-color:var(--live);color:var(--live)}
     .today-notice{margin:12px 0;color:var(--muted);font-size:.8125rem}
     .match-tint.today-variation{
       background:linear-gradient(110deg,color-mix(in srgb,var(--card),#c58a33 20%),var(--card) 76%);
@@ -4018,6 +4043,8 @@
   const loadedCalendarDays = new Set();
   let matchesRenderToken = 0;
   let todayRenderToken = 0;
+  let todayLeagueFilter = "";
+  let todayLiveOnly = false;
   let todayBoards = {day:null,eventsByLeague:new Map()};
   let todayEvents = new Map();
   const todayEventLeagues = new WeakMap();
@@ -8147,9 +8174,41 @@
     const empty = unavailable.length
       ? "Nessuna partita disponibile dai dati caricati."
       : "Nessuna partita in programma oggi.";
-    content.innerHTML = heading + (models.length ? matchSectionsHtml(models) : `<div class="message">${empty}</div>`) + notice;
+    const filterFocus = content.querySelector(".today-controls :focus")?.id;
+    const controls = `<div class="today-controls" role="group" aria-label="Filtri partite">
+      <select id="todayLeagueFilter" aria-label="Filtra per competizione">
+        <option value="">Tutte le competizioni</option>
+        ${leagues.map(([id,league])=>`<option value="${esc(id)}">${esc(league.name)}</option>`).join("")}
+      </select>
+      <button id="todayLiveOnly" type="button" aria-label="Solo partite in diretta"></button>
+    </div>`;
+    content.innerHTML = heading + controls + '<div id="todayResults"></div>' + notice;
+    const selector = document.getElementById("todayLeagueFilter");
+    const liveButton = document.getElementById("todayLiveOnly");
+    const resultsPanel = document.getElementById("todayResults");
+    selector.value = todayLeagueFilter;
+    function applyFilters(){
+      const selected = models.filter(m=>!todayLeagueFilter || m.todayLeague === todayLeagueFilter);
+      const live = selected.filter(m=>m.status === "live" && !m.fixtureNote);
+      liveButton.setAttribute("aria-pressed",String(todayLiveOnly));
+      liveButton.textContent = `Live · ${live.length}`;
+      const visible = todayLiveOnly ? live : selected;
+      const message = unavailable.length ? empty : todayLiveOnly ? "Nessuna partita in diretta al momento."
+        : todayLeagueFilter ? `Nessuna partita di ${COMPETITIONS[todayLeagueFilter].name} oggi.` : empty;
+      resultsPanel.innerHTML = visible.length ? matchSectionsHtml(visible) : `<div class="message">${esc(message)}</div>`;
+      setupMatchCards("today");
+    }
+    selector.addEventListener("change",()=>{
+      todayLeagueFilter = selector.value;
+      applyFilters();
+    });
+    liveButton.addEventListener("click",()=>{
+      todayLiveOnly = !todayLiveOnly;
+      applyFilters();
+    });
+    applyFilters();
+    if(filterFocus) document.getElementById(filterFocus)?.focus({preventScroll:true});
     content.dataset.todayDay = String(day);
-    setupMatchCards("today");
     if(unavailable.length < leagues.length) setUpdated();
   }
 
@@ -8454,24 +8513,19 @@
     return 0;
   }
 
-  function zoneClass(position){
-    const pos = Number(position);
-    if(pos >= 1 && pos <= 4) return "zone-champions";
-    if(pos === 5) return "zone-europa";
-    if(pos === 6) return "zone-conference";
-    if(pos >= 18) return "zone-relegation";
-    return "";
-  }
-
   function leagueStandingZones(entries){
-    if(leagueId === defaultLeague) return null;
     const zones = new Map();
-    if(competition.cup) return zones;
+    if(competition.cup){
+      for(let pos=1;pos<=36;pos++){
+        zones.set(pos,pos<=8 ? "zone-last16" : pos<=24 ? "zone-playoff" : "zone-out");
+      }
+      return zones;
+    }
     for(const entry of entries){
       const position = Number(entry.note?.rank ?? stat(entry,["rank","position"]));
       const description = String(entry.note?.description || "").toLowerCase();
       if(description.includes("champions league")) zones.set(position,"zone-champions");
-      else if(description.includes("conference league")) zones.set(position,"zone-conference");
+      else if(/conference league|\buecl\b/.test(description)) zones.set(position,"zone-conference");
       else if(description.includes("europa league")) zones.set(position,"zone-europa");
       else if(description.includes("relegation")) zones.set(position,"zone-relegation");
     }
@@ -8706,11 +8760,14 @@
       if(!entries.length) throw new Error("Classifica vuota");
       const zones = leagueStandingZones(entries);
       const legendItems = [
+        ["last16","Ottavi · 1–8"],
+        ["playoff","Playoff · 9–24"],
+        ["out","Eliminazione · 25–36"],
         ["champions","Champions"],
         ["europa","Europa League"],
-        ["conference","Conference"],
+        ["conference","Conference League"],
         ["relegation","Retrocessione"]
-      ].filter(([key])=>!zones || [...zones.values()].includes(`zone-${key}`));
+      ].filter(([key])=>[...zones.values()].includes(`zone-${key}`));
       const legend = legendItems.length ? `<div class="stand-legend">${legendItems.map(([key,label])=>
         `<span class="legend-item"><span class="legend-dot ${key}"></span>${label}</span>`).join("")}</div>` : "";
 
@@ -8749,7 +8806,7 @@
             ? `+${row.gd}`
             : String(row.gd);
 
-        const zone = zones ? zones.get(pos) || "" : zoneClass(pos);
+        const zone = zones.get(pos) || "";
         const liveClass = row.isLive ? "live-team" : "";
 
         html += `<div class="stand-row ${zone} ${liveClass}">
