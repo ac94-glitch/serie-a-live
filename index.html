@@ -2654,6 +2654,15 @@
     .stats-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--ui-radius-inner)}
     .stats-switch button{border:0;background:transparent;color:var(--muted);border-radius:10px;padding:11px 2px;font-size:12px;font-weight:750;cursor:pointer}
     .stats-switch button.active{background:var(--accent-soft);color:var(--accent)}
+    .order-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .order-heading button,.order-row button{
+      min-height:44px;min-width:44px;border:0;border-radius:12px;
+      background:var(--card);color:var(--accent);font:inherit;font-weight:650;
+    }
+    .order-heading button{padding-inline:12px}
+    .order-row button{font-size:1.2rem}
+    .order-row button:disabled{opacity:.3}
+    .order-row > div{display:flex}
     .competition-list{
       display:grid;gap:var(--card-gap);margin-top:20px;
     }
@@ -3439,13 +3448,15 @@
     .stand-row.zone-champions { --stand-zone-color: #3b72e1; }
     .stand-row.zone-europa { --stand-zone-color: #e99324; }
     .stand-row.zone-conference,html.theme-dark .stand-row.zone-conference {
-      background:linear-gradient(100deg,color-mix(in srgb,var(--conference-tint) 34%,var(--card)),var(--card) 85%);
+      background:linear-gradient(100deg,color-mix(in srgb,var(--conference-tint) 46%,var(--card)),var(--card) 85%);
     }
+    .legend-dot.survival{background:var(--playoff-tint)}
+    .stand-row.zone-survival{--stand-zone-color:var(--playoff-tint)}
     .stand-row.zone-relegation { --stand-zone-color: #e37470; }
 
-    .stand-row:is(.zone-champions, .zone-europa, .zone-relegation),
-    html.theme-dark .stand-row:is(.zone-champions, .zone-europa, .zone-relegation) {
-      background:linear-gradient(100deg,color-mix(in srgb,var(--card) 89%,var(--stand-zone-color)),var(--card) 59%);
+    .stand-row:is(.zone-champions, .zone-europa, .zone-survival, .zone-relegation),
+    html.theme-dark .stand-row:is(.zone-champions, .zone-europa, .zone-survival, .zone-relegation) {
+      background:linear-gradient(100deg,color-mix(in srgb,var(--card) 57%,var(--stand-zone-color)),var(--card) 86%);
     }
 
     .stand-row,
@@ -3607,12 +3618,21 @@
     .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
     .today-date::first-letter{text-transform:uppercase}
     .today-heading + .match-section-title{margin-top:15px}
-    .today-controls{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+    .today-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;margin:0 0 16px}
     .today-controls select,.today-controls button{
       min-height:44px;border:1px solid var(--line);border-radius:14px;
       padding:0 12px;background:var(--card);color:var(--ink);font:inherit;font-size:.875rem;font-weight:650;
     }
-    .today-controls select{flex:1;min-width:0}
+    .today-select{position:relative;display:grid;min-width:0}
+    .today-controls select{
+      -webkit-appearance:none;appearance:none;width:100%;margin:0;
+      padding-inline-end:32px;text-overflow:ellipsis;
+    }
+    .today-select::after{
+      content:"";position:absolute;right:14px;top:50%;width:6px;height:6px;
+      border:solid var(--muted);border-width:0 1.5px 1.5px 0;
+      transform:translateY(-70%) rotate(45deg);pointer-events:none;
+    }
     .today-controls button{display:flex;align-items:center;gap:6px}
     .today-controls button[aria-pressed="true"]{background:var(--live-surface);border-color:var(--live);color:var(--live)}
     .today-notice{margin:12px 0;color:var(--muted);font-size:.8125rem}
@@ -3978,7 +3998,9 @@
       name:"LaLiga", country:"Spagna", logo:15,
       // The 2026/27 ESPN fixture IDs form 38 verified blocks of 10.
       matchdays:{season:2026, firstId:401882926, lastId:401882547}
-    }
+    },
+    "ger.1": {name:"Bundesliga", country:"Germania", logo:10},
+    "fra.1": {name:"Ligue 1", country:"Francia", logo:9}
   };
   const COMPETITION_KEY = "serie-a-live-competition";
   const pageUrl = new URL(window.location.href);
@@ -4099,11 +4121,31 @@
     seasonLabel.textContent = seasonStartDate ? `Stagione ${seasonYear}/${nextYear}` : "Stagione";
   }
 
+  const orderKey = "calcio-ordine-competizioni";
+  const defaultOrder = Object.keys(COMPETITIONS);
+  let competitionOrder = defaultOrder.slice();
+  try{
+    const saved = JSON.parse(localStorage.getItem(orderKey));
+    if(Array.isArray(saved)){
+      competitionOrder = [...new Set([...saved.filter(id=>defaultOrder.includes(id)),...defaultOrder])];
+    }
+  }catch(_){}
+  let editingOrder = false;
+
   function renderCompetitions(){
     clearError();
-    content.innerHTML = `<h2 class="page-title">Competizioni</h2>
+    content.innerHTML = `<div class="order-heading"><h2 class="page-title">Competizioni</h2>
+      <button id="editOrder" type="button" aria-pressed="${editingOrder}">${editingOrder ? "Fine" : "Riordina"}</button></div>
       <div class="competition-list">
-        ${Object.entries(COMPETITIONS).map(([id,league])=>{
+        ${competitionOrder.map((id,index)=>{
+          const league = COMPETITIONS[id];
+          if(editingOrder){
+            return `<div class="competition-card order-row">${leagueLogoHtml(league.logo)}
+              <strong>${league.name}</strong><div>
+              ${[[-1,"su","↑"],[1,"giù","↓"]].map(([step,label,arrow])=>
+                `<button type="button" data-move="${step}" data-league="${id}" aria-label="Sposta ${league.name} ${label}" ${competitionOrder[index+step] ? "" : "disabled"}>${arrow}</button>`).join("")}
+              </div></div>`;
+          }
           const url = new URL(pageUrl);
           url.searchParams.delete("match");
           url.searchParams.set("league",id);
@@ -4115,6 +4157,25 @@
           </a>`;
         }).join("")}
       </div>`;
+    document.getElementById("editOrder").onclick = ()=>{
+      editingOrder = !editingOrder;
+      renderCompetitions();
+      document.getElementById("editOrder").focus({preventScroll:true});
+    };
+    content.querySelectorAll("[data-move]").forEach(button=>{
+      button.onclick = ()=>{
+        const id = button.dataset.league;
+        const index = competitionOrder.indexOf(id);
+        const next = index + Number(button.dataset.move);
+        if(!competitionOrder[next]) return;
+        competitionOrder.splice(index,1);
+        competitionOrder.splice(next,0,id);
+        try{localStorage.setItem(orderKey,JSON.stringify(competitionOrder));}catch(_){}
+        renderCompetitions();
+        const controls = [...content.querySelectorAll("[data-move]:enabled")].filter(b=>b.dataset.league === id);
+        (controls.find(b=>b.dataset.move === button.dataset.move) || controls[0])?.focus({preventScroll:true});
+      };
+    });
   }
 
   function shortPlayerName(name){
@@ -8125,7 +8186,7 @@
     const day = italyCalendarDayKey(now);
     const dateIso = String(day).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3");
     const previousDay = fmtDateKey(new Date(Date.parse(dateIso) - 86400000));
-    const leagues = Object.entries(COMPETITIONS);
+    const leagues = competitionOrder.map(id=>[id,COMPETITIONS[id]]);
     const heading = `<div class="today-heading">
       <h2 class="page-title">Oggi</h2>
       <time class="today-date" datetime="${dateIso}">${dateLabel(now)}</time>
@@ -8176,10 +8237,10 @@
       : "Nessuna partita in programma oggi.";
     const filterFocus = content.querySelector(".today-controls :focus")?.id;
     const controls = `<div class="today-controls" role="group" aria-label="Filtri partite">
-      <select id="todayLeagueFilter" aria-label="Filtra per competizione">
+      <span class="today-select"><select id="todayLeagueFilter" aria-label="Filtra per competizione">
         <option value="">Tutte le competizioni</option>
         ${leagues.map(([id,league])=>`<option value="${esc(id)}">${esc(league.name)}</option>`).join("")}
-      </select>
+      </select></span>
       <button id="todayLiveOnly" type="button" aria-label="Solo partite in diretta"></button>
     </div>`;
     content.innerHTML = heading + controls + '<div id="todayResults"></div>' + notice;
@@ -8521,12 +8582,16 @@
       }
       return zones;
     }
+    if(leagueId === "ita.1"){
+      for(const position of [18,19,20]) zones.set(position,"zone-relegation");
+    }
     for(const entry of entries){
       const position = Number(entry.note?.rank ?? stat(entry,["rank","position"]));
       const description = String(entry.note?.description || "").toLowerCase();
       if(description.includes("champions league")) zones.set(position,"zone-champions");
       else if(/conference league|\buecl\b/.test(description)) zones.set(position,"zone-conference");
       else if(description.includes("europa league")) zones.set(position,"zone-europa");
+      else if(description.includes("relegation playoff")) zones.set(position,"zone-survival");
       else if(description.includes("relegation")) zones.set(position,"zone-relegation");
     }
     return zones;
@@ -8766,6 +8831,7 @@
         ["champions","Champions"],
         ["europa","Europa League"],
         ["conference","Conference League"],
+        ["survival","Spareggio salvezza"],
         ["relegation","Retrocessione"]
       ].filter(([key])=>[...zones.values()].includes(`zone-${key}`));
       const legend = legendItems.length ? `<div class="stand-legend">${legendItems.map(([key,label])=>
