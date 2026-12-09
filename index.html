@@ -8594,6 +8594,12 @@
       else if(description.includes("relegation playoff")) zones.set(position,"zone-survival");
       else if(description.includes("relegation")) zones.set(position,"zone-relegation");
     }
+    // LaLiga 2026/27: ESPN repeats last season's cup berth as a league place.
+    if(leagueId === "esp.1" && seasonYear === 2026 &&
+       zones.get(6) === "zone-europa" && zones.get(7) === "zone-conference" &&
+       zones.get(10) === "zone-europa"){
+      zones.delete(10);
+    }
     return zones;
   }
 
