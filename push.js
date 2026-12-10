@@ -22,7 +22,7 @@
   const typeButtons = [...panel.querySelectorAll("[data-push-type]")];
   const defaults = { goal: "⚽ Gol", final: "🏁 Finale" };
   const previews = {
-    goal: { title: "Milan [2] - 0 Inter", body: "A. Rabiot" },
+    goal: { title: "Milan [2] - 0 Inter", body: "10’ - A. Rabiot" },
     final: { title: "Milan 3 - 1 Inter", body: "Risultato Finale" }
   };
 

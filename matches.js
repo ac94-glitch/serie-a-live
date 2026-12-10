@@ -42,7 +42,8 @@ export function matchSnapshot(event, competition = event?.competitions?.[0], lea
       side: String(event.team?.id) === String(home.id ?? home.team?.id) ? "home" :
         String(event.team?.id) === String(away.id ?? away.team?.id) ? "away" : "",
       player: player?.shortName || player?.displayName || player?.fullName || "",
-      minute: Number(event.clock?.value) || 0
+      minute: Number(event.clock?.value) || 0,
+      clock: event.clock?.displayValue || ""
     };
   });
 
@@ -118,6 +119,12 @@ function scoreText(home, away, scoringSide) {
 
 export const DEFAULT_TITLES = { goal: "⚽ Gol", final: "🏁 Finale" };
 
+function goalBody(goal) {
+  const clock = String(goal.clock || "").replace(/[’′'\s]/g, "");
+  const minute = /^\d{1,3}(?:\+\d{1,2})?$/.test(clock) ? `${clock}’` : "";
+  return [minute, goal.player].filter(Boolean).join(" - ") || "Punteggio aggiornato";
+}
+
 export function matchAlerts(previous, current) {
   const notifications = [];
   if (!["live", "done"].includes(current.state)) return notifications;
@@ -141,7 +148,7 @@ export function matchAlerts(previous, current) {
         key: `goal-${goal.side}-${progress[goal.side]}`,
         type: "goal",
         title: title(progress.home, progress.away, goal.side),
-        body: goal.player || "Punteggio aggiornato"
+        body: goalBody(goal)
       });
     }
   } else if (current.scoreHome > overtake.home || current.scoreAway > overtake.away) {

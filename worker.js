@@ -291,7 +291,7 @@ export class MatchMonitor extends DurableObject {
         type: "test",
         receipt,
         title: type === "goal" ? "Milan [2] - 0 Inter" : "Milan 3 - 1 Inter",
-        body: type === "goal" ? "A. Rabiot" : "Risultato Finale",
+        body: type === "goal" ? "10’ - A. Rabiot" : "Risultato Finale",
         tag: "serie-a-live-test"
       });
       this.sql.exec(`INSERT INTO deliveries (match_id, token, subscription, payload, due)
