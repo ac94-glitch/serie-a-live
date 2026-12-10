@@ -28,9 +28,9 @@
 
   const leagueSelect = document.getElementById("appPushLeague");
   const allTeams = document.getElementById("appPushAllTeams");
-  const teamDetails = document.getElementById("appPushTeams");
-  const teamSearch = document.getElementById("appPushTeamSearch");
-  const teamList = document.getElementById("appPushTeamList");
+  const teamPicker = document.getElementById("appPushTeams");
+  const teamSelect = document.getElementById("appPushTeamSelect");
+  const teamStatus = document.getElementById("appPushTeamStatus");
   const teamsRetry = document.getElementById("appPushTeamsRetry");
   const goalsEnabled = document.getElementById("appPushGoals");
   const finalsEnabled = document.getElementById("appPushFinals");
@@ -67,7 +67,7 @@
       option.textContent = name + status;
     }
     allTeams.checked = filters.leagues.includes(id);
-    teamDetails.hidden = allTeams.checked;
+    teamPicker.hidden = allTeams.checked;
     goalsEnabled.checked = filters.events.goal;
     finalsEnabled.checked = filters.events.final;
     const teamCount = filters.teams.filter(team=>!filters.leagues.includes(team.league)).length;
@@ -86,35 +86,21 @@
     const id = leagueSelect.value;
     const entry = rosters.get(id);
     teamsRetry.hidden = !entry?.error;
-    const search = teamSearch.value.trim().toLocaleLowerCase("it");
     const teams = new Map((entry?.teams || []).map(team=>[team.id,team.name]));
-    for(const team of filters.teams){
-      if(team.league === id && !teams.has(team.id)) teams.set(team.id,`Squadra ${team.id}`);
+    const selected = new Set(filters.teams.filter(team=>team.league === id).map(team=>team.id));
+    for(const teamId of selected){
+      if(!teams.has(teamId)) teams.set(teamId,`Squadra ${teamId}`);
     }
-    const items = [];
-    if(entry?.error || !entry?.teams){
-      const status = document.createElement("p");
-      status.setAttribute("role","status");
-      status.textContent = entry?.error ? "Elenco squadre non disponibile." : "Caricamento squadre…";
-      items.push(status);
-    }
-    for(const [teamId,name] of teams){
-      if(search && !name.toLocaleLowerCase("it").includes(search)) continue;
-      const label = document.createElement("label");
-      label.className = "push-choice";
-      const choice = document.createElement("input");
-      choice.type = "checkbox";
-      choice.value = teamId;
-      choice.checked = filters.teams.some(team=>team.league === id && team.id === teamId);
-      label.append(choice,name);
-      items.push(label);
-    }
-    teamList.replaceChildren(...items);
-    if(!items.length) teamList.textContent = "Nessuna squadra trovata.";
+    teamSelect.replaceChildren(...Array.from(teams,([teamId,name])=>
+      new Option(name,teamId,false,selected.has(teamId))
+    ));
+    teamSelect.disabled = !teams.size;
+    teamStatus.textContent = entry?.error ? "Elenco squadre non disponibile." :
+      entry?.teams ? (selected.size ? `${selected.size} selezionat${selected.size === 1 ? "a" : "e"}` : "") : "Caricamento squadre…";
   }
 
   async function loadRoster(){
-    if(!catalog || !teamDetails.open || teamDetails.hidden) return;
+    if(!catalog || !panel.open || teamPicker.hidden) return;
     const id = leagueSelect.value;
     if(rosters.has(id)){showRoster(); return;}
     rosters.set(id,{});
@@ -128,7 +114,6 @@
   }
 
   leagueSelect.addEventListener("change",()=>{
-    teamSearch.value = "";
     updateScope();
     loadRoster();
   });
@@ -136,19 +121,15 @@
     const id = leagueSelect.value;
     filters.leagues = filters.leagues.filter(league=>league !== id);
     if(allTeams.checked) filters.leagues.push(id);
-    else teamDetails.open = true;
     render();
     loadRoster();
   });
-  teamDetails.addEventListener("toggle",loadRoster);
   teamsRetry.addEventListener("click",()=>{rosters.delete(leagueSelect.value);loadRoster();});
-  teamSearch.addEventListener("input",showRoster);
-  teamList.addEventListener("change",event=>{
-    const choice = event.target;
-    if(choice.type !== "checkbox") return;
-    const id = leagueSelect.value;
-    filters.teams = filters.teams.filter(team=>team.league !== id || team.id !== choice.value);
-    if(choice.checked) filters.teams.push({league:id,id:choice.value});
+  teamSelect.addEventListener("change",()=>{
+    const league = leagueSelect.value;
+    const selected = Array.from(teamSelect.selectedOptions,option=>({league,id:option.value}));
+    filters.teams = [...filters.teams.filter(team=>team.league !== league),...selected];
+    teamStatus.textContent = selected.length ? `${selected.length} selezionat${selected.length === 1 ? "a" : "e"}` : "";
     render();
   });
   for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"]]){
@@ -250,7 +231,7 @@
     filters = tidy(data);
     savedFilters = JSON.stringify(filters);
     input.value = titles[type];
-    if(teamDetails.open) showRoster();
+    if(panel.open) loadRoster();
   }
 
   function confirmPreferences(data){
@@ -313,14 +294,22 @@
     }
   }
 
+  let pageScrollY = 0;
   button.addEventListener("click", () => {
+    pageScrollY = window.scrollY;
     panel.showModal();
+    document.body.style.setProperty("--app-push-scroll-top",`-${pageScrollY}px`);
+    document.body.classList.add("app-push-open");
+    loadRoster();
     panel.scrollTop = 0;
     button.setAttribute("aria-expanded","true");
     checkTest();
   });
   document.getElementById("appPushClose").addEventListener("click",()=>panel.close());
   panel.addEventListener("close",()=>{
+    document.body.classList.remove("app-push-open");
+    document.body.style.removeProperty("--app-push-scroll-top");
+    window.scrollTo({top:pageScrollY,behavior:"instant"});
     button.setAttribute("aria-expanded","false");
     clearTimeout(testTimer);
     button.focus({preventScroll:true});
@@ -421,6 +410,7 @@
     } finally {
       busy = false;
       render();
+      loadRoster();
     }
   }
 

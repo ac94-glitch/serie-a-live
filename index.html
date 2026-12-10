@@ -1573,6 +1573,7 @@
       max-width:none;
       max-height:min(82dvh,720px);
       box-sizing:border-box;
+      padding-inline:var(--sheet-padding-left,18px) var(--sheet-padding-right,18px);
       color:var(--ink);
       overflow:auto;
       overscroll-behavior:contain;
@@ -1583,7 +1584,12 @@
       -webkit-backdrop-filter:blur(6px);
     }
     html.theme-dark .app-push-panel::backdrop{background:rgba(0,0,0,.48)}
-    body:has(.app-push-panel[open]){overflow:hidden}
+    body.app-push-open{
+      position:fixed;
+      inset:var(--app-push-scroll-top) 0 auto;
+      width:100%;
+      overflow:hidden;
+    }
     .app-push-heading{
       display:flex;align-items:center;justify-content:space-between;
       gap:12px;margin:6px 0 14px;
@@ -1602,9 +1608,8 @@
     .app-push-panel select{width:100%;min-height:44px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit}
     .app-push-panel .push-choice{display:flex;align-items:center;gap:8px;min-height:44px}
     .app-push-panel .push-choice input{width:20px;min-height:20px;accent-color:var(--accent)}
-    .app-push-panel summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:650}
     .app-push-panel fieldset{margin:0;padding:0;border:0;min-width:0}
-    .push-teams-list{max-height:210px;overflow-y:auto}
+    #appPushTeamSelect{font-size:16px}
     .push-help{margin:6px 0;color:var(--muted);font-size:.8125rem}
     .app-push-panel h2{margin:0 0 8px;font-size:1rem}
     .app-push-actions{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
@@ -3170,9 +3175,14 @@
     .leader-row .leader-value { color: var(--ink); font-weight: 700; }
 
     .match-page,
-    .team-sheet-backdrop {
+    .team-sheet-backdrop,
+    .app-push-panel {
       --sheet-padding-left: max(var(--app-gutter, 18px), env(safe-area-inset-left));
       --sheet-padding-right: max(var(--app-gutter, 18px), env(safe-area-inset-right));
+    }
+
+    .match-page,
+    .team-sheet-backdrop {
       background: rgba(0, 0, 0, .28);
       -webkit-backdrop-filter: blur(6px);
       backdrop-filter: blur(6px);
@@ -3971,13 +3981,12 @@
       <fieldset id="appPushScope" aria-label="Partite seguite">
         <label>Competizione <select id="appPushLeague"></select></label>
         <label class="push-choice"><input type="checkbox" id="appPushAllTeams"> Tutte le partite della competizione</label>
-        <details id="appPushTeams">
-          <summary>Scegli le squadre</summary>
-          <p class="push-help">Ricevi gol e finali per le loro partite in questa competizione.</p>
-          <label>Cerca squadra <input id="appPushTeamSearch" type="search" autocomplete="off"></label>
-          <div class="push-teams-list" id="appPushTeamList" role="group" aria-label="Squadre"></div>
+        <div id="appPushTeams">
+          <label for="appPushTeamSelect">Scegli le squadre</label>
+          <select id="appPushTeamSelect" multiple aria-describedby="appPushTeamStatus"></select>
+          <p id="appPushTeamStatus" class="push-help" role="status"></p>
           <button type="button" id="appPushTeamsRetry" hidden>Ricarica squadre</button>
-        </details>
+        </div>
         <p id="appPushScopeSummary" class="push-help" role="status"></p>
       </fieldset>
       <fieldset id="appPushEvents">
@@ -4042,7 +4051,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=8"></script>
+<script src="push.js?v=9"></script>
 <script>
 (() => {
   "use strict";
