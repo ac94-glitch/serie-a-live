@@ -109,22 +109,21 @@ export function nextCheck(match, snapshot, now) {
   return now < kickoff + KICKOFF_WINDOW ? now + WAIT_AT_KICKOFF : null;
 }
 
-function scoreText(home, away) {
-  return home == null || away == null ? "" : `${home}–${away}`;
+function scoreText(home, away, scoringSide) {
+  if (home == null || away == null) return "";
+  const homeText = scoringSide === "home" ? `[${home}]` : String(home);
+  const awayText = scoringSide === "away" ? `[${away}]` : String(away);
+  return `${homeText} - ${awayText}`;
 }
 
 export const DEFAULT_TITLES = { goal: "⚽ Gol", final: "🏁 Finale" };
-
-export function notificationTitle(type, score, preferences = {}) {
-  return `${preferences[type] || DEFAULT_TITLES[type]} · ${score}`;
-}
 
 export function matchAlerts(previous, current) {
   const notifications = [];
   if (!["live", "done"].includes(current.state)) return notifications;
 
-  const score = scoreText(current.scoreHome, current.scoreAway);
-  const titleScore = `${current.home} ${score || "–"} ${current.away}`;
+  const title = (home, away, side) =>
+    `${current.home} ${scoreText(home, away, side) || "–"} ${current.away}`;
   const goals = current.goals.filter(goal => goal.side).sort((a, b) => a.minute - b.minute);
   const progress = {home: 0, away: 0};
   const knownHistory = goals.filter(goal => goal.side === "home").length === current.scoreHome &&
@@ -141,22 +140,25 @@ export function matchAlerts(previous, current) {
       notifications.push({
         key: `goal-${goal.side}-${progress[goal.side]}`,
         type: "goal",
-        score: `${current.home} ${scoreText(progress.home, progress.away)} ${current.away}`,
+        title: title(progress.home, progress.away, goal.side),
         body: goal.player || "Punteggio aggiornato"
       });
     }
   } else if (current.scoreHome > overtake.home || current.scoreAway > overtake.away) {
-    // When the feed omits the scorers, report only the score it confirms.
+    // Mark the scoring side only when the score change identifies one team.
+    const homeScored = current.scoreHome > overtake.home;
+    const awayScored = current.scoreAway > overtake.away;
+    const side = homeScored === awayScored ? undefined : homeScored ? "home" : "away";
     notifications.push({
       key: `score-${current.scoreHome}-${current.scoreAway}`,
       type: "goal",
-      score: titleScore,
+      title: title(current.scoreHome, current.scoreAway, side),
       body: "Punteggio aggiornato"
     });
   }
 
   if (current.state === "done") {
-    notifications.push({ key: "ft", type: "final", score: titleScore, body: "Risultato finale" });
+    notifications.push({ key: "ft", type: "final", title: title(current.scoreHome, current.scoreAway), body: "Risultato Finale" });
   }
   return notifications;
 }

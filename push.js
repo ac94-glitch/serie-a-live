@@ -22,8 +22,8 @@
   const typeButtons = [...panel.querySelectorAll("[data-push-type]")];
   const defaults = { goal: "⚽ Gol", final: "🏁 Finale" };
   const previews = {
-    goal: { score: "Milan 2–0 Inter", body: "A. Rabiot · 10′" },
-    final: { score: "Milan 3–1 Inter", body: "Risultato finale" }
+    goal: { title: "Milan [2] - 0 Inter", body: "A. Rabiot" },
+    final: { title: "Milan 3 - 1 Inter", body: "Risultato Finale" }
   };
 
   const leagueSelect = document.getElementById("appPushLeague");
@@ -198,7 +198,7 @@
     save.disabled = busy || needsReload;
     trial.hidden = !followed;
     test.disabled = busy || needsReload;
-    previewTitle.textContent = `${titles[type].trim() || defaults[type]} · ${previews[type].score}`;
+    previewTitle.textContent = previews[type].title;
     previewBody.textContent = previews[type].body;
     if(!busy){
       const settings = needsReload ? null : {...JSON.parse(savedFilters),followed};

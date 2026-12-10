@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import webPush from "web-push";
-import { DEFAULT_SCOPE, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck, notificationTitle } from "./matches.js";
+import { DEFAULT_SCOPE, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -114,7 +114,7 @@ export default {
             } else {
               const title = validTitle(data?.title);
               if (!title || !Object.hasOwn(DEFAULT_TITLES, data?.type)) throw new RangeError();
-              const outcome = await monitor.queueTest(token, data.type, title);
+              const outcome = await monitor.queueTest(token, data.type);
               if (outcome === "queued") result = response({ queued: true }, 202);
               if (outcome === "inactive") result = response({ error: "Attiva prima gli avvisi della Serie A." }, 409);
               if (outcome === "limited") result = response({ error: "Aspetta un minuto prima di inviare un’altra prova." }, 429);
@@ -274,7 +274,7 @@ export class MatchMonitor extends DurableObject {
       receipt, Date.now() - DAY);
   }
 
-  async queueTest(token, type, title) {
+  async queueTest(token, type) {
     const now = Date.now();
     const outcome = this.ctx.storage.transactionSync(() => {
       const [watch] = this.sql.exec("SELECT subscription FROM watches WHERE match_id = ? AND token = ?", ALL_MATCHES, token).toArray();
@@ -290,8 +290,8 @@ export class MatchMonitor extends DurableObject {
       const payload = JSON.stringify({
         type: "test",
         receipt,
-        title: notificationTitle(type, type === "goal" ? "Milan 2–0 Inter" : "Milan 3–1 Inter", { [type]: title }),
-        body: type === "goal" ? "A. Rabiot · 10′ · Notifica di prova" : "Risultato finale · Notifica di prova",
+        title: type === "goal" ? "Milan [2] - 0 Inter" : "Milan 3 - 1 Inter",
+        body: type === "goal" ? "A. Rabiot" : "Risultato Finale",
         tag: "serie-a-live-test"
       });
       this.sql.exec(`INSERT INTO deliveries (match_id, token, subscription, payload, due)
@@ -403,9 +403,8 @@ export class MatchMonitor extends DurableObject {
           const result = this.sql.exec("INSERT OR IGNORE INTO sent_keys VALUES (?, ?)", id, alert.key);
           if (!result.rowsWritten) continue;
           const recipients = this.sql.exec(`
-            SELECT watch.token, watch.match_id, watch.subscription, titles.goal, titles.final, scopes.scope FROM watches AS watch
+            SELECT watch.token, watch.match_id, watch.subscription, scopes.scope FROM watches AS watch
             LEFT JOIN notification_scopes AS scopes ON scopes.token = watch.token
-            LEFT JOIN notification_titles AS titles ON titles.token = watch.token
             WHERE watch.match_id IN (?, ?) AND watch.created <= ?
               AND (watch.match_id = ? OR NOT EXISTS (
                 SELECT 1 FROM watches AS global
@@ -416,7 +415,7 @@ export class MatchMonitor extends DurableObject {
             const scope = recipient.scope ? JSON.parse(recipient.scope) : DEFAULT_SCOPE;
             if (recipient.match_id === ALL_MATCHES && (!follows(scope, current) || scope.events?.[alert.type] === false)) continue;
             const payload = JSON.stringify({
-              title: notificationTitle(alert.type, alert.score, recipient),
+              title: alert.title,
               body: alert.body, type: alert.type, matchId: id, league: current.league || "ita.1", homeId: current.homeId, awayId: current.awayId, tag: `serie-a-${id}-${alert.key}`
             });
             this.sql.exec(`INSERT INTO deliveries (match_id, token, subscription, payload, due)
