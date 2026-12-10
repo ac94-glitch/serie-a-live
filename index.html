@@ -1605,32 +1605,46 @@
     .match-push-dot[data-enabled="true"]{background:#15955f}
     html.theme-dark .match-push-dot[data-enabled="true"]{background:#40d293}
     @media(prefers-reduced-motion:reduce){.app-push-panel{animation:none}}
-    .app-push-panel select{width:100%;min-height:44px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit}
-    .app-push-panel .push-choice{display:flex;align-items:center;gap:8px;min-height:44px}
-    .app-push-panel .push-choice input{width:20px;min-height:20px;accent-color:var(--accent)}
-    .app-push-panel fieldset{margin:0;padding:0;border:0;min-width:0}
-    #appPushTeamSelect{font-size:16px}
-    .push-help{margin:6px 0;color:var(--muted);font-size:.8125rem}
-    .app-push-panel h2{margin:0 0 8px;font-size:1rem}
-    .app-push-actions{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
-    .app-push-panel button,.app-push-panel input{
-      min-height:40px;padding:6px 10px;border:1px solid var(--line);
-      border-radius:10px;background:var(--surface-soft);color:var(--ink);font:inherit;
+    .app-push-panel fieldset{
+      margin:0 0 12px;padding:12px 14px;min-width:0;
+      border:1px solid var(--line);border-radius:var(--ui-radius-card,16px);
+      background:var(--card);
+    }
+    .app-push-panel select{
+      display:block;width:100%;min-height:44px;margin-top:5px;padding:6px 10px;
+      border:1px solid var(--line);border-radius:var(--ui-radius-control,12px);
+      background:var(--surface-soft);color:var(--ink);font:inherit;font-size:16px;
+    }
+    .app-push-panel .push-choice{
+      display:flex;align-items:center;gap:8px;min-height:44px;
+      font-size:.875rem;
+    }
+    .app-push-panel .push-choice input{
+      flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent);
+    }
+    .push-help,.app-push-message{margin:0;color:var(--muted);font-size:.8125rem}
+    .push-help:not(:empty),.app-push-message:not(:empty){margin-top:8px}
+    .app-push-actions{display:flex;flex-wrap:wrap;gap:8px}
+    .app-push-panel button:not(.team-sheet-close){
+      min-height:44px;padding:6px 12px;border:1px solid var(--line);
+      border-radius:var(--ui-radius-control,12px);
+      background:var(--surface-soft);color:var(--ink);font:inherit;font-size:.875rem;
     }
     .app-push-panel button[aria-pressed="true"],.app-push-panel button.primary{
       color:var(--accent);background:var(--accent-soft);
     }
     .app-push-panel button:disabled{opacity:.55}
-    .app-push-panel label{display:grid;gap:5px;font-size:.8125rem}
-    .app-push-panel input{width:100%;font-size:16px}
+    #appPushEvents .app-push-actions{gap:20px}
     .app-push-preview{
-      display:grid;gap:4px;padding:10px;margin-bottom:8px;
-      border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);
-      overflow-wrap:anywhere;font-size:.875rem;
+      display:grid;gap:4px;padding:10px 12px;margin:8px 0;
+      border:1px solid var(--line);border-radius:var(--ui-radius-control,12px);
+      background:var(--surface-soft);overflow-wrap:anywhere;font-size:.875rem;
     }
-    .app-push-preview small,.app-push-message{color:var(--muted);font-size:.75rem}
-    .app-push-message{margin:0}
-    .app-push-message:not(:empty){margin-top:8px}
+    .app-push-panel details{margin-top:12px}
+    .app-push-panel summary{
+      min-height:44px;line-height:44px;cursor:pointer;
+      color:var(--accent);font-size:.875rem;font-weight:600;
+    }
 
     .match-page-scroll{
       min-height:0;
@@ -3987,33 +4001,32 @@
           <p id="appPushTeamStatus" class="push-help" role="status"></p>
           <button type="button" id="appPushTeamsRetry" hidden>Ricarica squadre</button>
         </div>
-        <p id="appPushScopeSummary" class="push-help" role="status"></p>
       </fieldset>
-      <fieldset id="appPushEvents">
-        <legend>Avvisami per</legend>
+      <fieldset id="appPushEvents" aria-label="Tipo di avvisi">
         <div class="app-push-actions">
           <label class="push-choice"><input type="checkbox" id="appPushGoals" checked> Gol</label>
           <label class="push-choice"><input type="checkbox" id="appPushFinals" checked> Risultati finali</label>
         </div>
       </fieldset>
-      <div class="app-push-actions" role="group" aria-label="Tipo di anteprima">
-        <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
-        <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
-      </div>
-      <div class="app-push-preview">
-        <small>Anteprima · Calcio Live</small>
-        <strong id="appPushPreviewTitle"></strong>
-        <span id="appPushPreviewBody"></span>
-      </div>
-      <label>Intestazione <input id="appPushTitle" maxlength="40"></label>
       <div class="app-push-actions">
-        <button type="button" id="appPushToggle" aria-pressed="false">Attiva avvisi</button>
-        <button type="button" id="appPushStop" hidden>Disattiva su questo dispositivo</button>
-        <button type="button" id="appPushSave" hidden>Salva preferenze</button>
-        <button class="primary" type="button" id="appPushTest" hidden>Invia prova</button>
+        <button class="primary" type="button" id="appPushSave" hidden>Salva preferenze</button>
+        <button type="button" id="appPushToggle">Attiva avvisi</button>
+        <button type="button" id="appPushStop" hidden>Disattiva avvisi</button>
       </div>
       <p class="app-push-message" id="appPushMessage" role="status"></p>
-      <p class="app-push-message" id="appPushTestStatus" role="status"></p>
+      <details id="appPushTrial" hidden>
+        <summary>Notifica di prova</summary>
+        <div class="app-push-actions" role="group" aria-label="Tipo di notifica di prova">
+          <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
+          <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
+        </div>
+        <div class="app-push-preview">
+          <strong id="appPushPreviewTitle"></strong>
+          <span id="appPushPreviewBody"></span>
+        </div>
+        <button type="button" id="appPushTest">Invia prova</button>
+        <p class="app-push-message" id="appPushTestStatus" role="status"></p>
+      </details>
     </dialog>
 
   <div class="team-sheet-backdrop" id="teamSheetBackdrop" hidden>
@@ -4051,7 +4064,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=9"></script>
+<script src="push.js?v=10"></script>
 <script>
 (() => {
   "use strict";

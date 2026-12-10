@@ -27,7 +27,7 @@ Seleziona **Gol**, **Risultati finali** o entrambi. Queste due opzioni valgono p
 
 ## Provare una notifica
 
-Scegli Gol o Finale nell’anteprima, modifica l’intestazione e premi **Invia prova**. Torna alla Home. Dopo circa otto secondi il Worker prova a inviare il messaggio. Riapri la campanella per controllare l’esito. La conferma del dispositivo indica che il service worker ha mostrato la notifica. Un avviso partita apre il dettaglio della gara e della competizione corrispondenti.
+Apri **Notifica di prova**, scegli Gol o Finale e premi **Invia prova**. Torna alla Home. Dopo circa otto secondi il Worker prova a inviare il messaggio. Riapri la campanella per controllare l’esito. La conferma del dispositivo indica che il service worker ha mostrato la notifica. Un avviso partita apre il dettaglio della gara e della competizione corrispondenti.
 
 ## Controlli delle partite
 

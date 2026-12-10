@@ -16,7 +16,7 @@
   const test = document.getElementById("appPushTest");
   const message = document.getElementById("appPushMessage");
   const testMessage = document.getElementById("appPushTestStatus");
-  const input = document.getElementById("appPushTitle");
+  const trial = document.getElementById("appPushTrial");
   const previewTitle = document.getElementById("appPushPreviewTitle");
   const previewBody = document.getElementById("appPushPreviewBody");
   const typeButtons = [...panel.querySelectorAll("[data-push-type]")];
@@ -70,16 +70,7 @@
     teamPicker.hidden = allTeams.checked;
     goalsEnabled.checked = filters.events.goal;
     finalsEnabled.checked = filters.events.final;
-    const teamCount = filters.teams.filter(team=>!filters.leagues.includes(team.league)).length;
-    const summary = [
-      filters.leagues.length ? `${filters.leagues.length} competizion${filters.leagues.length === 1 ? "e" : "i"}` : "",
-      teamCount ? `${teamCount} squadr${teamCount === 1 ? "a" : "e"}` : ""
-    ].filter(Boolean);
-    document.getElementById("appPushScopeSummary").textContent = summary.length
-      ? "Selezione: " + summary.join(" e ") : "Nessuna partita selezionata.";
-    if(!filters.events.goal && !filters.events.final){
-      document.getElementById("appPushScopeSummary").textContent += " Avvisi gol e finale sospesi.";
-    }
+
   }
 
   function showRoster(){
@@ -96,7 +87,7 @@
     ));
     teamSelect.disabled = !teams.size;
     teamStatus.textContent = entry?.error ? "Elenco squadre non disponibile." :
-      entry?.teams ? (selected.size ? `${selected.size} selezionat${selected.size === 1 ? "a" : "e"}` : "") : "Caricamento squadre…";
+      entry?.teams ? "" : "Caricamento squadre…";
   }
 
   async function loadRoster(){
@@ -129,7 +120,6 @@
     const league = leagueSelect.value;
     const selected = Array.from(teamSelect.selectedOptions,option=>({league,id:option.value}));
     filters.teams = [...filters.teams.filter(team=>team.league !== league),...selected];
-    teamStatus.textContent = selected.length ? `${selected.length} selezionat${selected.length === 1 ? "a" : "e"}` : "";
     render();
   });
   for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"]]){
@@ -138,7 +128,6 @@
 
   let type = "goal";
   let titles = { ...defaults };
-  let savedTitles = { ...defaults };
   let subscription = null;
   let registration;
   let applicationKey;
@@ -196,7 +185,7 @@
   function render() {
     button.classList.toggle("is-active", followed);
     icon.className = followed ? "ph ph-bell-ringing" : "ph ph-bell";
-    toggle.setAttribute("aria-pressed", String(followed));
+    toggle.classList.toggle("primary", !followed);
     toggle.textContent = needsReload ? "Ricarica preferenze" : followed ? "Disattiva avvisi" : remoteFollowing ? "Riattiva avvisi" : "Attiva avvisi";
     stop.hidden = !remoteFollowing || followed;
     stop.disabled = busy;
@@ -204,11 +193,11 @@
     document.getElementById("appPushEvents").disabled = busy || needsReload;
     updateScope();
     toggle.disabled = busy;
-    input.disabled = busy;
-    save.hidden = test.hidden = !followed;
-    save.disabled = busy || needsReload || !titles.goal.trim() || !titles.final.trim() ||
-      (Object.keys(titles).every(key => titles[key].trim() === savedTitles[key]) && JSON.stringify(tidy(filters)) === savedFilters);
-    test.disabled = busy || !titles[type].trim();
+    const changed = JSON.stringify(tidy(filters)) !== savedFilters;
+    save.hidden = !followed || !changed;
+    save.disabled = busy || needsReload;
+    trial.hidden = !followed;
+    test.disabled = busy || needsReload;
     previewTitle.textContent = `${titles[type].trim() || defaults[type]} · ${previews[type].score}`;
     previewBody.textContent = previews[type].body;
     if(!busy){
@@ -226,11 +215,9 @@
   }
 
   function applyPreferences(data){
-    savedTitles = {goal:data.goal || defaults.goal,final:data.final || defaults.final};
-    titles = {...savedTitles};
+    titles = {goal:data.goal || defaults.goal,final:data.final || defaults.final};
     filters = tidy(data);
     savedFilters = JSON.stringify(filters);
-    input.value = titles[type];
     if(panel.open) loadRoster();
   }
 
@@ -245,15 +232,15 @@
 
   async function checkTest() {
     clearTimeout(testTimer);
-    if (!testMessage || testCheckInProgress || !panel.open || document.hidden || !localStorage.getItem(TOKEN_KEY)) return;
+    if (!trial.open || trial.hidden || testCheckInProgress || !panel.open || document.hidden || !localStorage.getItem(TOKEN_KEY)) return;
     testCheckInProgress = true;
     try {
       const { state, code } = await authenticated(TEST_PATH);
       const labels = {
         none: "",
         queued: "Prova in attesa di invio.",
-        accepted: "Il servizio push ha accettato la prova. In attesa della conferma del dispositivo.",
-        shown: "Il dispositivo ha confermato la visualizzazione della prova.",
+        accepted: "In attesa di conferma.",
+        shown: "Il dispositivo ha confermato la ricezione.",
         expired: "Iscrizione scaduta. Tocca Attiva avvisi per registrare di nuovo il dispositivo.",
         failed: `Il servizio push ha rifiutato la prova (HTTP ${code}).`
       };
@@ -303,8 +290,9 @@
     loadRoster();
     panel.scrollTop = 0;
     button.setAttribute("aria-expanded","true");
-    checkTest();
+    trial.open = false;
   });
+  trial.addEventListener("toggle",checkTest);
   document.getElementById("appPushClose").addEventListener("click",()=>panel.close());
   panel.addEventListener("close",()=>{
     document.body.classList.remove("app-push-open");
@@ -328,13 +316,8 @@
   typeButtons.forEach(control => control.addEventListener("click", () => {
     type = control.dataset.pushType;
     typeButtons.forEach(item => item.setAttribute("aria-pressed", String(item === control)));
-    input.value = titles[type];
     render();
   }));
-  input.addEventListener("input", () => {
-    titles[type] = input.value;
-    render();
-  });
 
   async function unsubscribe(){
     await authenticated(SUBSCRIPTION_PATH,"DELETE");
@@ -379,7 +362,7 @@
 
   test.addEventListener("click", () => perform(async () => {
     await authenticated(TEST_PATH, "POST", { type, title: titles[type] });
-    message.textContent = "Prova programmata. Torna ora alla schermata Home.";
+    testMessage.textContent = "Prova programmata. Torna alla Home.";
     testDeadline = Date.now() + 35_000;
     checkTest();
   }));
@@ -388,7 +371,6 @@
     busy = true;
     needsReload = false;
     button.hidden = false;
-    input.value = titles[type];
     render();
     try {
       await prepare();
