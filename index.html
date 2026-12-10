@@ -7922,9 +7922,9 @@
           : "";
 
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
-      ? m.kickoff ? `<div class="match-page-ko">${esc(m.kickoff)}</div>` : ""
+      ? `<div class="match-page-ko">${esc(m.kickoff || "TBD")}</div>`
       : `<div class="match-page-score">${esc(matchScoreText(m))}</div>`;
-    const statusText = m.fixtureNote || (m.status === "pre" && !m.kickoff ? "Orario da definire" : m.statusText);
+    const statusText = m.fixtureNote || m.statusText;
 
     const appearance = matchAppearance(m);
     return `<div class="match-page-summary match-tint ${appearance}">
@@ -8212,16 +8212,16 @@
     const matchDate = !dayLeague && compact && Number.isFinite(Date.parse(m.date))
       ? shortMatchDateLabel(m.date) : "";
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
-      ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : ""
+      ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : `<div class="ko" title="Orario da definire">TBD</div>`
       : `<div class="score">${esc(matchScoreText(m))}</div>`;
     const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
     const statusClass = m.fixtureNote ? "" : m.status;
     const dateLine = matchDate ? `<span class="match-kickoff-date">${esc(matchDate)}</span>` : "";
     let subline = scheduled
-      ? dateLine + (hasKickoff ? "" : `<span class="match-kickoff-date">${matchDate ? "Orario da definire" : "Data da definire"}</span>`)
+      ? dateLine
       : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
     if(dayLeague){
-      const needsText = m.fixtureNote || m.status === "live" || (scheduled && !hasKickoff);
+      const needsText = m.fixtureNote || m.status === "live";
       subline = needsText
         ? `<span class="match-kickoff-date${m.status === "live" ? " live-clock" : ""}">${esc(statusText)}</span>`
         : "";
@@ -9247,7 +9247,7 @@
       const knownTime = parsed && item.ev.competitions?.[0]?.timeValid !== false;
       const score = item.mineScore == null || item.opponentScore == null
         ? "—" : `${item.mineScore}–${item.opponentScore}`;
-      const value = upcoming ? (knownTime ? timeLabel(item.ev.date) : "Da definire") : score;
+      const value = upcoming ? (knownTime ? timeLabel(item.ev.date) : "TBD") : score;
       const resultClass = {V:"win",P:"loss",N:"draw"}[item.result] || "";
       return `<button class="team-schedule-row ${resultClass}" type="button" data-team-fixture="${esc(item.ev.id)}">
         ${item.opponentLogo ? `<img class="${juventusLogoClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" loading="lazy">` : "<span></span>"}
