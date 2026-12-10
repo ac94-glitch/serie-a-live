@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Serie A Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.7.0">
+  <meta name="app-version" content="3.8.0">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -1571,6 +1571,15 @@
       border:1px solid var(--line);border-radius:16px;background:var(--card);
     }
     @media(max-width:472px){.app-push-panel{margin-inline:16px}}
+    .app-push-panel{max-height:min(65vh,560px);max-height:min(65dvh,560px);overflow-y:auto;overscroll-behavior:contain}
+    .app-push-heading{display:flex;align-items:center;justify-content:space-between}
+    .app-push-panel select{width:100%;min-height:44px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit}
+    .app-push-panel .push-choice{display:flex;align-items:center;gap:8px;min-height:44px}
+    .app-push-panel .push-choice input{width:20px;min-height:20px;accent-color:var(--accent)}
+    .app-push-panel summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:650}
+    .app-push-panel fieldset{margin:0;padding:0;border:0;min-width:0}
+    .push-teams-list{max-height:210px;overflow-y:auto}
+    .push-help{margin:6px 0;color:var(--muted);font-size:.8125rem}
     .app-push-panel h2{margin:0 0 8px;font-size:1rem}
     .app-push-actions{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
     .app-push-panel button,.app-push-panel input{
@@ -3875,7 +3884,7 @@
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
         </button>
         <button class="refresh-btn app-push-btn" id="appPushButton" type="button"
-          aria-label="Notifiche Serie A" aria-controls="appPushPanel" aria-expanded="false" hidden>
+          aria-label="Notifiche partite" aria-controls="appPushPanel" aria-expanded="false" hidden>
           <i class="ph ph-bell" aria-hidden="true"></i>
         </button>
         <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Aggiorna dati" title="Aggiorna">
@@ -3886,7 +3895,27 @@
       <div class="updated" id="updated">—</div>
     </header>
     <section class="app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading" hidden>
-      <h2 id="appPushHeading">Notifiche Serie A</h2>
+      <div class="app-push-heading"><h2 id="appPushHeading">Notifiche partite</h2>
+        <button id="appPushClose" type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+      <fieldset id="appPushScope" aria-label="Partite seguite">
+        <label>Competizione <select id="appPushLeague"></select></label>
+        <label class="push-choice"><input type="checkbox" id="appPushAllTeams"> Tutte le partite della competizione</label>
+        <details id="appPushTeams">
+          <summary>Scegli le squadre</summary>
+          <p class="push-help">Ricevi gol e finali per le loro partite in questa competizione.</p>
+          <label>Cerca squadra <input id="appPushTeamSearch" type="search" autocomplete="off"></label>
+          <div class="push-teams-list" id="appPushTeamList" role="group" aria-label="Squadre"></div>
+          <button type="button" id="appPushTeamsRetry" hidden>Ricarica squadre</button>
+        </details>
+        <p id="appPushScopeSummary" class="push-help" role="status"></p>
+      </fieldset>
+      <fieldset id="appPushEvents">
+        <legend>Avvisami per</legend>
+        <div class="app-push-actions">
+          <label class="push-choice"><input type="checkbox" id="appPushGoals" checked> Gol</label>
+          <label class="push-choice"><input type="checkbox" id="appPushFinals" checked> Risultati finali</label>
+        </div>
+      </fieldset>
       <div class="app-push-actions" role="group" aria-label="Tipo di anteprima">
         <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
         <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
@@ -3899,7 +3928,8 @@
       <label>Intestazione <input id="appPushTitle" maxlength="40"></label>
       <div class="app-push-actions">
         <button type="button" id="appPushToggle" aria-pressed="false">Attiva avvisi</button>
-        <button type="button" id="appPushSave" hidden>Salva testo</button>
+        <button type="button" id="appPushStop" hidden>Disattiva su questo dispositivo</button>
+        <button type="button" id="appPushSave" hidden>Salva preferenze</button>
         <button class="primary" type="button" id="appPushTest" hidden>Invia prova</button>
       </div>
       <p class="app-push-message" id="appPushMessage" role="status"></p>
@@ -3984,7 +4014,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=4"></script>
+<script src="push.js?v=6"></script>
 <script>
 (() => {
   "use strict";
@@ -4052,27 +4082,33 @@
   let summaryCache = new Map();
   let standingsCache = null;
   let standingsBaseFetchedAt = 0;
-  let leadersCache = { scorers:null, assists:null };
+  let standingsRequest = null;
+  const pendingStandingFinals = new Map();
+  let scorersCache = null;
+  let leadersRenderToken = 0;
   let cardPlaysCache = new Map();
   let seasonCalendarLoaded = false;
   let seasonCalendarPromise = null;
   let seasonStartDate = null;
   let seasonEndDate = null;
   let seasonHydrationTimer = null;
+  let seasonLoadPromise = null;
+  let seasonLoaded = false;
   let roundRefreshInFlight = false;
   let calendarRoundByDate = new Map();
   // Solo le date ESPN caricate con successo. Non cambia lo stato dell'interfaccia.
   const loadedCalendarDays = new Set();
   let matchesRenderToken = 0;
-  let todayRenderToken = 0;
   let todayLeagueFilter = "";
   let todayLiveOnly = false;
-  let todayBoards = {day:null,eventsByLeague:new Map()};
+  const todayBoards = new Map();
+  let todayRenderToken = 0;
   let todayEvents = new Map();
   const todayEventLeagues = new WeakMap();
   let teamSheetRequestToken = 0;
   let teamSheetScrollY = 0;
   let matchPageRequestToken = 0;
+  let matchPageRefreshToken = 0;
   let matchPageScrollY = 0;
   let matchPageOpenId = "";
   let matchPageSource = "matches";
@@ -4131,6 +4167,18 @@
     }
   }catch(_){}
   let editingOrder = false;
+  document.dispatchEvent(new CustomEvent("calcio:push-leagues", {detail:{
+    current:leagueId,
+    leagues:competitionOrder.map(id=>({id,name:COMPETITIONS[id].name})),
+    async teams(id){
+      if(!Object.hasOwn(COMPETITIONS,id)) return [];
+      const data = await getJson(`https://site.api.espn.com/apis/v2/sports/soccer/${id}/standings`);
+      return standingsEntriesFromPayload(data).map(entry=>({
+        id:String(entry.team.id),
+        name:entry.team.displayName || entry.team.shortDisplayName || entry.team.name
+      })).sort((a,b)=>a.name.localeCompare(b.name,"it"));
+    }
+  }}));
 
   function renderCompetitions(){
     clearError();
@@ -4316,8 +4364,8 @@
     }
   }
 
-  function setUpdated(){
-    updated.textContent = "Aggiornato " + new Date().toLocaleTimeString(
+  function setUpdated(date=new Date()){
+    updated.textContent = "Aggiornato " + date.toLocaleTimeString(
       "it-IT",
       {hour:"2-digit",minute:"2-digit"}
     );
@@ -4902,8 +4950,7 @@
       selectedRound = currentRound;
     }
 
-    standingsCache = null;
-    standingsBaseFetchedAt = 0;
+    invalidateStandings();
 
     return true;
   }
@@ -5155,6 +5202,23 @@
     scheduleSeasonHydration();
 
     setUpdated();
+  }
+
+  function requestSeasonLoad(){
+    if(!seasonLoadPromise){
+      seasonLoadPromise = loadSeason().then(()=>{
+        seasonLoaded = true;
+      }).finally(()=>{
+        seasonLoadPromise = null;
+      });
+    }
+    return seasonLoadPromise;
+  }
+
+  function showSeasonError(){
+    if(activeTab !== "matches" && activeTab !== "stats") return;
+    const message = '<div class="message" role="status">Impossibile caricare la stagione. Tocca Aggiorna per riprovare.</div>';
+    content.innerHTML = activeTab === "stats" ? wrapStatsHtml(message) : message;
   }
 
   function normalizeFootballMinute(value){
@@ -6911,7 +6975,7 @@
     });
   }
 
-  const keyTimelineKinds = new Set(["goal","penmiss"]);
+  const keyTimelineKinds = new Set(["goal","penmiss","pensaved"]);
   const finalTimelineKinds = new Set(["goal","penmiss","pensaved","yellow","secondyellow","red","sub"]);
 
   function timelineGoalScores(match,events){
@@ -7766,6 +7830,7 @@
     </div>`;
   }
 
+  let notificationFixture = null;
   function findMatchEventById(id,source="matches"){
     const wanted = String(id || "");
     if(source === "today") return todayEvents.get(wanted) || null;
@@ -7781,7 +7846,7 @@
       if(found) return found;
     }
 
-    return null;
+    return notificationFixture?.id === wanted ? notificationFixture : null;
   }
 
   function matchScoreText(m){
@@ -7992,11 +8057,7 @@
     const ev = findMatchEventById(id,matchPageSource);
     if(!ev) return;
 
-    const selectedTab =
-      matchDetailTabs.get(id) ||
-      (matchPageModel?.status === "pre" ? "formations" : "events");
-
-    const scrollTop = matchPageScroll?.scrollTop || 0;
+    const refresh = ++matchPageRefreshToken;
 
     matchDetailsCache.delete(ev.id);
     summaryCache.delete(ev.id);
@@ -8005,10 +8066,10 @@
     try{
       const model = await fullMatchModel(ev);
 
-      if(token !== matchPageRequestToken || matchPageOpenId !== id || matchPage?.hidden) return;
+      if(refresh !== matchPageRefreshToken || token !== matchPageRequestToken || matchPageOpenId !== id || matchPage?.hidden) return;
 
       matchPageModel = model;
-      matchDetailTabs.set(id,selectedTab);
+      const scrollTop = matchPageScroll.scrollTop;
       renderMatchPageModel(model);
       matchPageScroll.scrollTop = scrollTop;
     }catch(_){}
@@ -8179,7 +8240,37 @@
     });
   }
 
-  async function renderToday(){
+  function todayFeed(league,date,day,force){
+    const key = league + ":" + date;
+    const entry = todayBoards.get(key) || {events:[],due:0,stamp:0};
+    todayBoards.set(key,entry);
+    if(entry.pending) return entry.pending;
+    if(!force && entry.due > Date.now()) return Promise.resolve(entry);
+    const request = getJson(`${SITE_ROOT}/${league}/scoreboard?dates=${date}&_=${Date.now()}`,{trackCalendarDays:false})
+      .then(board=>{
+        if(!Array.isArray(board.events)) throw new Error("Calendario non disponibile");
+        entry.events = board.events;
+        entry.error = false;
+        entry.stamp = Date.now();
+        const fixtures = board.events.filter(ev=>italyCalendarDayKey(ev.date) === day);
+        let delay = String(date) === String(day) ? 15*60000 : 60*60000;
+        for(const ev of fixtures){
+          if(stateOf(ev) === "live") delay = 60000;
+          if(stateOf(ev) === "pre"){
+            const until = Date.parse(ev.date)-entry.stamp;
+            if(until > -2*3600000) delay = Math.min(delay, Math.max(60000,until));
+          }
+        }
+        entry.due = entry.stamp + delay;
+      }).catch(()=>{
+        entry.error = true;
+        entry.due = Date.now()+60000;
+      }).finally(()=>{delete entry.pending;});
+    entry.pending = request.then(()=>entry);
+    return entry.pending;
+  }
+
+  async function renderToday(force=false){
     clearError();
     const token = ++todayRenderToken;
     const now = new Date();
@@ -8196,24 +8287,25 @@
     }
 
     // Include the previous feed date for kickoffs around midnight in Italy.
-    const stamp = Date.now();
-    const results = await Promise.allSettled(leagues.map(async ([id])=>{
-      const boards = await Promise.all([previousDay,day].map(date=>
-        getJson(`${SITE_ROOT}/${id}/scoreboard?dates=${date}&_=${stamp}`,{trackCalendarDays:false})
-      ));
-      const events = boards.flatMap(board=>board.events)
-        .filter(ev=>ev?.id && ev.date && italyCalendarDayKey(ev.date) === day);
-      return [id,events];
-    }));
+    const dates = [previousDay,day];
+    for(const key of todayBoards.keys()){
+      if(!dates.some(date=>key.endsWith(":"+date))) todayBoards.delete(key);
+    }
+    const results = await Promise.all(leagues.map(([id])=>
+      Promise.all(dates.map(date=>todayFeed(id,date,day,force)))
+    ));
     if(token !== todayRenderToken || activeTab !== "today") return;
     if(italyCalendarDayKey(new Date()) !== day) return renderToday();
-
-    const eventsByLeague = new Map(todayBoards.day === day ? todayBoards.eventsByLeague : []);
+    const eventsByLeague = new Map();
     const unavailable = [];
-    for(const [index,result] of results.entries()){
-      if(result.status === "fulfilled") eventsByLeague.set(...result.value);
-      else unavailable.push(leagues[index][1].name);
-    }
+    let lastUpdate = 0;
+    results.forEach((feeds,i)=>{
+      const [id,competition] = leagues[i];
+      if(feeds.some(feed=>feed.error)) unavailable.push(competition.name);
+      lastUpdate = Math.max(lastUpdate,...feeds.map(feed=>feed.stamp));
+      eventsByLeague.set(id,feeds.flatMap(feed=>feed.events).filter(ev=>
+        ev?.id && ev.date && italyCalendarDayKey(ev.date) === day));
+    });
     const events = new Map();
     for(const [id,fixtures] of eventsByLeague){
       for(const fixture of fixtures){
@@ -8227,7 +8319,6 @@
     })));
     if(token !== todayRenderToken || activeTab !== "today") return;
 
-    todayBoards = {day,eventsByLeague};
     todayEvents = events;
     const notice = unavailable.length
       ? `<p class="today-notice" role="status">Aggiornamento non disponibile per ${esc(unavailable.join(", "))}.</p>`
@@ -8270,7 +8361,7 @@
     applyFilters();
     if(filterFocus) document.getElementById(filterFocus)?.focus({preventScroll:true});
     content.dataset.todayDay = String(day);
-    if(unavailable.length < leagues.length) setUpdated();
+    if(lastUpdate) setUpdated(new Date(lastUpdate));
   }
 
   function resetMatchDetailsAfterRefresh(){
@@ -8559,7 +8650,7 @@
     setupTeamLinks();
     setupMatchCards();
 
-    setUpdated();
+
   }
 
   function stat(entry, names){
@@ -8714,65 +8805,101 @@
     });
   }
 
-  function applyLiveResultsToStandings(rows,liveEvents){
-    const byTeam = new Map(
-      rows.map(row=>[row.id,row])
-    );
+  function invalidateStandings(){
+    standingsBaseFetchedAt = 0;
+    standingsRequest = null;
+  }
 
-    for(const ev of liveEvents){
-      const competitors =
-        ev?.competitions?.[0]?.competitors || [];
-
-      const home =
-        competitors.find(c=>c?.homeAway === "home") ||
-        competitors[0];
-
-      const away =
-        competitors.find(c=>c?.homeAway === "away") ||
-        competitors[1];
-
-      if(!home || !away) continue;
-
-      const homeId = String(home?.id || home?.team?.id || "");
-      const awayId = String(away?.id || away?.team?.id || "");
-
-      const homeRow = byTeam.get(homeId);
-      const awayRow = byTeam.get(awayId);
-
-      if(!homeRow || !awayRow) continue;
-
-      const homeGoals = competitorScoreNumber(home);
-      const awayGoals = competitorScoreNumber(away);
-
-      homeRow.gp += 1;
-      awayRow.gp += 1;
-
-      homeRow.gf += homeGoals;
-      homeRow.ga += awayGoals;
-      awayRow.gf += awayGoals;
-      awayRow.ga += homeGoals;
-
-      homeRow.gd = homeRow.gf - homeRow.ga;
-      awayRow.gd = awayRow.gf - awayRow.ga;
-
-      homeRow.isLive = true;
-      awayRow.isLive = true;
-
-      if(homeGoals > awayGoals){
-        homeRow.w += 1;
-        awayRow.l += 1;
-        homeRow.pts += 3;
-      }else if(awayGoals > homeGoals){
-        awayRow.w += 1;
-        homeRow.l += 1;
-        awayRow.pts += 3;
-      }else{
-        homeRow.d += 1;
-        awayRow.d += 1;
-        homeRow.pts += 1;
-        awayRow.pts += 1;
+  async function officialStandingEntries(){
+    if(!standingsCache || !standingsBaseFetchedAt || Date.now()-standingsBaseFetchedAt >= REFRESH_MS){
+      const request = standingsRequest ||= getJson(`${STANDINGS}?season=${seasonYear}&_=${Date.now()}`);
+      try{
+        const data = await request;
+        if(request !== standingsRequest && data !== standingsCache) return officialStandingEntries();
+        if(!standingsEntriesFromPayload(data).length) throw new Error("Classifica vuota");
+        standingsCache = data;
+        standingsBaseFetchedAt = Date.now();
+      }finally{
+        if(request === standingsRequest) standingsRequest = null;
       }
     }
+    return standingsEntriesFromPayload(standingsCache);
+  }
+
+  function trackStandingFinals(previous,updated){
+    const changed = updated.filter(ev=>{
+      if(competition.cup && ev.season?.slug !== "league-phase") return false;
+      const before = previous.get(String(ev.id));
+      return before && stateOf(before) !== "done" && stateOf(ev) === "done";
+    });
+    if(!changed.length) return;
+    invalidateStandings();
+    if(!standingsCache) return;
+
+    const base = normalizedStandingRows(standingsEntriesFromPayload(standingsCache));
+    const games = new Map(base.map(row=>[row.id,seasonCalendarLoaded ? 0 : row.gp]));
+    if(seasonCalendarLoaded){
+      // An official response can already include the final before the scoreboard flips.
+      // Count completed league fixtures to identify the exact appearance being settled.
+      const justFinished = new Set(changed.map(ev=>String(ev.id)));
+      for(const ev of allEvents){
+        if(justFinished.has(String(ev.id)) || stateOf(ev) !== "done") continue;
+        if(competition.cup && ev.season?.slug !== "league-phase") continue;
+        if(/CANCELED|CANCELLED|POSTPONED|ABANDONED/.test(ev.status?.type?.name || "")) continue;
+        for(const team of ev.competitions?.[0]?.competitors || []){
+          const id = teamCompetitorId(team);
+          if(games.has(id)) games.set(id,games.get(id)+1);
+        }
+      }
+    }else{
+      for(const pending of pendingStandingFinals.values()){
+        for(const [id,target] of pending.games) games.set(id,Math.max(games.get(id) || 0,target));
+      }
+    }
+    for(const event of changed){
+      const targets = new Map();
+      for(const team of event.competitions?.[0]?.competitors || []){
+        const id = teamCompetitorId(team);
+        if(!games.has(id)) continue;
+        const target = games.get(id)+1;
+        games.set(id,target);
+        targets.set(id,target);
+      }
+      if(targets.size === 2) pendingStandingFinals.set(String(event.id),{event,games:targets});
+    }
+  }
+
+  function applyLiveResultsToStandings(rows,liveEvents){
+    const byTeam = new Map(rows.map(row=>[row.id,row]));
+    const officialGames = new Map(rows.map(row=>[row.id,row.gp]));
+    const apply = (event,targets)=>{
+      const competitors = event.competitions?.[0]?.competitors || [];
+      if(competitors.length !== 2) return;
+      competitors.forEach((team,index)=>{
+        const id = teamCompetitorId(team);
+        const row = byTeam.get(id);
+        if(!row || (targets && officialGames.get(id) >= targets.get(id))) return;
+        const scored = competitorScoreNumber(team);
+        const conceded = competitorScoreNumber(competitors[1-index]);
+        row.gp++;
+        row.gf += scored;
+        row.ga += conceded;
+        row.gd = row.gf-row.ga;
+        if(scored > conceded){ row.w++; row.pts += 3; }
+        else if(scored === conceded){ row.d++; row.pts++; }
+        else row.l++;
+        if(!targets) row.isLive = true;
+      });
+    };
+    for(const [key,pending] of pendingStandingFinals){
+      if([...pending.games].every(([id,target])=>officialGames.get(id) >= target)){
+        pendingStandingFinals.delete(key);
+      }else{
+        apply(pending.event,pending.games);
+      }
+    }
+    if(!pendingStandingFinals.size && !liveEvents.length) return rows;
+    for(const event of liveEvents) apply(event,null);
 
     // Live projection. Official Serie A tie-break rules can depend on
     // head-to-head data; base rank is retained as a final stable fallback.
@@ -8820,15 +8947,7 @@
         await refreshRoundFromEspn(currentRound).catch(()=>{});
       }
 
-      if(!standingsCache){
-        standingsCache = await getJson(
-          `${STANDINGS}?season=${seasonYear}&_=${Date.now()}`
-        );
-        standingsBaseFetchedAt = Date.now();
-      }
-
-      const entries = standingsEntriesFromPayload(standingsCache);
-      if(!entries.length) throw new Error("Classifica vuota");
+      const entries = await officialStandingEntries();
       const zones = leagueStandingZones(entries);
       const legendItems = [
         ["last16","Ottavi · 1–8"],
@@ -8848,9 +8967,9 @@
 
       let rows = normalizedStandingRows(entries);
 
-      if(isLiveProjection){
-        rows = applyLiveResultsToStandings(rows,liveEvents);
-      }else{
+      rows = applyLiveResultsToStandings(rows,liveEvents);
+      const projected = isLiveProjection || pendingStandingFinals.size > 0;
+      if(!projected){
         rows.sort((a,b)=>
           a.baseRank - b.baseRank ||
           b.pts - a.pts
@@ -8869,7 +8988,7 @@
       rows.forEach((row,index)=>{
         const team = row.team || {};
         const logo = officialTeamLogo(team.logos?.[0]?.href || team.logo || "",team.shortDisplayName||team.displayName||team.name);
-        const pos = isLiveProjection
+        const pos = projected
           ? index + 1
           : (row.baseRank || index + 1);
 
@@ -8910,7 +9029,7 @@
 
       content.innerHTML = wrapStatsHtml(html,{live:isLiveProjection});
       setupTeamLinks();
-      setUpdated();
+      setUpdated(new Date(standingsBaseFetchedAt));
     }catch(e){
       if(activeTab !== "stats" || activeStatsTab !== "standings") return;
 
@@ -9122,14 +9241,7 @@
   }
 
   async function teamStandingContext(teamId,teamNameText=""){
-    if(!standingsCache){
-      standingsCache = await getJson(
-        `${STANDINGS}?season=${seasonYear}&_=${Date.now()}`
-      );
-      standingsBaseFetchedAt = Date.now();
-    }
-
-    const entries = standingsEntriesFromPayload(standingsCache);
+    const entries = await officialStandingEntries();
     if(!entries.length) return {row:null,position:null,isLive:false};
 
     const liveEvents = liveLeagueEvents();
@@ -9137,9 +9249,9 @@
 
     let rows = normalizedStandingRows(entries);
 
-    if(isLive){
-      rows = applyLiveResultsToStandings(rows,liveEvents);
-    }else{
+    rows = applyLiveResultsToStandings(rows,liveEvents);
+    const projected = isLive || pendingStandingFinals.size > 0;
+    if(!projected){
       rows.sort((a,b)=>
         a.baseRank-b.baseRank ||
         b.pts-a.pts
@@ -9170,7 +9282,7 @@
 
     return {
       row,
-      position:isLive ? index+1 : (row.baseRank || index+1),
+      position:projected ? index+1 : (row.baseRank || index+1),
       isLive
     };
   }
@@ -9476,7 +9588,7 @@
 
   function assistStorageKey(){
     const scope = leagueId === defaultLeague ? "" : `${leagueId}-`;
-    return `serie-a-live-assists-v2-${scope}${seasonYear}`;
+    return `serie-a-live-assists-v3-${scope}${seasonYear}`;
   }
 
   function loadAssistCache(){
@@ -9496,43 +9608,17 @@
   }
 
   function assistsFromSummary(summary, ev){
-    const goals = extractMatchEvents(summary, null)
-      .filter(e=>e.kind==="goal")
-      .map(e=>({
-        scorer:e.player,
-        assist:e.assist,
-        minute:e.minute,
-        penalty:e.penalty,
-        ownGoal:e.ownGoal
-      }));
+    const details = summary?.header?.competitions?.[0]?.details || [];
     const result = [];
-
-    for(const g of goals){
-      if(!g.assist || g.ownGoal || g.penalty) continue;
-
-      // Find the goal event again to resolve the credited team.
-      const details = summary?.header?.competitions?.[0]?.details || [];
-      const detail = details.find(d => {
-        if(!d?.scoringPlay || d?.shootout) return false;
-        const raw = d.participants || d.athletesInvolved || [];
-        const athletes = raw.map(x => x?.athlete || x).filter(Boolean);
-        const scorerName =
-          athletes?.[0]?.displayName ||
-          athletes?.[0]?.fullName ||
-          athletes?.[0]?.shortName ||
-          "";
-
-        return normalizedTeamText(scorerName) === normalizedTeamText(g.scorer) &&
-          minuteOf(d) === g.minute;
-      });
-
+    for(const detail of details){
+      if(!detail.scoringPlay || detail.shootout || detail.penaltyKick || detail.ownGoal) continue;
       const raw = detail?.participants || detail?.athletesInvolved || [];
       const athletes = raw.map(x => x?.athlete || x).filter(Boolean);
       const assister = athletes?.[1];
       if(!assister) continue;
 
       const playerId = assister.id || assister.uid || assister.displayName || assister.fullName;
-      const name = assister.displayName || assister.fullName || assister.shortName || g.assist;
+      const name = assister.displayName || assister.fullName || assister.shortName || "";
       const teamId = detail?.team?.id || assister?.team?.id || "";
       const team = eventTeamName(ev, teamId);
 
@@ -9544,13 +9630,18 @@
 
   async function assistRows(){
     const cache = loadAssistCache();
+    const live = {};
+    let incomplete = false;
     const started = allEvents
       .filter(ev => stateOf(ev) !== "pre")
       .sort((a,b)=>new Date(a.date)-new Date(b.date));
 
     const toFetch = started.filter(ev => {
       if(stateOf(ev) === "live") return true;
-      return !Array.isArray(cache[ev.id]);
+      const record = cache[ev.id];
+      if(!Array.isArray(record?.assists)) return true;
+      // Recent match reports can still receive an assist after the final whistle.
+      return Date.now()-Date.parse(ev.date) < 48*3600000 && Date.now()-record.checked > 10*60000;
     });
 
     let done = 0;
@@ -9558,11 +9649,19 @@
       while(toFetch.length){
         const ev = toFetch.shift();
         try{
+          summaryCache.delete(ev.id);
           const summary = await summaryFor(ev);
-          cache[ev.id] = assistsFromSummary(summary, ev);
-          if(stateOf(ev) === "done") saveAssistCache(cache);
+          if(!summary.header?.competitions?.length) throw new Error("Tabellino incompleto");
+          const list = assistsFromSummary(summary, ev);
+          const report = summary.header.competitions[0];
+          const hasGoals = report.competitors?.some(team=>competitorScoreNumber(team,0)>0);
+          if(stateOf(ev) === "done" && hasGoals && !report.details?.some(event=>event.scoringPlay)){
+            throw new Error("Marcatori non ancora disponibili");
+          }
+          if(stateOf(ev) === "done") cache[ev.id] = {assists:list,checked:Date.now()};
+          else live[ev.id] = list;
         }catch{
-          if(!Array.isArray(cache[ev.id])) cache[ev.id] = [];
+          incomplete = true;
         }
         done++;
         if(activeTab === "stats" && activeStatsTab === "assists" && toFetch.length){
@@ -9574,10 +9673,11 @@
     const concurrency = Math.min(6, Math.max(1, toFetch.length));
     await Promise.all(Array.from({length:concurrency}, worker));
     saveAssistCache(cache);
+    if(incomplete && activeTab === "stats" && activeStatsTab === "assists") showError("Classifica assist parziale. Alcuni tabellini sono temporaneamente indisponibili.");
 
     const totals = new Map();
     for(const ev of started){
-      const list = cache[ev.id] || [];
+      const list = live[ev.id] || cache[ev.id]?.assists || [];
       for(const a of list){
         const key = a.id || `${a.name}|${a.team}`;
         const row = totals.get(key) || {id:String(a.id||""),name:a.name, team:a.team, value:0};
@@ -9613,14 +9713,15 @@
     const isGoals = type === "scorers";
     loading(isGoals ? "Carico i marcatori…" : "Carico gli assist…");
     try{
-      let rows = leadersCache[type];
+      const token = ++leadersRenderToken;
+      let rows = isGoals ? scorersCache : null;
 
       if(!rows){
         rows = await makeLeaderRows(type);
-        leadersCache[type] = rows;
+        if(isGoals && token === leadersRenderToken && !liveLeagueEvents().length) scorersCache = rows;
       }
 
-      if(activeTab !== "stats" || activeStatsTab !== type) return;
+      if(token !== leadersRenderToken || activeTab !== "stats" || activeStatsTab !== type) return;
 
       if(!rows.length){
         content.innerHTML = wrapStatsHtml(`<div class="message">${isGoals ? "Nessun marcatore" : "Nessun assist"} disponibile al momento.</div>`);
@@ -9644,7 +9745,7 @@
       });
       html += `</div>`;
       content.innerHTML = activeTab === "stats" ? wrapStatsHtml(html) : html;
-      setUpdated();
+
     }catch(e){
       if(activeTab === "stats" && activeStatsTab === type) content.innerHTML = wrapStatsHtml(`<div class="message">${isGoals ? "La classifica marcatori" : "La classifica assist"} non è disponibile in questo momento.</div>`);
       showError("Non riesco a leggere tutte le statistiche dai tabellini ESPN in questo momento.");
@@ -9716,6 +9817,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
     const updatedRound = evs.map(e=>fresh.get(String(e.id)) || e)
       .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
 
+    trackStandingFinals(new Map((rounds[roundNumber] || []).map(ev=>[String(ev.id),ev])),updatedRound);
     rounds[roundNumber] = updatedRound;
 
     const freshAll = new Map(allEvents.map(e=>[String(e.id),e]));
@@ -9723,6 +9825,10 @@ document.querySelectorAll(".tab").forEach(btn=>{
       freshAll.set(String(e.id),e);
     }
     allEvents = [...freshAll.values()];
+    if(fresh.size) {
+      scorersCache = null;
+      setUpdated();
+    }
   }
 
   async function manualRefresh(){
@@ -9740,7 +9846,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
 
     try{
       if(activeTab === "today"){
-        await renderToday();
+        await renderToday(true);
         if(matchPageSource === "today") await refreshOpenMatchPage();
         return;
       }
@@ -9749,11 +9855,11 @@ document.querySelectorAll(".tab").forEach(btn=>{
       matchDetailsCache.clear();
       summaryCache.clear();
       cardPlaysCache.clear();
-      standingsCache = null;
-      standingsBaseFetchedAt = 0;
-      leadersCache = {scorers:null,assists:null};
+      invalidateStandings();
+      scorersCache = null;
+      leadersRenderToken++;
 
-      if(competition.cup) await loadSeason();
+      if(competition.cup || !seasonLoaded) await requestSeasonLoad();
       else for(const roundNumber of roundsToRefresh){
         await refreshRoundFromEspn(roundNumber);
       }
@@ -9772,7 +9878,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
         : (rounds[wantedRound] ? wantedRound : currentRound);
 
       await renderActive();
-      setUpdated();
+      if(matchPageOpenId) await refreshOpenMatchPage();
     }catch(e){
       showError("Aggiornamento non riuscito. Riprova tra poco.");
     }finally{
@@ -9794,6 +9900,11 @@ document.querySelectorAll(".tab").forEach(btn=>{
         return;
       }
 
+      if(!seasonLoaded && ["matches","stats"].includes(activeTab)){
+        await requestSeasonLoad();
+        await renderActive();
+        return;
+      }
       const wasWatchingCurrentMatches =
         activeTab === "matches" && Number(selectedRound) === Number(currentRound);
 
@@ -9808,7 +9919,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
       if(!rounds[currentRound]?.length) return;
 
       const hadLive = liveLeagueEvents().length > 0;
-      if(watchingStandings && !hadLive && !roundIsNearKickoff(currentRound)) return;
+      if(watchingStandings && !hadLive && !pendingStandingFinals.size && !roundIsNearKickoff(currentRound)) return;
 
       const refreshedRound = currentRound;
       await refreshRoundFromEspn(refreshedRound);
@@ -9832,16 +9943,6 @@ document.querySelectorAll(".tab").forEach(btn=>{
         return;
       }
 
-      // While games are live, keep the official pre-match standings as
-      // the stable base and only update the projected live score.
-      //
-      // As soon as the last live match finishes, force one fresh official
-      // standings fetch so the projection disappears cleanly.
-      if(hadLive && !liveLeagueEvents().length){
-        standingsCache = null;
-        standingsBaseFetchedAt = 0;
-      }
-
       if(activeTab === "stats" && activeStatsTab === "standings"){
         await renderStandings({skipRoundRefresh:true});
       }
@@ -9860,23 +9961,31 @@ document.querySelectorAll(".tab").forEach(btn=>{
       clearLegacyUiState();
 
       renderBrand();
-      await loadSeason();
+      await requestSeasonLoad();
 
       if(activeTab === "matches" || activeTab === "stats") await renderActive();
 
+    }catch(e){
+      showSeasonError();
+    }
+    try{
       const requestedMatch = new URL(window.location.href);
       const matchId = requestedMatch.searchParams.get("match");
-      if(matchId && /^\d{1,20}$/.test(matchId) && findMatchEventById(matchId)){
+      if(matchId && /^\d{1,20}$/.test(matchId)){
+        if(!findMatchEventById(matchId)){
+          const sm = await summaryFor({id:matchId});
+          const header = sm.header;
+          const c = header?.competitions?.[0];
+          if(String(c?.id) !== matchId || !c?.competitors?.length) throw new Error();
+          notificationFixture = {...header,id:matchId,date:c.date,status:c.status};
+        }
         requestedMatch.searchParams.delete("match");
         window.history.replaceState(window.history.state,"",requestedMatch);
         await openMatchPage(matchId);
       }
 
     }catch(e){
-      if(activeTab === "matches" || activeTab === "stats"){
-        showError(`Non riesco a collegarmi ai dati di ${competition.name}.`);
-        content.innerHTML = `<div class="message">Impossibile caricare la stagione. Riprova tra poco.</div>`;
-      }
+      showError("La partita della notifica non è disponibile in questo momento.");
     }
     setInterval(refreshCurrentRound,REFRESH_MS);
     document.addEventListener("visibilitychange",()=>{

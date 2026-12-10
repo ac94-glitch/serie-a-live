@@ -1,11 +1,20 @@
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1";
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer";
+export const LEAGUES = ["ita.1","eng.1","esp.1","ger.1","fra.1","uefa.champions","uefa.europa"];
+export const DEFAULT_SCOPE = {leagues:["ita.1"], teams:[]};
+
+export function follows(scope, match) {
+  const league = match.league || "ita.1";
+  return scope.leagues.includes(league) || scope.teams.some(team =>
+    team.league === league && (team.id === match.homeId || team.id === match.awayId));
+}
+
 const MINUTE = 60_000;
 const WAIT_AT_KICKOFF = 5 * MINUTE;
 const KICKOFF_WINDOW = 45 * MINUTE;
 const MAX_LIVE_WINDOW = 6 * 60 * MINUTE;
 
-async function readFeed(path) {
-  const response = await fetch(ESPN + path, { signal: AbortSignal.timeout(8_000) });
+async function readFeed(league, path) {
+  const response = await fetch(ESPN + "/" + league + path, { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error(`ESPN HTTP ${response.status}`);
   return response.json();
 }
@@ -15,7 +24,7 @@ function scoreOf(competitor) {
   return value == null || value === "" || !/^\d+$/.test(String(value)) ? null : Number(value);
 }
 
-export function matchSnapshot(event, competition = event?.competitions?.[0]) {
+export function matchSnapshot(event, competition = event?.competitions?.[0], league = "ita.1") {
   const kickoff = Date.parse(competition?.date || event?.date);
   const home = competition?.competitors?.find(team => team.homeAway === "home");
   const away = competition?.competitors?.find(team => team.homeAway === "away");
@@ -38,17 +47,18 @@ export function matchSnapshot(event, competition = event?.competitions?.[0]) {
   });
 
   return {
-    id: String(competition.id), kickoff, state,
+    id: String(competition.id), league, kickoff, state,
+    homeId: String(home.id ?? home.team?.id ?? ""), awayId: String(away.id ?? away.team?.id ?? ""),
     home: home.team?.shortDisplayName || home.team?.displayName || "Casa",
     away: away.team?.shortDisplayName || away.team?.displayName || "Ospiti",
     scoreHome: scoreOf(home), scoreAway: scoreOf(away), goals
   };
 }
 
-export async function fetchMatch(id) {
-  const data = await readFeed(`/summary?event=${encodeURIComponent(id)}`);
-  if (data.header?.league?.slug !== "ita.1" && String(data.header?.league?.id) !== "730") return null;
-  const snapshot = matchSnapshot(data.header, data.header?.competitions?.[0]);
+export async function fetchMatch(id, league = "ita.1") {
+  const data = await readFeed(league, `/summary?event=${encodeURIComponent(id)}`);
+  if (data.header?.league?.slug && data.header.league.slug !== league) return null;
+  const snapshot = matchSnapshot(data.header, data.header?.competitions?.[0], league);
   return snapshot?.id === id ? snapshot : null;
 }
 
@@ -56,12 +66,12 @@ function scoreboardDate(time) {
   return new Date(time).toISOString().slice(0, 10).replaceAll("-", "");
 }
 
-async function scoreboardFor(dates) {
-  const feeds = await Promise.all(dates.map(date => readFeed(`/scoreboard?dates=${date}&limit=100`)));
+async function scoreboardFor(league, dates) {
+  const feeds = await Promise.all(dates.map(date => readFeed(league, `/scoreboard?dates=${date}&limit=200`)));
   const matches = new Map();
   for (const feed of feeds) {
     for (const event of feed.events || []) {
-      const match = matchSnapshot(event);
+      const match = matchSnapshot(event, event?.competitions?.[0], league);
       if (match) matches.set(match.id, match);
     }
   }
@@ -70,17 +80,17 @@ async function scoreboardFor(dates) {
 
 export function fetchScoreboard(matches) {
   const dates = [...new Set(matches.map(match => scoreboardDate(match.kickoff)))];
-  return scoreboardFor(dates);
+  return scoreboardFor(matches[0].league || "ita.1", dates);
 }
 
-export async function fetchCalendar(now) {
+export async function fetchCalendar(now, league = "ita.1") {
   const deadline = now + 8 * 24 * 60 * MINUTE;
   const months = [...new Set([
     scoreboardDate(now - 12 * 60 * MINUTE).slice(0, 6),
     scoreboardDate(deadline).slice(0, 6)
   ])];
   // ESPN accepts a single month or day, but rejects ranges for this feed.
-  const matches = await scoreboardFor(months);
+  const matches = await scoreboardFor(league, months);
   return [...matches.values()].filter(match =>
     (match.state === "live" && match.kickoff > now - MAX_LIVE_WINDOW) ||
     (match.state === "pre" && match.kickoff > now - KICKOFF_WINDOW && match.kickoff <= deadline));

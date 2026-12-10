@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import webPush from "web-push";
-import { DEFAULT_TITLES, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck, notificationTitle } from "./matches.js";
+import { DEFAULT_SCOPE, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck, notificationTitle } from "./matches.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -16,6 +16,23 @@ function validTitle(title) {
   if (typeof title !== "string") return null;
   const clean = title.trim();
   return clean.length && clean.length <= 40 && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(clean) ? clean : null;
+}
+
+// Keep subscriptions created by earlier releases on Serie A until their owner opts in.
+function validateScope(input) {
+  if (!input || typeof input !== "object") throw new RangeError();
+  const { leagues, teams } = input;
+  if (!Array.isArray(leagues) || leagues.length > LEAGUES.length ||
+      !Array.isArray(teams) || teams.length > 250 ||
+      leagues.some(id => !LEAGUES.includes(id))) throw new RangeError();
+  const unique = new Map();
+  for (const team of teams) {
+    if (!LEAGUES.includes(team?.league) || typeof team.id !== "string" || !MATCH_PATTERN.test(team.id)) throw new RangeError();
+    unique.set(team.league + ":" + team.id, {league:team.league, id:team.id});
+  }
+  const events = input.events ?? {goal:true,final:true};
+  if(typeof events.goal !== "boolean" || typeof events.final !== "boolean") throw new RangeError();
+  return {leagues:[...new Set(leagues)].sort(), teams:[...unique.values()], events:{goal:events.goal, final:events.final}};
 }
 
 function response(data, status = 200) {
@@ -83,14 +100,16 @@ export default {
             result = response(data);
           } else {
             const body = await request.text();
-            if (body.length > 1024) throw new RangeError();
+            if (body.length > 32768) throw new RangeError();
             const data = JSON.parse(body);
             if (request.method === "PUT") {
               const goal = validTitle(data?.goal);
               const final = validTitle(data?.final);
               if (!goal || !final) throw new RangeError();
-              result = await monitor.savePreferences(token, { goal, final })
-                ? response({ goal, final })
+              const scope = data.leagues === undefined && data.teams === undefined ? null : validateScope(data);
+              const saved = await monitor.savePreferences(token, {goal, final}, scope);
+              result = saved
+                ? response(saved)
                 : response({ error: "Attiva prima gli avvisi della Serie A." }, 409);
             } else {
               const title = validTitle(data?.title);
@@ -103,7 +122,7 @@ export default {
           }
         } catch (error) {
           const invalid = error instanceof SyntaxError || error instanceof RangeError;
-          result = response({ error: invalid ? "Usa un’intestazione da 1 a 40 caratteri." : "Servizio temporaneamente non disponibile." }, invalid ? 400 : 503);
+          result = response({ error: invalid ? "Intestazione o preferenze non valide." : "Servizio temporaneamente non disponibile." }, invalid ? 400 : 503);
         }
       }
     } else {
@@ -118,12 +137,13 @@ export default {
         try {
           if (request.method === "POST") {
             const body = await request.text();
-            if (body.length > 4096) throw new RangeError();
+            if (body.length > 32768) throw new RangeError();
             const data = JSON.parse(body);
             if (!validSubscription(data.subscription)) {
               result = response({ error: "Iscrizione push non valida." }, 400);
             } else {
-              const subscribed = await monitor.subscribe(matchId, token, data.subscription);
+              const scope = data.preferences === undefined ? null : validateScope(data.preferences);
+              const subscribed = await monitor.subscribe(matchId, token, data.subscription, scope, data.preferences?.goal && data.preferences?.final ? {goal:validTitle(data.preferences.goal),final:validTitle(data.preferences.final)} : null);
               result = subscribed
                 ? response({ subscribed: true })
                 : response({ error: "Partita non disponibile per gli avvisi." }, 409);
@@ -132,7 +152,7 @@ export default {
             await monitor.unsubscribe(matchId, token);
             result = response({ subscribed: false });
           } else {
-            result = response({ subscribed: await monitor.isSubscribed(matchId, token) });
+            result = response(await monitor.subscriptionStatus(matchId, token));
           }
         } catch (error) {
           const invalid = error instanceof SyntaxError || error instanceof RangeError;
@@ -163,6 +183,7 @@ export class MatchMonitor extends DurableObject {
       CREATE TABLE IF NOT EXISTS test_requests (
         token TEXT PRIMARY KEY, expires INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS notification_scopes (token TEXT PRIMARY KEY, scope TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS notification_titles (
         token TEXT PRIMARY KEY, goal TEXT NOT NULL, final TEXT NOT NULL
       );
@@ -181,6 +202,7 @@ export class MatchMonitor extends DurableObject {
         subscription TEXT NOT NULL, payload TEXT NOT NULL, due INTEGER NOT NULL,
         attempts INTEGER NOT NULL DEFAULT 0
       );
+      CREATE INDEX IF NOT EXISTS deliveries_order ON deliveries(token, match_id, id);
       CREATE INDEX IF NOT EXISTS matches_due ON matches(due);
       CREATE INDEX IF NOT EXISTS deliveries_due ON deliveries(due);
     `);
@@ -208,16 +230,37 @@ export class MatchMonitor extends DurableObject {
     return this.sql.exec("SELECT 1 FROM watches WHERE match_id = ? AND token = ?", id, token).toArray().length > 0;
   }
 
-  preferences(token) {
-    const [saved] = this.sql.exec("SELECT goal, final FROM notification_titles WHERE token = ?", token).toArray();
-    return saved || DEFAULT_TITLES;
+  subscriptionStatus(id, token) {
+    const [row] = this.sql.exec("SELECT subscription FROM watches WHERE match_id = ? AND token = ?", id, token).toArray();
+    return {subscribed: !!row, endpoint: row ? JSON.parse(row.subscription).endpoint : null};
   }
 
-  savePreferences(token, { goal, final }) {
-    if (!this.isSubscribed(ALL_MATCHES, token)) return false;
-    this.sql.exec(`INSERT INTO notification_titles VALUES (?, ?, ?)
-      ON CONFLICT (token) DO UPDATE SET goal = excluded.goal, final = excluded.final`, token, goal, final);
-    return true;
+  preferences(token) {
+    const [saved] = this.sql.exec("SELECT goal, final FROM notification_titles WHERE token = ?", token).toArray();
+    const [scope] = this.sql.exec("SELECT scope FROM notification_scopes WHERE token = ?", token).toArray();
+    return {...(saved || DEFAULT_TITLES), ...(scope ? JSON.parse(scope.scope) : DEFAULT_SCOPE)};
+  }
+
+  setScope(token, scope) {
+    this.sql.exec(`INSERT INTO notification_scopes VALUES (?, ?) ON CONFLICT(token) DO UPDATE SET scope=excluded.scope`,
+      token, JSON.stringify(scope));
+    // Reconcile pending sports alerts against the new choices, even after FT has removed the match.
+    for (const row of this.sql.exec("SELECT id, payload FROM deliveries WHERE token=? AND match_id<>?", token, ALL_MATCHES).toArray()) {
+      const payload = JSON.parse(row.payload);
+      if (!follows(scope, payload) || scope.events?.[payload.type] === false) this.sql.exec("DELETE FROM deliveries WHERE id=?", row.id);
+    }
+    this.sql.exec("INSERT INTO calendar_check VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET due=excluded.due", Date.now());
+  }
+
+  async savePreferences(token, {goal, final}, scope) {
+    if (!this.isSubscribed(ALL_MATCHES, token)) return null;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(`INSERT INTO notification_titles VALUES (?, ?, ?)
+        ON CONFLICT (token) DO UPDATE SET goal=excluded.goal, final=excluded.final`, token, goal, final);
+      if (scope) this.setScope(token, scope);
+    });
+    if (scope) await this.schedule();
+    return this.preferences(token);
   }
 
   testStatus(token) {
@@ -259,11 +302,16 @@ export class MatchMonitor extends DurableObject {
     return outcome;
   }
 
-  async subscribe(id, token, subscription) {
+  async subscribe(id, token, subscription, scope = null, titles = null) {
     if (id === ALL_MATCHES && TOKEN_PATTERN.test(token) && validSubscription(subscription)) {
       this.ctx.storage.transactionSync(() => {
         this.sql.exec("DELETE FROM watches WHERE token = ? AND match_id <> ?", token, ALL_MATCHES);
         this.saveWatch(id, token, subscription);
+        if(titles){
+          if(!titles.goal || !titles.final) throw new RangeError();
+          this.sql.exec("INSERT OR REPLACE INTO notification_titles VALUES (?,?,?)",token,titles.goal,titles.final);
+        }
+        if (scope) this.setScope(token, scope);
         this.sql.exec("DELETE FROM test_results WHERE token = ? AND state = 'expired'", token);
         this.sql.exec("INSERT OR IGNORE INTO calendar_check VALUES (1, ?)", Date.now());
       });
@@ -302,6 +350,7 @@ export class MatchMonitor extends DurableObject {
         this.sql.exec("DELETE FROM watches WHERE token = ?", token);
         this.sql.exec("DELETE FROM deliveries WHERE token = ?", token);
         this.sql.exec("DELETE FROM notification_titles WHERE token = ?", token);
+        this.sql.exec("DELETE FROM notification_scopes WHERE token = ?", token);
         this.sql.exec("DELETE FROM test_results WHERE token = ?", token);
       } else {
         this.sql.exec("DELETE FROM watches WHERE match_id = ? AND token = ?", id, token);
@@ -328,7 +377,9 @@ export class MatchMonitor extends DurableObject {
   async schedule() {
     const [{ due }] = this.sql.exec(`SELECT MIN(due) AS due
       FROM (SELECT MIN(due) AS due FROM matches
-        UNION ALL SELECT MIN(due) FROM deliveries
+        UNION ALL SELECT MIN(d.due) FROM deliveries d WHERE NOT EXISTS (
+          SELECT 1 FROM deliveries p WHERE p.token=d.token AND p.match_id=d.match_id AND p.id<d.id
+        )
         UNION ALL SELECT MIN(due) FROM calendar_check)`).toArray();
     if (due == null) {
       await this.ctx.storage.deleteAlarm();
@@ -341,11 +392,19 @@ export class MatchMonitor extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       if (!this.sql.exec("SELECT 1 FROM matches WHERE id = ?", id).toArray().length) return;
       if (current) {
+        // A score correction starts a new sequence (e.g. 1–0, VAR to 0–0, then a different 1–0).
+        // Keep the last confirmed tally when the provider temporarily drops one side's score.
+        current.scoreHome ??= previous.scoreHome;
+        current.scoreAway ??= previous.scoreAway;
+        const corrected = current.scoreHome < previous.scoreHome || current.scoreAway < previous.scoreAway;
+        current.revision = (previous.revision || 0) + Number(corrected);
         for (const alert of matchAlerts(previous, current)) {
+          if (current.revision && alert.type === "goal") alert.key += "-r" + current.revision;
           const result = this.sql.exec("INSERT OR IGNORE INTO sent_keys VALUES (?, ?)", id, alert.key);
           if (!result.rowsWritten) continue;
           const recipients = this.sql.exec(`
-            SELECT watch.token, watch.subscription, titles.goal, titles.final FROM watches AS watch
+            SELECT watch.token, watch.match_id, watch.subscription, titles.goal, titles.final, scopes.scope FROM watches AS watch
+            LEFT JOIN notification_scopes AS scopes ON scopes.token = watch.token
             LEFT JOIN notification_titles AS titles ON titles.token = watch.token
             WHERE watch.match_id IN (?, ?) AND watch.created <= ?
               AND (watch.match_id = ? OR NOT EXISTS (
@@ -354,9 +413,11 @@ export class MatchMonitor extends DurableObject {
               ))`,
           id, ALL_MATCHES, now, ALL_MATCHES, ALL_MATCHES, now).toArray();
           for (const recipient of recipients) {
+            const scope = recipient.scope ? JSON.parse(recipient.scope) : DEFAULT_SCOPE;
+            if (recipient.match_id === ALL_MATCHES && (!follows(scope, current) || scope.events?.[alert.type] === false)) continue;
             const payload = JSON.stringify({
               title: notificationTitle(alert.type, alert.score, recipient),
-              body: alert.body, matchId: id, tag: `serie-a-${id}-${alert.key}`
+              body: alert.body, type: alert.type, matchId: id, league: current.league || "ita.1", homeId: current.homeId, awayId: current.awayId, tag: `serie-a-${id}-${alert.key}`
             });
             this.sql.exec(`INSERT INTO deliveries (match_id, token, subscription, payload, due)
               VALUES (?, ?, ?, ?, ?)`, id, recipient.token, recipient.subscription, payload, now);
@@ -374,21 +435,35 @@ export class MatchMonitor extends DurableObject {
     });
   }
 
+  activeScopes() {
+    return this.sql.exec(`SELECT DISTINCT s.scope FROM watches w LEFT JOIN notification_scopes s ON s.token=w.token
+      WHERE w.match_id=?`, ALL_MATCHES).toArray().map(row => row.scope ? JSON.parse(row.scope) : DEFAULT_SCOPE).filter(scope=>scope.events?.goal !== false || scope.events?.final !== false);
+  }
+
   async refreshCalendar(now) {
     if (!this.sql.exec("SELECT 1 FROM calendar_check WHERE due <= ?", now).toArray().length) return;
-
-    let matches;
-    try {
-      matches = await fetchCalendar(now);
-    } catch (error) {
-      console.warn("Aggiornamento calendario non riuscito:", error.message);
-      this.sql.exec("UPDATE calendar_check SET due = ?", now + 30 * MINUTE);
-      return;
-    }
+    const scopes = this.activeScopes();
+    const leagues = new Set(scopes.flatMap(scope => [...scope.leagues, ...scope.teams.map(team => team.league)]));
+    const matches = [];
+    let failed = false;
+    await Promise.all([...leagues].map(async league => {
+      try {
+        matches.push(...await fetchCalendar(now, league));
+      } catch (error) {
+        console.warn("Calendario non disponibile:", league, error.message);
+        failed = true;
+      }
+    }));
 
     this.ctx.storage.transactionSync(() => {
       if (!this.sql.exec("SELECT 1 FROM calendar_check").toArray().length) return;
+      const currentScopes = this.activeScopes();
+      for (const row of this.sql.exec("SELECT id,snapshot FROM matches WHERE id NOT IN (SELECT match_id FROM watches)").toArray()) {
+        const previous = JSON.parse(row.snapshot);
+        if (!currentScopes.some(scope => follows(scope, previous))) this.removeMatch(row.id);
+      }
       for (const match of matches) {
+        if (!currentScopes.some(scope => follows(scope, match))) continue;
         const [existing] = this.sql.exec("SELECT snapshot FROM matches WHERE id = ?", match.id).toArray();
         const previous = existing && JSON.parse(existing.snapshot);
         if (!previous) {
@@ -398,7 +473,9 @@ export class MatchMonitor extends DurableObject {
             Math.max(match.kickoff, now), JSON.stringify(match), match.id);
         }
       }
-      this.sql.exec("UPDATE calendar_check SET due = ?", now + DAY);
+      const changed = currentScopes.some(scope => [...scope.leagues, ...scope.teams.map(team => team.league)].some(id => !leagues.has(id)));
+      if (!currentScopes.some(scope => scope.leagues.length || scope.teams.length)) this.sql.exec("DELETE FROM calendar_check");
+      else this.sql.exec("UPDATE calendar_check SET due = ?", changed ? Date.now() : now + (failed ? 30 * MINUTE : DAY));
     });
   }
 
@@ -406,35 +483,38 @@ export class MatchMonitor extends DurableObject {
     const due = this.sql.exec("SELECT id, snapshot FROM matches WHERE due <= ? ORDER BY due", now).toArray();
     if (!due.length) return;
     const matches = due.map(row => JSON.parse(row.snapshot));
-    let scoreboard;
-    try {
-      scoreboard = await fetchScoreboard(matches);
-    } catch (error) {
-      console.warn("Controllo risultati non riuscito:", error.message);
-      for (const match of matches) this.storeScan(match.id, match, null, now);
-      return;
-    }
-
-    for (const match of matches) {
-      let current = scoreboard.get(match.id);
-      if (!current && match.state !== "live") {
-        try {
-          // A match rescheduled to a different date falls out of the scoreboard range.
-          current = await fetchMatch(match.id);
-        } catch { /* Retry only inside the kick-off window. */ }
+    for (const [league, group] of Map.groupBy(matches, match => match.league || "ita.1")) {
+      let scoreboard;
+      try {
+        scoreboard = await fetchScoreboard(group);
+      } catch (error) {
+        console.warn("Controllo risultati non riuscito:", league, error.message);
       }
-      this.storeScan(match.id, match, current, now);
+      for (const match of group) {
+        let current = scoreboard?.get(match.id);
+        if (scoreboard && !current) {
+          try {
+            current = await fetchMatch(match.id, league);
+          } catch { /* Retry within the match's polling window. */ }
+        }
+        this.storeScan(match.id, match, current, now);
+      }
     }
   }
 
   async deliver(now) {
-    const deliveries = this.sql.exec("SELECT * FROM deliveries WHERE due <= ? ORDER BY id LIMIT ?", now, DELIVERY_BATCH).toArray();
+    const deliveries = this.sql.exec(`SELECT d.* FROM deliveries d WHERE d.due <= ? AND NOT EXISTS (
+      SELECT 1 FROM deliveries p WHERE p.token=d.token AND p.match_id=d.match_id AND p.id<d.id AND p.due>?
+    ) ORDER BY d.id LIMIT ?`, now, now, DELIVERY_BATCH).toArray();
     // Send to different devices concurrently, keeping goal/FT ordering for each device.
     const devices = Map.groupBy(deliveries, row => row.token);
     const groups = [...devices.values()];
     for (let offset = 0; offset < groups.length; offset += 5) {
       await Promise.all(groups.slice(offset, offset + 5).map(async group => {
-        for (const row of group) await this.send(row, now);
+        const delayed = new Set();
+        for (const row of group) {
+          if (!delayed.has(row.match_id) && await this.send(row, now) === false) delayed.add(row.match_id);
+        }
       }));
     }
   }
@@ -474,7 +554,10 @@ export class MatchMonitor extends DurableObject {
       this.ctx.storage.transactionSync(() => {
         this.sql.exec("DELETE FROM watches WHERE token = ? AND subscription = ?", row.token, row.subscription);
         this.sql.exec("DELETE FROM deliveries WHERE token = ? AND subscription = ?", row.token, row.subscription);
-        if (!this.isSubscribed(ALL_MATCHES, row.token)) this.sql.exec("DELETE FROM notification_titles WHERE token = ?", row.token);
+        if (!this.isSubscribed(ALL_MATCHES, row.token)) {
+          this.sql.exec("DELETE FROM notification_titles WHERE token = ?", row.token);
+          this.sql.exec("DELETE FROM notification_scopes WHERE token = ?", row.token);
+        }
         this.removeUnwatched();
       });
     } else if (terminal) {
@@ -482,6 +565,7 @@ export class MatchMonitor extends DurableObject {
     } else {
       const retryAt = now + MINUTE * (row.attempts + 1);
       this.sql.exec("UPDATE deliveries SET due = ?, attempts = attempts + 1 WHERE id = ?", retryAt, row.id);
+      return false;
     }
   }
 

@@ -1,6 +1,8 @@
 {
   "name": "Serie A Live",
   "short_name": "Serie A Live",
+  "id": "./",
+  "lang": "it",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

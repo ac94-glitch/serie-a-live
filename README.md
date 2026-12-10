@@ -1,37 +1,28 @@
-# Notifiche Gol e Finale
+# Serie A Live
 
-Il sito resta su GitHub Pages. Il Worker Cloudflare usa un Durable Object SQLite per salvare le iscrizioni, raggruppare le partite in diretta nella stessa lettura ESPN e inviare le notifiche Web Push. È compatibile con il piano Workers Free. L’orario del primo controllo e quello dei controlli successivi sono salvati come allarme del Durable Object.
+Web app di risultati in italiano per sette competizioni. GitHub Pages serve la pagina e le icone. Il Worker Cloudflare legge ESPN e invia gli avvisi anche a web app chiusa. Il Durable Object conserva le preferenze di ogni dispositivo, le iscrizioni push e la coppia di chiavi VAPID.
 
-## Pubblicazione da iPhone
+## Aggiornare da iPhone
 
-Estrai lo ZIP nell’app File. Nel repository GitHub `ac94-glitch/serie-a-live`, apri **Add file → Upload files** da Safari. Nella cartella pubblicata da GitHub Pages porta i file aggiornati `index.html`, `push.js` e `service-worker.js`. Lascia le icone e il manifest già presenti.
+1. Estrai lo ZIP nell’app File. In Safari apri il repository GitHub `ac94-glitch/serie-a-live` sul branch `main`.
+2. Usa **Add file → Upload files**. Seleziona i file estratti e conferma con **Commit changes**. Il pacchetto segue la struttura del repository esistente. `index.html`, `worker.js`, `matches.js` e `wrangler.jsonc` si trovano tutti alla radice.
+3. Controlla l’esito di **Actions → Pages** su GitHub e di **Deployments** nel Worker Cloudflare `serie-a-live-push`. Il collegamento esistente usa la radice del repository e il comando `npx wrangler deploy`. Per mantenere le iscrizioni usa lo stesso Worker, lo stesso binding `MATCH_MONITOR` e la migrazione `v1` inclusa.
+4. Quando entrambe le pubblicazioni sono completate, chiudi e riapri la web app dalla schermata Home. Su iPhone le notifiche web richiedono iOS 16.4 o successivo e l’avvio dalla schermata Home.
 
-Per i file del server, crea prima la cartella `cloudflare` usando **Add file → Create new file** e indicando `cloudflare/wrangler.jsonc` come nome. Copia il contenuto del file omonimo dallo ZIP. Dopo il commit, apri la cartella `cloudflare` e carica gli altri file al suo interno, inclusi `package.json`, `package-lock.json`, `worker.js` e `matches.js`.
+## Scegliere le partite
 
-Dal [pannello Cloudflare](https://dash.cloudflare.com/), apri **Workers & Pages → Create application → GitHub**. Autorizza l’accesso al repository e imposta:
+Apri la campanella, scegli la competizione e abilita **Tutte le partite della competizione** oppure seleziona i singoli club. Puoi ripetere la scelta per ciascuna competizione. Ad esempio puoi seguire tutta la Serie A e solo le partite del Napoli in Champions League. La scelta di un club vale in casa e in trasferta nella competizione indicata.
 
-- Nome del Worker: `serie-a-live-push`
-- Cartella radice: `cloudflare` se la cartella è alla radice del repository
-- Comando di build: lascia vuoto
-- Comando di deploy: `npx wrangler deploy`
-- Branch di produzione: il branch GitHub dove hai caricato i file
+Seleziona **Gol**, **Risultati finali** o entrambi. Queste due opzioni valgono per tutte le partite selezionate sul dispositivo. Con **Attiva avvisi** registri la prima scelta. In seguito usa **Salva preferenze**. Le vecchie iscrizioni generali partono con la Serie A, entrambi gli eventi e i titoli già salvati.
 
-Se Cloudflare chiede di configurare un sottodominio gratuito `workers.dev`, completa quel passaggio. Dopo **Save and Deploy**, copia l’URL del Worker e incollalo nella costante `PUSH_API` in `push.js`, usando il pulsante di modifica su GitHub. Con il commit di questo ultimo cambio, GitHub Pages pubblicherà la campanella. Il Worker genera e conserva la coppia di chiavi Web Push al primo accesso e restituisce alla web app solo la chiave pubblica.
+## Provare una notifica
 
-## Pubblicazione tramite terminale
+Scegli Gol o Finale nell’anteprima, modifica l’intestazione e premi **Invia prova**. Torna alla Home. Dopo circa otto secondi il Worker prova a inviare il messaggio. Riapri la campanella per controllare l’esito. La conferma del dispositivo indica che il service worker ha mostrato la notifica. Un avviso partita apre il dettaglio della gara e della competizione corrispondenti.
 
-Dalla cartella `serie-a-live/cloudflare`, con Node.js 22 o successivo:
+## Controlli delle partite
 
-```sh
-npm ci
-npx wrangler login
-npm run deploy
-```
+Il server pianifica le gare per le preferenze attive e condivide la lettura del tabellone tra gli iscritti alla stessa competizione. Il calendario viene riletto al cambio delle preferenze e periodicamente. In prossimità del calcio d’inizio verifica lo stato. Durante la diretta aggiorna il risultato circa una volta al minuto. Un ritardo del feed ESPN può ritardare anche l’avviso.
 
-Copia l’URL del Worker in `PUSH_API` e pubblica `index.html`, `push.js` e `service-worker.js` su GitHub Pages. Se usi un dominio diverso, aggiorna anche `APP_URL` in `wrangler.jsonc`.
+## Verifica da terminale
 
-## Prova su iPhone
-
-Apri Serie A Live dalla schermata Home, entra nei dettagli di una partita futura o in corso e tocca la campanella. Dopo aver consentito gli avvisi, controlla il messaggio «Avvisi Gol e Finale attivi». Chiudi l’app e verifica la consegna durante la partita. Toccando un avviso si riaprono i dettagli della partita. Un secondo tocco sulla campanella disattiva gli avvisi per quella partita.
-
-Il controllo al minuto parte quando la fonte dati conferma la diretta. Al calcio d’inizio sono previsti controlli più distanziati se il feed risulta ancora in attesa. I rinvii con nuovo orario vengono riprogrammati quando il feed lo comunica. A FT il monitoraggio della partita termina e lo stesso allarme rimane disponibile per le eventuali partite ancora seguite.
+Nella cartella estratta, con Node.js 22.12 o successivo, esegui `npm ci` e `npx wrangler deploy --dry-run` per verificare il pacchetto del Worker. Il deploy effettivo viene effettuato dalla build Cloudflare collegata al repository.

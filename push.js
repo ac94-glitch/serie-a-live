@@ -26,6 +26,135 @@
     final: { score: "Napoli 2–1 Lecce", body: "Risultato finale" }
   };
 
+  const leagueSelect = document.getElementById("appPushLeague");
+  const allTeams = document.getElementById("appPushAllTeams");
+  const teamDetails = document.getElementById("appPushTeams");
+  const teamSearch = document.getElementById("appPushTeamSearch");
+  const teamList = document.getElementById("appPushTeamList");
+  const teamsRetry = document.getElementById("appPushTeamsRetry");
+  const goalsEnabled = document.getElementById("appPushGoals");
+  const finalsEnabled = document.getElementById("appPushFinals");
+  const stop = document.getElementById("appPushStop");
+  let catalog;
+  let filters = {leagues:["ita.1"],teams:[],events:{goal:true,final:true}};
+  let remoteFollowing = false;
+  const rosters = new Map();
+
+  function tidy(filters){
+    const leagues = [...new Set(filters.leagues ?? ["ita.1"])].sort();
+    const teams = (filters.teams ?? []).map(({league,id})=>({league,id:String(id)}))
+      .sort((a,b)=>a.league.localeCompare(b.league) || a.id.localeCompare(b.id));
+    const events = {goal:filters.events?.goal ?? true,final:filters.events?.final ?? true};
+    return {leagues,teams,events};
+  }
+
+  let savedFilters = JSON.stringify(tidy(filters));
+
+  document.addEventListener("calcio:push-leagues",event=>{
+    catalog = event.detail;
+    leagueSelect.replaceChildren(...catalog.leagues.map(league=>new Option(league.name,league.id)));
+    leagueSelect.value = catalog.current;
+    render();
+  },{once:true});
+
+  function updateScope(){
+    if(!catalog) return;
+    const id = leagueSelect.value;
+    for(const option of leagueSelect.options){
+      const name = catalog.leagues.find(league=>league.id === option.value).name;
+      const count = filters.teams.filter(team=>team.league === option.value).length;
+      const status = filters.leagues.includes(option.value) ? " · tutte" : count ? ` · ${count}` : "";
+      option.textContent = name + status;
+    }
+    allTeams.checked = filters.leagues.includes(id);
+    teamDetails.hidden = allTeams.checked;
+    goalsEnabled.checked = filters.events.goal;
+    finalsEnabled.checked = filters.events.final;
+    const teamCount = filters.teams.filter(team=>!filters.leagues.includes(team.league)).length;
+    const summary = [
+      filters.leagues.length ? `${filters.leagues.length} competizion${filters.leagues.length === 1 ? "e" : "i"}` : "",
+      teamCount ? `${teamCount} squadr${teamCount === 1 ? "a" : "e"}` : ""
+    ].filter(Boolean);
+    document.getElementById("appPushScopeSummary").textContent = summary.length
+      ? "Selezione: " + summary.join(" e ") : "Nessuna partita selezionata.";
+    if(!filters.events.goal && !filters.events.final){
+      document.getElementById("appPushScopeSummary").textContent += " Avvisi gol e finale sospesi.";
+    }
+  }
+
+  function showRoster(){
+    const id = leagueSelect.value;
+    const entry = rosters.get(id);
+    teamsRetry.hidden = !entry?.error;
+    const search = teamSearch.value.trim().toLocaleLowerCase("it");
+    const teams = new Map((entry?.teams || []).map(team=>[team.id,team.name]));
+    for(const team of filters.teams){
+      if(team.league === id && !teams.has(team.id)) teams.set(team.id,`Squadra ${team.id}`);
+    }
+    const items = [];
+    if(entry?.error || !entry?.teams){
+      const status = document.createElement("p");
+      status.setAttribute("role","status");
+      status.textContent = entry?.error ? "Elenco squadre non disponibile." : "Caricamento squadre…";
+      items.push(status);
+    }
+    for(const [teamId,name] of teams){
+      if(search && !name.toLocaleLowerCase("it").includes(search)) continue;
+      const label = document.createElement("label");
+      label.className = "push-choice";
+      const choice = document.createElement("input");
+      choice.type = "checkbox";
+      choice.value = teamId;
+      choice.checked = filters.teams.some(team=>team.league === id && team.id === teamId);
+      label.append(choice,name);
+      items.push(label);
+    }
+    teamList.replaceChildren(...items);
+    if(!items.length) teamList.textContent = "Nessuna squadra trovata.";
+  }
+
+  async function loadRoster(){
+    if(!catalog || !teamDetails.open || teamDetails.hidden) return;
+    const id = leagueSelect.value;
+    if(rosters.has(id)){showRoster(); return;}
+    rosters.set(id,{});
+    showRoster();
+    try{
+      const teams = await catalog.teams(id);
+      if(!teams.length) throw new Error();
+      rosters.set(id,{teams});
+    }catch{rosters.set(id,{error:true});}
+    if(id === leagueSelect.value) showRoster();
+  }
+
+  leagueSelect.addEventListener("change",()=>{
+    teamSearch.value = "";
+    updateScope();
+    loadRoster();
+  });
+  allTeams.addEventListener("change",()=>{
+    const id = leagueSelect.value;
+    filters.leagues = filters.leagues.filter(league=>league !== id);
+    if(allTeams.checked) filters.leagues.push(id);
+    else teamDetails.open = true;
+    render();
+    loadRoster();
+  });
+  teamDetails.addEventListener("toggle",loadRoster);
+  teamsRetry.addEventListener("click",()=>{rosters.delete(leagueSelect.value);loadRoster();});
+  teamSearch.addEventListener("input",showRoster);
+  teamList.addEventListener("change",event=>{
+    const choice = event.target;
+    if(choice.type !== "checkbox") return;
+    const id = leagueSelect.value;
+    filters.teams = filters.teams.filter(team=>team.league !== id || team.id !== choice.value);
+    if(choice.checked) filters.teams.push({league:id,id:choice.value});
+    render();
+  });
+  for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"]]){
+    control.addEventListener("change",()=>{filters.events[key] = control.checked;render();});
+  }
+
   let type = "goal";
   let titles = { ...defaults };
   let savedTitles = { ...defaults };
@@ -34,6 +163,7 @@
   let applicationKey;
   let followed = false;
   let busy = true;
+  let needsReload = false;
   let setup;
   let testTimer;
   let testDeadline = 0;
@@ -84,15 +214,42 @@
     button.classList.toggle("is-active", followed);
     icon.className = followed ? "ph ph-bell-ringing" : "ph ph-bell";
     toggle.setAttribute("aria-pressed", String(followed));
-    toggle.textContent = followed ? "Disattiva avvisi" : "Attiva avvisi";
+    toggle.textContent = needsReload ? "Ricarica preferenze" : followed ? "Disattiva avvisi" : remoteFollowing ? "Riattiva avvisi" : "Attiva avvisi";
+    stop.hidden = !remoteFollowing || followed;
+    stop.disabled = busy;
+    document.getElementById("appPushScope").disabled = busy || needsReload;
+    document.getElementById("appPushEvents").disabled = busy || needsReload;
+    updateScope();
     toggle.disabled = busy;
     input.disabled = busy;
     save.hidden = test.hidden = !followed;
-    save.disabled = busy || !titles.goal.trim() || !titles.final.trim() ||
-      Object.keys(titles).every(key => titles[key].trim() === savedTitles[key]);
+    save.disabled = busy || needsReload || !titles.goal.trim() || !titles.final.trim() ||
+      (Object.keys(titles).every(key => titles[key].trim() === savedTitles[key]) && JSON.stringify(tidy(filters)) === savedFilters);
     test.disabled = busy || !titles[type].trim();
     previewTitle.textContent = `${titles[type].trim() || defaults[type]} · ${previews[type].score}`;
     previewBody.textContent = previews[type].body;
+  }
+
+  function preferences(){
+    return {goal:titles.goal.trim(),final:titles.final.trim(),...tidy(filters)};
+  }
+
+  function applyPreferences(data){
+    savedTitles = {goal:data.goal || defaults.goal,final:data.final || defaults.final};
+    titles = {...savedTitles};
+    filters = tidy(data);
+    savedFilters = JSON.stringify(filters);
+    input.value = titles[type];
+    if(teamDetails.open) showRoster();
+  }
+
+  function confirmPreferences(data){
+    const wanted = preferences();
+    if(JSON.stringify(tidy(wanted)) !== JSON.stringify(tidy(data)) ||
+       wanted.goal !== data.goal || wanted.final !== data.final){
+      throw new Error("Il server non ha confermato le preferenze. Controlla il deploy del Worker e riprova.");
+    }
+    applyPreferences(data);
   }
 
   function setOpen(open) {
@@ -122,7 +279,7 @@
         if (!remote.subscribed) {
           if (subscription) await subscription.unsubscribe();
           subscription = null;
-          followed = false;
+          followed = remoteFollowing = false;
           render();
         }
       }
@@ -154,6 +311,10 @@
   }
 
   button.addEventListener("click", () => setOpen(panel.hidden));
+  document.getElementById("appPushClose").addEventListener("click",()=>{
+    setOpen(false);
+    button.focus();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearTimeout(testTimer);
     else checkTest();
@@ -174,35 +335,45 @@
     render();
   });
 
-  toggle.addEventListener("click", () => perform(async () => {
-    if (!followed && Notification.permission === "denied") {
-      throw new Error("Consenti le notifiche dalle impostazioni dell’iPhone.");
+  async function unsubscribe(){
+    await authenticated(SUBSCRIPTION_PATH,"DELETE");
+    remoteFollowing = followed = false;
+    message.textContent = "Avvisi disattivati su questo dispositivo.";
+    testMessage.textContent = "";
+    clearTimeout(testTimer);
+    testDeadline = 0;
+    if(subscription){
+      await subscription.unsubscribe();
+      subscription = await registration.pushManager.getSubscription();
     }
-    if (!registration || !applicationKey) {
+  }
+
+  stop.addEventListener("click",()=>perform(unsubscribe));
+  toggle.addEventListener("click", () => perform(async () => {
+    if(needsReload) return load();
+    if(followed) return unsubscribe();
+    if(Notification.permission === "denied"){
+      throw new Error("Consenti le notifiche nelle impostazioni del dispositivo.");
+    }
+    if(!registration || !applicationKey){
       await prepare();
       message.textContent = "Tocca di nuovo Attiva avvisi.";
       return;
     }
-    if (followed) {
-      await authenticated(SUBSCRIPTION_PATH, "DELETE");
-      followed = false;
-      savedTitles = { ...defaults };
-      message.textContent = "Avvisi disattivati.";
-      if (testMessage) testMessage.textContent = "";
-      return;
-    }
-    // Initiate the permission request directly from the tap, before any fetch.
-    subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationKey });
-    const state = await authenticated(SUBSCRIPTION_PATH, "POST", { subscription: subscription.toJSON() });
-    followed = state.subscribed;
-    message.textContent = "Avvisi Gol e Finale attivi per tutta la Serie A.";
+    subscription ||= await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:applicationKey});
+    const state = await authenticated(SUBSCRIPTION_PATH,"POST",{
+      subscription:subscription.toJSON(),preferences:preferences()
+    });
+    remoteFollowing = followed = state.subscribed;
+    if(!followed) throw new Error("Iscrizione non confermata. Riprova.");
+    confirmPreferences(await authenticated(PREFERENCES_PATH));
+    message.textContent = "Preferenze salvate. Avvisi attivi su questo dispositivo.";
   }));
 
   save.addEventListener("click", () => perform(async () => {
-    savedTitles = await authenticated(PREFERENCES_PATH, "PUT", titles);
-    titles = { ...savedTitles };
-    input.value = titles[type];
-    message.textContent = "Intestazioni salvate.";
+    const data = await authenticated(PREFERENCES_PATH,"PUT",preferences());
+    confirmPreferences(data);
+    message.textContent = "Preferenze salvate.";
   }));
 
   test.addEventListener("click", () => perform(async () => {
@@ -213,22 +384,28 @@
   }));
 
   async function load() {
+    busy = true;
+    needsReload = false;
     button.hidden = false;
     input.value = titles[type];
     render();
     try {
       await prepare();
-      if (subscription && localStorage.getItem(TOKEN_KEY)) {
+      if(localStorage.getItem(TOKEN_KEY)){
         const state = await authenticated(SUBSCRIPTION_PATH);
-        followed = state.subscribed;
-        if (followed) {
-          savedTitles = await authenticated(PREFERENCES_PATH);
-          titles = { ...savedTitles };
-          input.value = titles[type];
+        remoteFollowing = state.subscribed;
+        if(remoteFollowing){
+          applyPreferences(await authenticated(PREFERENCES_PATH));
+          const usable = subscription && Notification.permission === "granted";
+          if(usable && state.endpoint && state.endpoint !== subscription.endpoint){
+            await authenticated(SUBSCRIPTION_PATH,"POST",{subscription:subscription.toJSON()});
+          }
+          followed = Boolean(usable);
         }
       }
     } catch {
-      message.textContent = "Impostazioni avvisi non disponibili. Riprova tra poco.";
+      needsReload = true;
+      message.textContent = "Impostazioni avvisi non disponibili. Tocca Ricarica preferenze.";
     } finally {
       busy = false;
       render();

@@ -18,7 +18,10 @@ self.addEventListener("push", event => {
   if (!isMatch && payload.type !== "test") return;
   const scope = self.registration.scope;
   const url = new URL(scope);
-  if (isMatch) url.searchParams.set("match", String(payload.matchId));
+  if (isMatch) {
+    url.searchParams.set("match", String(payload.matchId));
+    if (typeof payload.league === "string") url.searchParams.set("league", payload.league);
+  }
 
   event.waitUntil((async () => {
     await self.registration.showNotification(payload.title, {
