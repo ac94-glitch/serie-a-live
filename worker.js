@@ -290,8 +290,8 @@ export class MatchMonitor extends DurableObject {
       const payload = JSON.stringify({
         type: "test",
         receipt,
-        title: notificationTitle(type, type === "goal" ? "Napoli 1–0 Lecce" : "Napoli 2–1 Lecce", { [type]: title }),
-        body: type === "goal" ? "Matteo Politano · Notifica di prova" : "Risultato finale · Notifica di prova",
+        title: notificationTitle(type, type === "goal" ? "Milan 2–0 Inter" : "Milan 3–1 Inter", { [type]: title }),
+        body: type === "goal" ? "A. Rabiot · 10′ · Notifica di prova" : "Risultato finale · Notifica di prova",
         tag: "serie-a-live-test"
       });
       this.sql.exec(`INSERT INTO deliveries (match_id, token, subscription, payload, due)

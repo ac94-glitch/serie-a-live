@@ -22,8 +22,8 @@
   const typeButtons = [...panel.querySelectorAll("[data-push-type]")];
   const defaults = { goal: "⚽ Gol", final: "🏁 Finale" };
   const previews = {
-    goal: { score: "Napoli 1–0 Lecce", body: "Matteo Politano" },
-    final: { score: "Napoli 2–1 Lecce", body: "Risultato finale" }
+    goal: { score: "Milan 2–0 Inter", body: "A. Rabiot · 10′" },
+    final: { score: "Milan 3–1 Inter", body: "Risultato finale" }
   };
 
   const leagueSelect = document.getElementById("appPushLeague");
@@ -210,6 +210,8 @@
     return setup;
   }
 
+  let lastPublishedSettings;
+
   function render() {
     button.classList.toggle("is-active", followed);
     icon.className = followed ? "ph ph-bell-ringing" : "ph ph-bell";
@@ -228,6 +230,14 @@
     test.disabled = busy || !titles[type].trim();
     previewTitle.textContent = `${titles[type].trim() || defaults[type]} · ${previews[type].score}`;
     previewBody.textContent = previews[type].body;
+    if(!busy){
+      const settings = needsReload ? null : {...JSON.parse(savedFilters),followed};
+      const serialized = JSON.stringify(settings);
+      if(serialized !== lastPublishedSettings){
+        lastPublishedSettings = serialized;
+        document.dispatchEvent(new CustomEvent("calcio:push-saved",{detail:settings}));
+      }
+    }
   }
 
   function preferences(){
@@ -252,16 +262,9 @@
     applyPreferences(data);
   }
 
-  function setOpen(open) {
-    panel.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-    if (open) checkTest();
-    else clearTimeout(testTimer);
-  }
-
   async function checkTest() {
     clearTimeout(testTimer);
-    if (!testMessage || testCheckInProgress || panel.hidden || document.hidden || !localStorage.getItem(TOKEN_KEY)) return;
+    if (!testMessage || testCheckInProgress || !panel.open || document.hidden || !localStorage.getItem(TOKEN_KEY)) return;
     testCheckInProgress = true;
     try {
       const { state, code } = await authenticated(TEST_PATH);
@@ -283,7 +286,7 @@
           render();
         }
       }
-      if (["queued", "accepted"].includes(state) && Date.now() < testDeadline && !panel.hidden && !document.hidden) {
+      if (["queued", "accepted"].includes(state) && Date.now() < testDeadline && panel.open && !document.hidden) {
         testTimer = setTimeout(checkTest, 3_000);
       }
     } catch {
@@ -310,19 +313,28 @@
     }
   }
 
-  button.addEventListener("click", () => setOpen(panel.hidden));
-  document.getElementById("appPushClose").addEventListener("click",()=>{
-    setOpen(false);
-    button.focus();
+  button.addEventListener("click", () => {
+    panel.showModal();
+    panel.scrollTop = 0;
+    button.setAttribute("aria-expanded","true");
+    checkTest();
+  });
+  document.getElementById("appPushClose").addEventListener("click",()=>panel.close());
+  panel.addEventListener("close",()=>{
+    button.setAttribute("aria-expanded","false");
+    clearTimeout(testTimer);
+    button.focus({preventScroll:true});
+  });
+  panel.addEventListener("click",event=>{
+    if(event.target !== panel) return;
+    const rect = panel.getBoundingClientRect();
+    if(event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom){
+      panel.close();
+    }
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearTimeout(testTimer);
     else checkTest();
-  });
-  panel.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    setOpen(false);
-    button.focus();
   });
   typeButtons.forEach(control => control.addEventListener("click", () => {
     type = control.dataset.pushType;

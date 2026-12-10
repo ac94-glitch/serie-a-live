@@ -1,6 +1,16 @@
-# Serie A Live
+# Calcio Live
 
-Web app di risultati in italiano per sette competizioni. GitHub Pages serve la pagina e le icone. Il Worker Cloudflare legge ESPN e invia gli avvisi anche a web app chiusa. Il Durable Object conserva le preferenze di ogni dispositivo, le iscrizioni push e la coppia di chiavi VAPID.
+[Apri Calcio Live](https://ac94-glitch.github.io/serie-a-live/)
+
+Web app per seguire risultati, calendari e classifiche di sette competizioni di calcio. Puoi ricevere notifiche per gol e risultati finali, scegliendo le squadre e i campionati che segui.
+
+## Installa su iPhone
+
+Apri il sito in Safari, tocca Condividi e scegli «Aggiungi alla schermata Home». Apri l’app dalla Home e usa la campanella per configurare gli avvisi.
+
+## Come funziona
+
+GitHub Pages ospita la web app. Un Worker su Cloudflare gestisce le notifiche, usando i dati delle partite forniti da ESPN.
 
 ## Aggiornare da iPhone
 

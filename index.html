@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" id="themeColor" content="#f2f2f7">
   <meta name="color-scheme" content="light dark">
-  <title>Serie A Live</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="seriea-live-v3-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="seriea-live-v3-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="seriea-live-v3-180.png">
-  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="seriea-live-v3-180.png">
+  <title>Calcio Live</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="calcio-live-icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="calcio-live-icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="calcio-live-icon-180.png">
+  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="calcio-live-icon-180.png">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://site.api.espn.com" crossorigin>
   <link rel="preconnect" href="https://sports.core.api.espn.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
-  <meta name="apple-mobile-web-app-title" content="Serie A Live">
+  <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="app-version" content="3.8.0">
   <script>
@@ -1566,13 +1566,39 @@
     .header-actions .app-push-btn.is-active,.header-actions .app-push-btn[aria-expanded="true"]{
       background:var(--accent-soft);color:var(--accent);
     }
-    .app-push-panel{
-      max-width:440px;margin:0 auto 10px;padding:12px;
-      border:1px solid var(--line);border-radius:16px;background:var(--card);
+    dialog.app-push-panel{
+      position:fixed;
+      inset:auto 0 0;
+      margin:0 auto;
+      max-width:none;
+      max-height:min(82dvh,720px);
+      box-sizing:border-box;
+      color:var(--ink);
+      overflow:auto;
+      overscroll-behavior:contain;
     }
-    @media(max-width:472px){.app-push-panel{margin-inline:16px}}
-    .app-push-panel{max-height:min(65vh,560px);max-height:min(65dvh,560px);overflow-y:auto;overscroll-behavior:contain}
-    .app-push-heading{display:flex;align-items:center;justify-content:space-between}
+    .app-push-panel::backdrop{
+      background:rgba(0,0,0,.28);
+      backdrop-filter:blur(6px);
+      -webkit-backdrop-filter:blur(6px);
+    }
+    html.theme-dark .app-push-panel::backdrop{background:rgba(0,0,0,.48)}
+    body:has(.app-push-panel[open]){overflow:hidden}
+    .app-push-heading{
+      display:flex;align-items:center;justify-content:space-between;
+      gap:12px;margin:6px 0 14px;
+    }
+    .app-push-panel .app-push-heading h2{margin:0;font-size:1.25rem}
+    .app-push-panel .team-sheet-close{border:0;border-radius:50%;flex:none;padding:0}
+    .match-card{position:relative}
+    .match-push-dot{
+      position:absolute;inset-block-start:9px;inset-inline-start:9px;
+      width:7px;height:7px;border-radius:50%;
+      pointer-events:none;z-index:1;background:var(--muted);
+    }
+    .match-push-dot[data-enabled="true"]{background:#15955f}
+    html.theme-dark .match-push-dot[data-enabled="true"]{background:#40d293}
+    @media(prefers-reduced-motion:reduce){.app-push-panel{animation:none}}
     .app-push-panel select{width:100%;min-height:44px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit}
     .app-push-panel .push-choice{display:flex;align-items:center;gap:8px;min-height:44px}
     .app-push-panel .push-choice input{width:20px;min-height:20px;accent-color:var(--accent)}
@@ -3884,7 +3910,7 @@
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
         </button>
         <button class="refresh-btn app-push-btn" id="appPushButton" type="button"
-          aria-label="Notifiche partite" aria-controls="appPushPanel" aria-expanded="false" hidden>
+          aria-label="Notifiche partite" aria-haspopup="dialog" aria-controls="appPushPanel" aria-expanded="false" hidden>
           <i class="ph ph-bell" aria-hidden="true"></i>
         </button>
         <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Aggiorna dati" title="Aggiorna">
@@ -3894,47 +3920,6 @@
       <div class="season" id="seasonLabel">Stagione</div>
       <div class="updated" id="updated">—</div>
     </header>
-    <section class="app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading" hidden>
-      <div class="app-push-heading"><h2 id="appPushHeading">Notifiche partite</h2>
-        <button id="appPushClose" type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
-      <fieldset id="appPushScope" aria-label="Partite seguite">
-        <label>Competizione <select id="appPushLeague"></select></label>
-        <label class="push-choice"><input type="checkbox" id="appPushAllTeams"> Tutte le partite della competizione</label>
-        <details id="appPushTeams">
-          <summary>Scegli le squadre</summary>
-          <p class="push-help">Ricevi gol e finali per le loro partite in questa competizione.</p>
-          <label>Cerca squadra <input id="appPushTeamSearch" type="search" autocomplete="off"></label>
-          <div class="push-teams-list" id="appPushTeamList" role="group" aria-label="Squadre"></div>
-          <button type="button" id="appPushTeamsRetry" hidden>Ricarica squadre</button>
-        </details>
-        <p id="appPushScopeSummary" class="push-help" role="status"></p>
-      </fieldset>
-      <fieldset id="appPushEvents">
-        <legend>Avvisami per</legend>
-        <div class="app-push-actions">
-          <label class="push-choice"><input type="checkbox" id="appPushGoals" checked> Gol</label>
-          <label class="push-choice"><input type="checkbox" id="appPushFinals" checked> Risultati finali</label>
-        </div>
-      </fieldset>
-      <div class="app-push-actions" role="group" aria-label="Tipo di anteprima">
-        <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
-        <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
-      </div>
-      <div class="app-push-preview">
-        <small>Anteprima · Serie A Live</small>
-        <strong id="appPushPreviewTitle"></strong>
-        <span id="appPushPreviewBody"></span>
-      </div>
-      <label>Intestazione <input id="appPushTitle" maxlength="40"></label>
-      <div class="app-push-actions">
-        <button type="button" id="appPushToggle" aria-pressed="false">Attiva avvisi</button>
-        <button type="button" id="appPushStop" hidden>Disattiva su questo dispositivo</button>
-        <button type="button" id="appPushSave" hidden>Salva preferenze</button>
-        <button class="primary" type="button" id="appPushTest" hidden>Invia prova</button>
-      </div>
-      <p class="app-push-message" id="appPushMessage" role="status"></p>
-      <p class="app-push-message" id="appPushTestStatus" role="status"></p>
-    </section>
   </div>
 
   <main>
@@ -3979,6 +3964,49 @@
   </div>
 
 
+    <dialog class="team-sheet app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading">
+      <div class="team-sheet-handle" aria-hidden="true"></div>
+      <div class="app-push-heading"><h2 id="appPushHeading">Notifiche partite</h2>
+        <button class="team-sheet-close" id="appPushClose" autofocus type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+      <fieldset id="appPushScope" aria-label="Partite seguite">
+        <label>Competizione <select id="appPushLeague"></select></label>
+        <label class="push-choice"><input type="checkbox" id="appPushAllTeams"> Tutte le partite della competizione</label>
+        <details id="appPushTeams">
+          <summary>Scegli le squadre</summary>
+          <p class="push-help">Ricevi gol e finali per le loro partite in questa competizione.</p>
+          <label>Cerca squadra <input id="appPushTeamSearch" type="search" autocomplete="off"></label>
+          <div class="push-teams-list" id="appPushTeamList" role="group" aria-label="Squadre"></div>
+          <button type="button" id="appPushTeamsRetry" hidden>Ricarica squadre</button>
+        </details>
+        <p id="appPushScopeSummary" class="push-help" role="status"></p>
+      </fieldset>
+      <fieldset id="appPushEvents">
+        <legend>Avvisami per</legend>
+        <div class="app-push-actions">
+          <label class="push-choice"><input type="checkbox" id="appPushGoals" checked> Gol</label>
+          <label class="push-choice"><input type="checkbox" id="appPushFinals" checked> Risultati finali</label>
+        </div>
+      </fieldset>
+      <div class="app-push-actions" role="group" aria-label="Tipo di anteprima">
+        <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
+        <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
+      </div>
+      <div class="app-push-preview">
+        <small>Anteprima · Calcio Live</small>
+        <strong id="appPushPreviewTitle"></strong>
+        <span id="appPushPreviewBody"></span>
+      </div>
+      <label>Intestazione <input id="appPushTitle" maxlength="40"></label>
+      <div class="app-push-actions">
+        <button type="button" id="appPushToggle" aria-pressed="false">Attiva avvisi</button>
+        <button type="button" id="appPushStop" hidden>Disattiva su questo dispositivo</button>
+        <button type="button" id="appPushSave" hidden>Salva preferenze</button>
+        <button class="primary" type="button" id="appPushTest" hidden>Invia prova</button>
+      </div>
+      <p class="app-push-message" id="appPushMessage" role="status"></p>
+      <p class="app-push-message" id="appPushTestStatus" role="status"></p>
+    </dialog>
+
   <div class="team-sheet-backdrop" id="teamSheetBackdrop" hidden>
     <section
       class="team-sheet"
@@ -4014,7 +4042,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=6"></script>
+<script src="push.js?v=8"></script>
 <script>
 (() => {
   "use strict";
@@ -4147,7 +4175,7 @@
 
   function renderBrand(){
     if(activeTab === "today"){
-      leagueBrand.innerHTML = '<img class="today-brand-icon" src="seriea-live-v3-180.png" alt=""><h1>Calcio</h1>';
+      leagueBrand.innerHTML = '<img class="today-brand-icon" src="calcio-live-icon-180.png" alt=""><h1>Calcio Live</h1>';
       seasonLabel.textContent = "Tutte le competizioni";
       return;
     }
@@ -8177,8 +8205,13 @@
         : "";
     }
     const id = String(m.id);
+    const pushDot = !m.fixtureNote && (m.status === "live" || m.status === "pre")
+      ? `<span class="match-push-dot" role="img" hidden
+          data-league="${esc(m.todayLeague || leagueId)}"
+          data-home="${esc(m.home.id ?? "")}" data-away="${esc(m.away.id ?? "")}"></span>` : "";
 
     return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}${compact ? " compact" : ""}" data-match-id="${esc(id)}">
+      ${pushDot}
       <div class="match-main">
         ${matchTeamHtml(m.home,"home",{interactive:!dayLeague})}
         <div class="scorebox">
@@ -8229,7 +8262,31 @@
     }).join("");
   }
 
+  let savedPushSettings = null;
+
+  function updateMatchPushIndicators(){
+    content.querySelectorAll(".match-push-dot").forEach(dot=>{
+      dot.hidden = !savedPushSettings;
+      if(!savedPushSettings) return;
+      const {followed,leagues,teams,events} = savedPushSettings;
+      const {league,home,away} = dot.dataset;
+      const covered = leagues.includes(league) ||
+        teams.some(team=>team.league === league && (team.id === home || team.id === away));
+      const enabled = followed && (events.goal || events.final) && covered;
+      const label = enabled ? "Notifiche attive" : "Notifiche disattivate";
+      dot.dataset.enabled = String(enabled);
+      dot.title = label;
+      dot.setAttribute("aria-label",label);
+    });
+  }
+
+  document.addEventListener("calcio:push-saved",event=>{
+    savedPushSettings = event.detail;
+    updateMatchPushIndicators();
+  });
+
   function setupMatchCards(source="matches"){
+    updateMatchPushIndicators();
     content.querySelectorAll(".match[data-match-id]").forEach(card=>{
       card.addEventListener("click",event=>{
         const control = event.target.closest("button,a,input,select,textarea");

@@ -26,7 +26,7 @@ self.addEventListener("push", event => {
   event.waitUntil((async () => {
     await self.registration.showNotification(payload.title, {
       body: payload.body || "",
-      icon: new URL("seriea-live-v3-192.png", scope).href,
+      icon: new URL("calcio-live-icon-192.png", scope).href,
       tag: payload.tag,
       data: { url: url.href }
     });
