@@ -2738,13 +2738,13 @@
     .competition-card strong{display:block;font-size:1rem}
     .competition-card small{display:block;margin-top:3px;color:var(--muted);font-size:.75rem}
     .competition-card > i{color:var(--accent);font-size:1rem}
-    .league-crest .dark-crest{display:none}
-    html.theme-dark .league-crest .light-crest{display:none}
-    html.theme-dark .league-crest .dark-crest{display:block}
-
-    /* V5.12 — ESPN original Juventus crest: dark variant where available.
-       CSS recoloring is used only if ESPN's dark image is unavailable. */
-    html.theme-dark img.juve-logo.juve-logo-fallback{filter:brightness(0) invert(1)!important}
+    img.club-crest,img.competition-crest{
+      filter:drop-shadow(0 0 .65px rgba(18,28,47,.65));
+    }
+    html.theme-dark img.club-crest,html.theme-dark img.competition-crest{
+      filter:drop-shadow(0 0 .65px rgba(255,255,255,.62));
+    }
+    html.theme-dark img.juve-logo.crest-fallback{filter:brightness(0) invert(1)}
 
     /* Marcatori e Assist con la stessa densità visiva della Classifica. */
     .leader-row{
@@ -4190,8 +4190,7 @@
   function leagueLogoHtml(logo){
     const logoBase = "https://a.espncdn.com/i/leaguelogos/soccer/";
     return `<span class="league-crest">
-      <img class="light-crest" src="${logoBase}500/${logo}.png" alt="">
-      <img class="dark-crest" src="${logoBase}500-dark/${logo}.png" alt="">
+      <img class="competition-crest" src="${logoBase}500/${logo}.png" alt="">
     </span>`;
   }
 
@@ -4385,7 +4384,7 @@
     }
 
     updateThemeButton();
-    syncJuventusLogos();
+    syncCrests();
   }
 
   function setupThemeControl(){
@@ -4597,60 +4596,64 @@
   function teamName(c){
     return c?.team?.shortDisplayName || c?.team?.displayName || c?.team?.name || "—";
   }
-  // Juventus only: use the ESPN team ID or a known name, not the image's color.
-  function juventusLogoClass(name="", id=""){
-    const teamId = String(id ?? "").trim();
-    const normalized = String(name ?? "").trim().toLowerCase();
-    return teamId === "111" || /\b(juventus|juve)\b/i.test(normalized)
-      ? " juve-logo"
-      : "";
+  function clubCrestClass(name="",id=""){
+    const juventus = String(id) === "111" || /\b(juventus|juve)\b/i.test(name || "");
+    return juventus ? " club-crest juve-logo" : " club-crest";
   }
 
-  // V5.12: keep ESPN's original Juventus artwork. ESPN may publish a
-  // separate 500-dark/100-dark variant; otherwise use the original PNG.
-  function espnJuventusDarkUrl(url){
+  function espnDarkCrestUrl(url){
     try{
       const parsed = new URL(url,location.href);
       if(!/(^|\.)espncdn\.com$/i.test(parsed.hostname)) return "";
-      if(!/\/i\/teamlogos\/soccer\//i.test(parsed.pathname)) return "";
-      const changed = parsed.pathname.replace(/\/(500|100|50|200)\//i,"/$1-dark/");
+      const changed = parsed.pathname.replace(
+        /^(\/i\/(?:teamlogos|leaguelogos)\/soccer\/)(50|100|200|500)\//i,
+        "$1$2-dark/"
+      );
       if(changed === parsed.pathname) return "";
       parsed.pathname = changed;
       return parsed.href;
     }catch(_){return "";}
   }
 
-  function syncJuventusLogos(){
-    const dark = document.documentElement.classList.contains("theme-dark");
-    document.querySelectorAll("img.juve-logo").forEach(img=>{
-      if(!img.dataset.juveOriginal){
-        img.dataset.juveOriginal = img.getAttribute("src") || "";
-      }
-      if(!img.dataset.juveErrorHandler){
-        img.dataset.juveErrorHandler = "1";
-        img.addEventListener("error",()=>{
-          const original = img.dataset.juveOriginal || "";
-          if(img.getAttribute("src") !== original){
-            img.dataset.juveDarkUnavailable = "1";
-            img.classList.add("juve-logo-fallback");
-            img.setAttribute("src",original);
-          }
-        });
-      }
-      const original = img.dataset.juveOriginal;
-      const darkUrl = espnJuventusDarkUrl(original);
-      const useDarkVariant = dark && darkUrl && img.dataset.juveDarkUnavailable !== "1";
-      const target = useDarkVariant ? darkUrl : original;
-      img.classList.toggle("juve-logo-fallback",Boolean(dark && !useDarkVariant));
-      if(img.getAttribute("src") !== target) img.setAttribute("src",target);
-    });
+  const crestSelector = "img.club-crest,img.competition-crest";
+  const crestSources = new WeakMap();
+  const unavailableDarkCrests = new Set();
+
+  function syncCrest(img,dark){
+    let source = crestSources.get(img);
+    if(!source){
+      const original = img.getAttribute("src");
+      if(!original) return;
+      source = {original,alternative:espnDarkCrestUrl(original)};
+      crestSources.set(img,source);
+      img.addEventListener("error",()=>{
+        if(img.getAttribute("src") !== source.alternative) return;
+        unavailableDarkCrests.add(source.alternative);
+        syncCrest(img,document.documentElement.classList.contains("theme-dark"));
+      });
+    }
+    const useDark = dark && source.alternative && !unavailableDarkCrests.has(source.alternative);
+    const target = useDark ? source.alternative : source.original;
+    img.classList.toggle("crest-fallback",Boolean(dark && !useDark));
+    if(img.getAttribute("src") !== target) img.setAttribute("src",target);
   }
 
-  function setupJuventusLogos(){
-    syncJuventusLogos();
-    // Match cards and rankings are rendered asynchronously after ESPN fetches.
+  function syncCrests(){
+    const dark = document.documentElement.classList.contains("theme-dark");
+    document.querySelectorAll(crestSelector).forEach(img=>syncCrest(img,dark));
+  }
+
+  function setupCrests(){
+    syncCrests();
     const observer = new MutationObserver(records=>{
-      if(records.some(record=>record.addedNodes.length)) syncJuventusLogos();
+      const dark = document.documentElement.classList.contains("theme-dark");
+      for(const record of records){
+        for(const node of record.addedNodes){
+          if(node.nodeType !== Node.ELEMENT_NODE) continue;
+          if(node.matches(crestSelector)) syncCrest(node,dark);
+          node.querySelectorAll(crestSelector).forEach(img=>syncCrest(img,dark));
+        }
+      }
     });
     observer.observe(document.body,{childList:true,subtree:true});
   }
@@ -7930,7 +7933,7 @@
     return `<div class="match-page-summary match-tint ${appearance}">
       <div class="match-page-team">
         ${m.home.logo
-          ? `<img class="${juventusLogoClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="" loading="eager">`
+          ? `<img class="${clubCrestClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="" loading="eager">`
           : ""
         }
         <div class="match-page-team-name">${esc(m.home.name)}</div>
@@ -7945,7 +7948,7 @@
 
       <div class="match-page-team">
         ${m.away.logo
-          ? `<img class="${juventusLogoClass(m.away.name,m.away.id).trim()}" src="${esc(m.away.logo)}" alt="" loading="eager">`
+          ? `<img class="${clubCrestClass(m.away.name,m.away.id).trim()}" src="${esc(m.away.logo)}" alt="" loading="eager">`
           : ""
         }
         <div class="match-page-team-name">${esc(m.away.name)}</div>
@@ -8190,7 +8193,7 @@
 
   function matchTeamHtml(team,side,{interactive=true}={}){
     const crest = team.logo
-      ? `<img class="${juventusLogoClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
+      ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
       : esc(String(team.name || "—").charAt(0));
     const identity = `<span class="team-crest" aria-hidden="true">${crest}</span>
       <span class="team-name">${esc(team.name)}</span>`;
@@ -9090,7 +9093,7 @@
             data-team-logo="${esc(logo)}"
             aria-label="Apri scheda ${esc(team.shortDisplayName||team.displayName||team.name||"—")}"
           >
-            ${logo?`<img class="${juventusLogoClass(team.shortDisplayName||team.displayName||team.name,row.id).trim()}" src="${esc(logo)}" alt="" loading="lazy">`:""}
+            ${logo?`<img class="${clubCrestClass(team.shortDisplayName||team.displayName||team.name,row.id).trim()}" src="${esc(logo)}" alt="" loading="lazy">`:""}
             <span>${esc(team.shortDisplayName||team.displayName||team.name||"—")}</span>
           </button>
           <div class="num">${esc(row.gp)}</div>
@@ -9250,7 +9253,7 @@
       const value = upcoming ? (knownTime ? timeLabel(item.ev.date) : "TBD") : score;
       const resultClass = {V:"win",P:"loss",N:"draw"}[item.result] || "";
       return `<button class="team-schedule-row ${resultClass}" type="button" data-team-fixture="${esc(item.ev.id)}">
-        ${item.opponentLogo ? `<img class="${juventusLogoClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" loading="lazy">` : "<span></span>"}
+        ${item.opponentLogo ? `<img class="${clubCrestClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" loading="lazy">` : "<span></span>"}
         <span class="team-schedule-opponent"><strong>${esc(item.opponentName)}</strong><small>${esc(date)} · ${esc(item.venue)}</small></span>
         <span class="team-schedule-value">${esc(value)}</span>
         <span aria-hidden="true">›</span>
@@ -9386,7 +9389,7 @@
     logo = officialTeamLogo(logo,name);
     return `<div class="team-sheet-top">
       ${logo
-        ? `<img class="team-sheet-logo${juventusLogoClass(name)}" src="${esc(logo)}" alt="" loading="lazy">`
+        ? `<img class="team-sheet-logo${clubCrestClass(name)}" src="${esc(logo)}" alt="" loading="lazy">`
         : `<span class="team-sheet-logo" aria-hidden="true"></span>`
       }
 
@@ -9814,7 +9817,7 @@
           <div class="rank">${r.rank}</div>
           <div class="player">
             ${logo
-              ? `<img class="player-logo${juventusLogoClass(r.team)}" src="${esc(logo)}" alt="" loading="lazy">`
+              ? `<img class="player-logo${clubCrestClass(r.team)}" src="${esc(logo)}" alt="" loading="lazy">`
               : `<span class="player-logo" aria-hidden="true"></span>`
             }
             <div class="player-name">${esc(r.name)}</div>
@@ -10034,7 +10037,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
     try{
       setupRoundSwipe();
       setupThemeControl();
-      setupJuventusLogos();
+      setupCrests();
       setupMatchPage();
       setupTeamSheet();
       clearLegacyUiState();
