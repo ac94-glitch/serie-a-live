@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.9.0">
+  <meta name="app-version" content="3.9.1">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -3700,17 +3700,9 @@
     .match-tint.is-live,html.theme-dark .match-tint.is-live{
       background:linear-gradient(120deg,var(--live-surface),var(--card) 85%);
     }
-    .match-card .match-main{
-      padding-block:15px 12px;
-      min-height:112px;
-    }
     .match-card .team{
-      min-height:76px;
       font-size:clamp(.875rem,4vw,1.0625rem);
-    }
-    .match-card .team-crest{
-      width:45px;
-      height:45px;
+      line-height:1.15;
     }
     .match-card .team-name{
       display:-webkit-box;
@@ -3734,12 +3726,20 @@
       background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;
     }
     .match-card .match-main,.match-card.compact .match-main{
-      min-height:104px;padding-block:12px;
+      min-height:calc(68px + 2.5rem);padding-block:8px;
     }
-    .match-card .team,.match-card.compact .team{min-height:72px;gap:5px;align-self:stretch;justify-content:flex-start}
+    .match-card .team,.match-card.compact .team{gap:4px;align-self:stretch;justify-content:flex-start;padding-top:3px}
     .match-card .team-crest,.match-card.compact .team-crest{width:44px;height:44px}
     .match-card .match-competition{
-      justify-content:center;padding:0 12px 10px;margin-top:-3px;font-weight:600;
+      justify-content:center;gap:4px;margin-top:3px;font-weight:650;
+      font-size:clamp(.625rem,2.85vw,.75rem);line-height:1.2;
+    }
+    .match-card .scorebox{min-width:0}
+    .match-card .scorebox .ko{display:block}
+    .match-card .scorebox .live-clock{margin:0 0 3px}
+    .match-card .match-competition img{width:14px;height:14px}
+    @media(max-width:365px){
+      .match-card .match-competition .league-crest{display:none}
     }
     .today-heading{align-items:center}
     .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
@@ -8287,11 +8287,12 @@
     let subline = scheduled
       ? dateLine
       : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
+    const liveClock = dayLeague && !m.fixtureNote && m.status === "live"
+      ? `<span class="match-kickoff-date live-clock">${esc(statusText)}</span>` : "";
     if(dayLeague){
-      const needsText = m.fixtureNote || m.status === "live";
-      subline = needsText
-        ? `<span class="match-kickoff-date${m.status === "live" ? " live-clock" : ""}">${esc(statusText)}</span>`
-        : "";
+      const label = {"uefa.champions":"UCL","uefa.europa":"UEL","eng.1":"Premier"}[m.todayLeague] || dayLeague.name;
+      subline = `<span class="match-competition" title="${esc(dayLeague.name)}">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(label)}</span></span>`;
+      if(m.fixtureNote) subline = `<span class="match-kickoff-date">${esc(statusText)}</span>` + subline;
     }
     const id = String(m.id);
     const pushDot = !m.fixtureNote && (m.status === "live" || m.status === "pre")
@@ -8304,12 +8305,12 @@
       <div class="match-main">
         ${matchTeamHtml(m.home,"home",{interactive:!dayLeague})}
         <div class="scorebox">
+          ${liveClock}
           ${scoreCenter}
           ${subline}
         </div>
         ${matchTeamHtml(m.away,"away",{interactive:!dayLeague})}
       </div>
-      ${dayLeague ? `<span class="match-competition">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(dayLeague.name)}</span></span>` : ""}
       <button class="open-match" type="button" data-match-open="${esc(id)}"
         aria-label="Apri dettagli ${esc(m.home.name)} – ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}"></button>
     </article>`;
