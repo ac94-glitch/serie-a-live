@@ -5253,7 +5253,8 @@
       mineScore,
       opponentScore,
       opponentName:teamName(opponent),
-      opponentLogo:teamLogo(opponent),
+      opponentLogo:teamLogo(opponent) || (/^\d+$/.test(teamCompetitorId(opponent))
+        ? `https://a.espncdn.com/i/teamlogos/soccer/500/${teamCompetitorId(opponent)}.png` : ""),
       venue:mine?.homeAway === "home" ? "Casa" : "Trasferta"
     };
   }
@@ -5320,7 +5321,7 @@
       const value = upcoming ? (knownTime ? timeLabel(item.ev.date) : "TBD") : score;
       const resultClass = {V:"win",P:"loss",N:"draw"}[item.result] || "";
       return `<button class="team-schedule-row ${resultClass}" type="button" data-team-fixture="${esc(item.ev.id)}">
-        ${item.opponentLogo ? `<img class="${clubCrestClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" loading="lazy">` : "<span></span>"}
+        ${item.opponentLogo ? `<img class="${clubCrestClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" width="26" height="26" loading="eager">` : "<span></span>"}
         <span class="team-schedule-opponent"><strong>${esc(item.opponentName)}</strong><small>${esc(date)} · ${esc(item.venue)}</small></span>
         <span class="team-schedule-value">${esc(value)}</span>
         <span aria-hidden="true">›</span>
@@ -5456,7 +5457,7 @@
     logo = officialTeamLogo(logo,name);
     return `<div class="team-sheet-top">
       ${logo
-        ? `<img class="team-sheet-logo${clubCrestClass(name)}" src="${esc(logo)}" alt="" loading="lazy">`
+        ? `<img class="team-sheet-logo${clubCrestClass(name)}" src="${esc(logo)}" alt="" loading="eager">`
         : `<span class="team-sheet-logo" aria-hidden="true"></span>`
       }
 
