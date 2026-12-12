@@ -1476,8 +1476,6 @@
     }
     #matchMute[aria-pressed="false"]{color:var(--muted)}
     #matchMute:disabled{opacity:.5}
-    .app-push-panel #moreAlerts{margin:0;border-top:1px solid var(--line)}
-    #moreAlerts .push-choice{justify-content:space-between;flex-direction:row-reverse}
     .app-push-btn[hidden],.app-push-panel[hidden],.app-push-panel [hidden]{display:none}
     .header-actions .app-push-btn.is-active,.header-actions .app-push-btn[aria-expanded="true"]{
       background:var(--accent-soft);color:var(--accent);
@@ -1531,13 +1529,6 @@
       border:1px solid var(--line);border-radius:var(--ui-radius-control,12px);
       background:var(--surface-soft);color:var(--ink);font:inherit;font-size:16px;
     }
-    .app-push-panel .push-choice{
-      display:flex;align-items:center;gap:8px;min-height:44px;
-      font-size:.875rem;
-    }
-    .app-push-panel .push-choice input{
-      flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent);
-    }
     .push-help,.app-push-message{margin:0;color:var(--muted);font-size:.8125rem}
     .push-help:not(:empty),.app-push-message:not(:empty){margin-top:8px}
     .app-push-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -1550,7 +1541,6 @@
       color:var(--accent);background:var(--accent-soft);
     }
     .app-push-panel button:disabled{opacity:.55}
-    #appPushEvents .app-push-actions{gap:20px}
     .app-push-preview{
       display:grid;gap:4px;padding:10px 12px;margin:8px 0;
       border:1px solid var(--line);border-radius:var(--ui-radius-control,12px);
@@ -3875,4 +3865,53 @@
     @media(max-width:360px){
       .timeline-feed-row{gap:5px}
       .timeline-feed-info{font-size:.8125rem}
+    }
+
+    /* Impostazioni notifiche */
+    dialog#appPushPanel{background:var(--bg);max-height:min(93dvh,900px);font-size:1rem}
+    #appPushPanel .app-push-heading h2{font-size:1.75rem;letter-spacing:-.04em}
+    #appPushPanel h3{margin:18px 8px 7px;font-size:.95rem;color:var(--muted)}
+    #appPushPanel fieldset{margin:0;padding:0;border:0;background:transparent}
+    #appPushPanel .ios-group{background:var(--card);border-radius:15px;overflow:hidden}
+    #appPushPanel .ios-row{
+      display:flex;align-items:center;gap:11px;width:100%;padding:7px 14px;
+      min-height:46px;font-size:1rem;line-height:1.25;font-weight:400;
+      color:var(--ink);border:0;background:transparent;cursor:pointer;list-style:none
+    }
+    #appPushPanel .ios-row i:first-child{color:var(--accent);font-size:22px;flex:none}
+    #appPushPanel .ios-row + .ios-row,#appPushScope details + details{
+      border-top:1px solid var(--line)
+    }
+    #appPushScope details{margin:0}
+    #appPushScope summary::-webkit-details-marker,#appPushTrial summary::-webkit-details-marker{display:none}
+    #appPushScope summary span,#fixtureList button{margin-left:auto;color:var(--muted)}
+    #appPushScope .ph-caret-right{color:var(--muted);font-size:15px}
+    #appPushScope details[open] .ph-caret-right{transform:rotate(90deg)}
+    #appPushScope .single-dot{width:12px;height:12px;border-radius:50%;background:#34c759;margin-inline:5px}
+    #leagueList{padding-left:18px}
+    #appPushScope .scope-body,#fixtureList{padding:6px 14px 14px;color:var(--muted);font-size:.9rem}
+    #appPushTeams,#wholeLeague{margin-top:10px}
+    #appPushPanel #fixtureList .ios-row{padding-inline:0;font-size:.9rem;overflow-wrap:anywhere}
+    #appPushPanel .reminder{margin-top:16px}
+    #appPushPanel .reminder select{margin:0 0 0 auto;min-width:0;width:auto;border:0;background:transparent;
+      padding:0;color:var(--muted);text-align:right;min-height:34px}
+    #appPushPanel input[role=switch],.ios-switch{
+      appearance:none;-webkit-appearance:none;display:block;flex:none;cursor:pointer;
+      margin:0 0 0 auto;border:0;width:48px;height:29px;padding:2px;border-radius:99px;
+      background:rgba(125,125,135,.38);transition:background .16s
+    }
+    #appPushPanel input:checked,#appPushToggle[aria-checked=true] .ios-switch{background:#34c759}
+    #appPushPanel input[role=switch]::after,.ios-switch::after{
+      content:"";display:block;width:25px;height:25px;background:white;border-radius:50%;
+      box-shadow:0 1px 4px #0003;transition:transform .16s
+    }
+    #appPushPanel input:checked::after,#appPushToggle[aria-checked=true] .ios-switch::after{transform:translateX(19px)}
+    #appPushTrial summary,#appPushPanel #appPushTest{
+      text-align:center;list-style:none;background:var(--accent-soft);color:var(--accent);
+      border-radius:14px;font-size:1rem;width:100%;font-weight:600
+    }
+    #appPushTrial[open] summary{margin-bottom:10px}
+    #appPushPanel .app-push-message:empty{display:none}
+    @media(prefers-reduced-motion:reduce){
+      #appPushPanel input[role=switch],#appPushPanel input[role=switch]::after,.ios-switch,.ios-switch::after{transition:none}
     }

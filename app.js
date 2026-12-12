@@ -4292,7 +4292,7 @@
     const event = findMatchEventById(id,matchPageSource);
     const league = todayEventLeagues.get(event) || leagueId;
     const active = matchAlertsEnabled(id,league,model.home.id,model.away.id);
-    Object.assign(button.dataset,{matchId:id,league,date:model.date || "",
+    Object.assign(button.dataset,{matchId:id,league,matchName:model.home.name+" – "+model.away.name,date:model.date || "",
       single:String(!coveredByPush(league,model.home.id,model.away.id))});
     button.setAttribute("aria-pressed",String(active));
     button.setAttribute("aria-label","Notifiche per questa partita");

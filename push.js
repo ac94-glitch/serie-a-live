@@ -27,7 +27,15 @@
   };
 
   const leagueSelect = document.getElementById("appPushLeague");
-  const allTeams = document.getElementById("appPushAllTeams");
+  const leagueList = document.getElementById("leagueList");
+  const fixtureList = document.getElementById("fixtureList");
+  const localKey = "calcio-live-push-filters";
+  const namesKey = "calcio-live-fixtures";
+  let names = {};
+  try { names = JSON.parse(localStorage.getItem(namesKey)) || {}; } catch {}
+  function cache(key,value){
+    try { localStorage.setItem(key,JSON.stringify(value)); } catch {}
+  }
   const teamPicker = document.getElementById("appPushTeams");
   const teamSelect = document.getElementById("appPushTeamSelect");
   const teamStatus = document.getElementById("appPushTeamStatus");
@@ -57,12 +65,26 @@
   }
 
   filters = tidy(filters);
+  try {
+    const local = JSON.parse(localStorage.getItem(localKey));
+    if(local) filters = tidy(local);
+  } catch {}
   let savedFilters = JSON.stringify(filters);
 
   document.addEventListener("calcio:push-leagues",event=>{
     catalog = event.detail;
     leagueSelect.replaceChildren(...catalog.leagues.map(league=>new Option(league.name,league.id)));
     leagueSelect.value = catalog.current;
+    for(const league of catalog.leagues){
+      const label = document.createElement("label");
+      label.className = "ios-row";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("role","switch");
+      input.value = league.id;
+      label.append(league.name,input);
+      leagueList.append(label);
+    }
     // push.js may finish loading preferences before app.js attaches its listeners.
     queueMicrotask(()=>{ lastPublishedSettings = undefined; render(); });
   },{once:true});
@@ -76,11 +98,38 @@
       const status = filters.leagues.includes(option.value) ? " · tutte" : count ? ` · ${count}` : "";
       option.textContent = name + status;
     }
-    allTeams.checked = filters.leagues.includes(id);
-    teamPicker.hidden = allTeams.checked;
+    for(const input of leagueList.querySelectorAll("input")) input.checked = filters.leagues.includes(input.value);
+    teamPicker.hidden = filters.leagues.includes(id);
+    document.getElementById("wholeLeague").hidden = !teamPicker.hidden;
+    document.getElementById("countLeagues").textContent = filters.leagues.length;
+    document.getElementById("countTeams").textContent = filters.teams.filter(t=>!filters.leagues.includes(t.league)).length;
+    const active = fixtures.filter(f=>f.until>Date.now() && !muted.includes(f.id));
+    document.getElementById("countFixtures").textContent = active.length;
+    fixtureList.replaceChildren();
+    if(!active.length) fixtureList.textContent = "Usa la campanella nei dettagli di una partita per seguirla.";
+    for(const f of active){
+      const row = document.createElement("div");
+      row.className = "ios-row";
+      const name = names[f.id] || (catalog.leagues.find(l=>l.id===f.league)?.name || f.league)+" · "+f.id;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Silenzia";
+      remove.setAttribute("aria-label","Silenzia "+name);
+      remove.addEventListener("click",()=>perform(async()=>{
+        const data = await authenticated(PREFERENCES_PATH,"PUT",{matchId:f.id,league:f.league,single:false,muted:true});
+        muted = data.muted;
+        fixtures = data.fixtures;
+      }));
+      row.append(name,remove);
+      fixtureList.append(row);
+    }
     goalsEnabled.checked = filters.events.goal;
     finalsEnabled.checked = filters.events.final;
-    for(const input of extra) input.checked = filters.events[input.dataset.alert];
+    for(const input of extra){
+      const on = filters.events[input.dataset.alert];
+      if(input.tagName==="SELECT") input.value = on ? "on" : "off";
+      else input.checked = on;
+    }
 
   }
 
@@ -102,7 +151,7 @@
   }
 
   async function loadRoster(){
-    if(!catalog || !panel.open || teamPicker.hidden) return;
+    if(!catalog || !panel.open || !document.getElementById("followTeams").open || teamPicker.hidden) return;
     const id = leagueSelect.value;
     if(rosters.has(id)){showRoster(); return;}
     rosters.set(id,{});
@@ -119,11 +168,12 @@
     updateScope();
     loadRoster();
   });
-  allTeams.addEventListener("change",()=>{
-    const id = leagueSelect.value;
+  document.getElementById("followTeams").addEventListener("toggle",loadRoster);
+  leagueList.addEventListener("change",event=>{
+    const id = event.target.value;
     filters.leagues = filters.leagues.filter(league=>league !== id);
-    if(allTeams.checked) filters.leagues.push(id);
-    render();
+    if(event.target.checked) filters.leagues.push(id);
+    autoSave();
     loadRoster();
   });
   teamsRetry.addEventListener("click",()=>{rosters.delete(leagueSelect.value);loadRoster();});
@@ -131,13 +181,12 @@
     const league = leagueSelect.value;
     const selected = Array.from(teamSelect.selectedOptions,option=>({league,id:option.value}));
     filters.teams = [...filters.teams.filter(team=>team.league !== league),...selected];
-    render();
+    autoSave();
   });
   for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"],...extra.map(input=>[input,input.dataset.alert])]){
     control.addEventListener("change",()=>{
-      filters.events[key] = control.checked;
-      if(key === "goal" && !control.checked) filters.events.correction = false;
-      render();
+      filters.events[key] = control.tagName==="SELECT" ? control.value==="on" : control.checked;
+      autoSave();
     });
   }
 
@@ -200,8 +249,8 @@
   function render() {
     button.classList.toggle("is-active", followed);
     icon.className = followed ? "ph ph-bell-ringing" : "ph ph-bell";
-    toggle.classList.toggle("primary", !followed);
-    toggle.textContent = needsReload ? "Ricarica preferenze" : followed ? "Disattiva avvisi" : remoteFollowing ? "Riattiva avvisi" : "Attiva avvisi";
+    toggle.setAttribute("aria-checked",String(followed));
+    document.getElementById("pushLabel").textContent = needsReload ? "Ricarica preferenze" : "Notifiche attive";
     stop.hidden = !remoteFollowing || followed;
     stop.disabled = busy;
     document.getElementById("appPushScope").disabled = busy || needsReload;
@@ -210,7 +259,7 @@
     toggle.disabled = busy;
     mute.disabled = busy || needsReload;
     const changed = JSON.stringify(tidy(filters)) !== savedFilters;
-    save.hidden = !followed || !changed;
+    save.hidden = busy || !followed || !changed;
     save.disabled = busy || needsReload;
     trial.hidden = !followed;
     test.disabled = busy || needsReload;
@@ -236,6 +285,7 @@
     fixtures = data.fixtures || [];
     filters = tidy(data);
     savedFilters = JSON.stringify(filters);
+    cache(localKey,filters);
     if(panel.open) loadRoster();
   }
 
@@ -303,6 +353,7 @@
   button.addEventListener("click", () => {
     pageScrollY = window.scrollY;
     panel.showModal();
+    render();
     document.body.style.setProperty("--app-push-scroll-top",`-${pageScrollY}px`);
     document.body.classList.add("app-push-open");
     loadRoster();
@@ -377,6 +428,11 @@
   mute.addEventListener("click",()=>{
     const {matchId,league,date,single} = mute.dataset;
     if(!matchId || mute.hidden) return;
+    if(single==="true" && mute.dataset.matchName){
+      names[matchId] = mute.dataset.matchName;
+      names = Object.fromEntries(Object.entries(names).filter(([id])=>id===matchId || fixtures.some(f=>f.id===id)));
+      cache(namesKey,names);
+    }
     const active = mute.getAttribute("aria-pressed")==="true";
     perform(async()=>{
       try{
@@ -415,11 +471,23 @@
     });
   });
 
-  save.addEventListener("click", () => perform(async () => {
-    const data = await authenticated(PREFERENCES_PATH,"PUT",preferences());
-    confirmPreferences(data);
-    message.textContent = "Preferenze salvate.";
-  }));
+  function autoSave(){
+    if(!followed){
+      savedFilters = JSON.stringify(tidy(filters));
+      cache(localKey,filters);
+      render();
+      return;
+    }
+    perform(async()=>{
+      panel.setAttribute("aria-busy","true");
+      try {
+        confirmPreferences(await authenticated(PREFERENCES_PATH,"PUT",preferences()));
+      } catch {
+        throw new Error("Modifiche non salvate. Riprova.");
+      } finally { panel.removeAttribute("aria-busy"); }
+    });
+  }
+  save.addEventListener("click",autoSave);
 
   test.addEventListener("click", () => perform(async () => {
     await authenticated(TEST_PATH, "POST", { type, title: titles[type] });

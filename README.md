@@ -29,9 +29,9 @@ Apri le modifiche in un ramo di lavoro e verifica la pull request prima di unirl
 
 ## Scegliere le partite
 
-Apri la campanella, scegli la competizione e abilita **Tutte le partite della competizione** oppure seleziona i singoli club. Puoi ripetere la scelta per ciascuna competizione. Ad esempio puoi seguire tutta la Serie A e solo le partite del Napoli in Champions League. La scelta di un club vale in casa e in trasferta nella competizione indicata.
+Apri la campanella e usa **Competizioni** per seguire interi tornei o **Squadre** per selezionare i club in ciascun torneo. Puoi seguire tutta la Serie A e solo il Napoli in Champions League. In **Singole partite** puoi silenziare le gare che hai aggiunto dai dettagli.
 
-Gol e risultati finali conservano le scelte già salvate. In **Altri avvisi** puoi attivare calcio d’inizio, intervallo, espulsioni e il promemoria 15 minuti prima delle partite con orario confermato. La rettifica del punteggio è attiva inizialmente per chi segue i gol. Puoi cambiarla separatamente. Le scelte valgono per tutte le squadre e competizioni seguite sul dispositivo. Conferma con **Salva preferenze** oppure **Attiva avvisi**.
+In **Avvisami per** scegli calcio d’inizio, gol, rettifiche del punteggio, espulsioni, intervallo e risultato finale. Puoi impostare un promemoria 15 minuti prima delle partite con orario confermato. Le scelte valgono per tutte le partite seguite sul dispositivo. Con **Notifiche attive** le modifiche vengono salvate automaticamente. Se il salvataggio fallisce, premi **Riprova il salvataggio**.
 
 In **Dettagli partita**, usa la campanella in alto a sinistra per attivare o silenziare una singola gara prima del calcio d’inizio o durante la diretta. Puoi seguirla anche senza selezionare la squadra o la competizione. Il pallino verde sulla scheda conferma gli avvisi attivi. Questa scelta è immediata e vale solo per quella partita sul dispositivo corrente. Gli avvisi già consegnati al servizio push possono comunque arrivare.
 
