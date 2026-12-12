@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import webPush from "web-push";
-import { DEFAULT_SCOPE, EVENT_DEFAULTS, enabled, wants, calendarDue, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
+import { DEFAULT_SCOPE, EVENT_DEFAULTS, selectedFixtures, scopeLeagues, enabled, wants, calendarDue, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -19,6 +19,14 @@ function validTitle(title) {
 }
 
 // Keep subscriptions created by earlier releases on Serie A until their owner opts in.
+function singleFixture(id,league,date){
+  if(typeof id !== "string" || !MATCH_PATTERN.test(id) || !LEAGUES.includes(league)) throw new RangeError();
+  const now = Date.now();
+  const kickoff = Date.parse(date);
+  const until = Math.max(now,Number.isFinite(kickoff) ? kickoff : now+365*DAY)+2*DAY;
+  return {id,league,until:Math.min(until,now+400*DAY)};
+}
+
 function validateScope(input) {
   if (!input || typeof input !== "object") throw new RangeError();
   const { leagues, teams } = input;
@@ -37,7 +45,12 @@ function validateScope(input) {
     if(key in events && typeof events[key] !== "boolean") throw new RangeError();
     normalized[key] = enabled({events},key);
   }
-  return {leagues:[...new Set(leagues)].sort(), teams:[...unique.values()], events:normalized};
+  const scope = {leagues:[...new Set(leagues)].sort(), teams:[...unique.values()], events:normalized};
+  if(input.fixture){
+    const {id,league,date} = input.fixture;
+    scope.fixture = singleFixture(id,league,date);
+  }
+  return scope;
 }
 
 function response(data, status = 200) {
@@ -76,7 +89,7 @@ export default {
     let result;
     if (path === "/vapid-key" && request.method === "GET") {
       try {
-        result = response({ key: await monitor.publicKey(), alertsVersion:2 });
+        result = response({ key: await monitor.publicKey(), alertsVersion:3 });
       } catch {
         result = response({ error: "Servizio temporaneamente non disponibile." }, 503);
       }
@@ -109,8 +122,9 @@ export default {
             const data = JSON.parse(body);
             if(request.method === "PUT" && data?.matchId !== undefined){
               if(typeof data.matchId !== "string" || !MATCH_PATTERN.test(data.matchId) || typeof data.muted !== "boolean") throw new RangeError();
-              const muted = await monitor.muteMatch(token,data.matchId,data.muted);
-              result = muted ? response({muted}) : response({error:"Avvisi non attivi."},409);
+              const fixture = data.single ? singleFixture(data.matchId,data.league,data.date) : null;
+              const saved = await monitor.muteMatch(token,data.matchId,data.muted,fixture);
+              result = saved ? response(saved) : response({error:"Avvisi non attivi."},409);
             } else if (request.method === "PUT") {
               const goal = validTitle(data?.goal);
               const final = validTitle(data?.final);
@@ -250,24 +264,33 @@ export class MatchMonitor extends DurableObject {
     return {...(saved || DEFAULT_TITLES), ...(scope ? JSON.parse(scope.scope) : DEFAULT_SCOPE)};
   }
 
-  muteMatch(token,id,muted){
+  async muteMatch(token,id,muted,fixture=null){
     if(!this.isSubscribed(ALL_MATCHES,token)) return null;
-    return this.ctx.storage.transactionSync(()=>{
-      const {leagues,teams,events,muted:prior=[]} = this.preferences(token);
+    const saved = this.ctx.storage.transactionSync(()=>{
+      const previous = this.preferences(token);
+      const {leagues,teams,events,muted:prior=[]} = previous;
       const ids = prior.filter(other=>other!==id);
-      if(muted){
-        ids.push(id);
-        this.sql.exec("DELETE FROM deliveries WHERE token=? AND match_id=?",token,id);
-      }
-      const list = ids.slice(-250);
-      this.sql.exec("INSERT OR REPLACE INTO notification_scopes VALUES (?,?)",token,
-        JSON.stringify({leagues,teams,events,muted:list}));
-      return list;
+      if(muted) ids.push(id);
+      const scope = {leagues,teams,events,muted:ids.slice(-250)};
+      if(!muted && fixture) scope.fixture = fixture;
+      this.setScope(token,scope,muted ? id : null);
+      return {muted:scope.muted,fixtures:scope.fixtures};
     });
+    await this.schedule();
+    return saved;
   }
 
-  setScope(token, scope) {
-    scope.muted = this.preferences(token).muted || [];
+  setScope(token, scope, removeId=null){
+    const previous = this.preferences(token);
+    scope.muted ??= previous.muted || [];
+    const fixture = scope.fixture;
+    delete scope.fixture;
+    scope.fixtures = selectedFixtures(previous).filter(f=>f.id!==removeId && f.id!==fixture?.id);
+    if(fixture){
+      if(scope.fixtures.length >= 250) throw new RangeError();
+      scope.fixtures.push(fixture);
+      scope.muted = scope.muted.filter(id=>id!==fixture.id);
+    }
     this.sql.exec(`INSERT INTO notification_scopes VALUES (?, ?) ON CONFLICT(token) DO UPDATE SET scope=excluded.scope`,
       token, JSON.stringify(scope));
     // Reconcile pending sports alerts against the new choices, even after FT has removed the match.
@@ -473,7 +496,7 @@ export class MatchMonitor extends DurableObject {
   async refreshCalendar(now) {
     if (!this.sql.exec("SELECT 1 FROM calendar_check WHERE due <= ?", now).toArray().length) return;
     const scopes = this.activeScopes();
-    const leagues = new Set(scopes.flatMap(scope => [...scope.leagues, ...scope.teams.map(team => team.league)]));
+    const leagues = new Set(scopes.flatMap(scope => scopeLeagues(scope,now)));
     const matches = [];
     let failed = false;
     await Promise.all([...leagues].map(async league => {
@@ -505,8 +528,8 @@ export class MatchMonitor extends DurableObject {
             pending ? existing.due : due, JSON.stringify(match), match.id);
         }
       }
-      const changed = currentScopes.some(scope => [...scope.leagues, ...scope.teams.map(team => team.league)].some(id => !leagues.has(id)));
-      if (!currentScopes.some(scope => scope.leagues.length || scope.teams.length)) this.sql.exec("DELETE FROM calendar_check");
+      const changed = currentScopes.some(scope => scopeLeagues(scope,now).some(id => !leagues.has(id)));
+      if (!currentScopes.some(scope => scopeLeagues(scope,now).length)) this.sql.exec("DELETE FROM calendar_check");
       else this.sql.exec("UPDATE calendar_check SET due = ?", changed ? Date.now() : now + (failed ? 30 * MINUTE : DAY));
     });
   }

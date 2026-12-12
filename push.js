@@ -38,6 +38,7 @@
   const extra = [...panel.querySelectorAll("[data-alert]")];
   const mute = document.getElementById("matchMute");
   let muted = [];
+  let fixtures = [];
   let catalog;
   let filters = {leagues:["ita.1"],teams:[],events:{goal:true,final:true}};
   let remoteFollowing = false;
@@ -62,7 +63,8 @@
     catalog = event.detail;
     leagueSelect.replaceChildren(...catalog.leagues.map(league=>new Option(league.name,league.id)));
     leagueSelect.value = catalog.current;
-    render();
+    // push.js may finish loading preferences before app.js attaches its listeners.
+    queueMicrotask(()=>{ lastPublishedSettings = undefined; render(); });
   },{once:true});
 
   function updateScope(){
@@ -215,7 +217,7 @@
     previewTitle.textContent = previews[type].title;
     previewBody.textContent = previews[type].body;
     if(!busy){
-      const settings = needsReload ? null : {...JSON.parse(savedFilters),followed,muted};
+      const settings = needsReload ? null : {...JSON.parse(savedFilters),followed,muted,fixtures};
       const serialized = JSON.stringify(settings);
       if(serialized !== lastPublishedSettings){
         lastPublishedSettings = serialized;
@@ -231,6 +233,7 @@
   function applyPreferences(data){
     titles = {goal:data.goal || defaults.goal,final:data.final || defaults.final};
     muted = data.muted || [];
+    fixtures = data.fixtures || [];
     filters = tidy(data);
     savedFilters = JSON.stringify(filters);
     if(panel.open) loadRoster();
@@ -338,6 +341,7 @@
     await authenticated(SUBSCRIPTION_PATH,"DELETE");
     remoteFollowing = followed = false;
     muted = [];
+    fixtures = [];
     message.textContent = "Avvisi disattivati su questo dispositivo.";
     testMessage.textContent = "";
     clearTimeout(testTimer);
@@ -371,16 +375,42 @@
   }));
 
   mute.addEventListener("click",()=>{
-    const matchId = mute.dataset.matchId;
-    if(!followed || !matchId || mute.hidden) return;
+    const {matchId,league,date,single} = mute.dataset;
+    if(!matchId || mute.hidden) return;
+    const active = mute.getAttribute("aria-pressed")==="true";
     perform(async()=>{
-      const next = !muted.includes(matchId);
       try{
-        const data = await authenticated(PREFERENCES_PATH,"PUT",{matchId,muted:next});
-        if(!Array.isArray(data.muted) || data.muted.includes(matchId)!==next) throw new Error();
+        const saved = JSON.parse(savedFilters);
+        if(!Object.values(saved.events).some(Boolean)){
+          window.alert("Scegli almeno un tipo di avviso nella campanella generale.");
+          return;
+        }
+        if(!followed){
+          if(Notification.permission==="denied") throw new Error("Consenti le notifiche nelle impostazioni del dispositivo.");
+          subscription ||= await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:applicationKey});
+          const preferences = {...titles,leagues:[],teams:[],events:saved.events,fixture:{id:matchId,league,date}};
+          const state = await authenticated(SUBSCRIPTION_PATH,"POST",{
+            subscription:subscription.toJSON(),preferences:remoteFollowing ? undefined : preferences
+          });
+          if(!state.subscribed) throw new Error();
+          const restored = remoteFollowing;
+          remoteFollowing = followed = true;
+          if(!restored){
+            applyPreferences(await authenticated(PREFERENCES_PATH));
+            if(!fixtures.some(f=>f.id===matchId && f.league===league)) throw new Error();
+            return;
+          }
+        }
+        const data = await authenticated(PREFERENCES_PATH,"PUT",{
+          matchId,league,date,single:single==="true",muted:active
+        });
+        if(!Array.isArray(data.muted) || data.muted.includes(matchId)!==active ||
+           !Array.isArray(data.fixtures)) throw new Error();
         muted = data.muted;
-      }catch{
-        window.alert("Impossibile aggiornare le notifiche della partita. Riprova.");
+        fixtures = data.fixtures;
+      }catch(error){
+        window.alert(Notification.permission==="denied" ? "Consenti le notifiche nelle impostazioni del dispositivo." :
+          "Impossibile aggiornare le notifiche della partita. Riprova.");
       }
     });
   });

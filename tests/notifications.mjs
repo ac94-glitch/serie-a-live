@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {calendarDue, matchAlerts, matchSnapshot, nextCheck, wants} from "../matches.js";
+import {scopeLeagues, calendarDue, matchAlerts, matchSnapshot, nextCheck, wants} from "../matches.js";
 
 const time = Date.parse("2026-10-31T19:45:00Z");
 const before = time - 900000;
@@ -46,4 +46,16 @@ test("Espulsione ESPN senza duplicati al controllo successivo",()=>{
     details:[{team:{id:"2"},redCard:true,clock:{displayValue:"45'+1'"},athletesInvolved:[{id:"8",shortName:"A. Rossi"}]}]});
   assert.equal(matchAlerts(live,snap)[0].body,"Espulsione · 45+1’ - A. Rossi");
   assert.deepEqual(matchAlerts(snap,snap),[]);
+});
+
+test("Campanella singola senza seguire la competizione",()=>{
+  const fixture = {id:"42",league:"ita.1",until:Date.now()+86400000};
+  const only = {leagues:[],teams:[],fixtures:[fixture]};
+  assert.deepEqual(scopeLeagues(only),["ita.1"]);
+  assert(wants(only,pre,"goal"));
+  assert(wants(only,{matchId:"42",league:"ita.1"},"final"));
+  assert(!wants(only,{...pre,id:"43"},"goal"));
+  assert(!wants(only,{...pre,league:"eng.1"},"goal"));
+  assert(!wants({...only,muted:["42"]},pre,"goal"));
+  assert.deepEqual(scopeLeagues(only,fixture.until),[]);
 });

@@ -12,9 +12,18 @@ export function wants(scope,match,type){
   return follows(scope,match) && enabled(scope,type) && !scope.muted?.includes(String(match.matchId ?? match.id));
 }
 
+export function selectedFixtures(scope, now = Date.now()){
+  return (scope.fixtures || []).filter(f=>f.until > now);
+}
+
+export function scopeLeagues(scope,now){
+  return [...scope.leagues,...scope.teams.map(t=>t.league),...selectedFixtures(scope,now).map(f=>f.league)];
+}
+
 export function follows(scope, match) {
   const league = match.league || "ita.1";
-  return scope.leagues.includes(league) || scope.teams.some(team =>
+  return selectedFixtures(scope).some(f=>f.league === league && f.id === String(match.matchId ?? match.id)) ||
+    scope.leagues.includes(league) || scope.teams.some(team =>
     team.league === league && (team.id === match.homeId || team.id === match.awayId));
 }
 

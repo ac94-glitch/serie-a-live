@@ -4277,20 +4277,27 @@
       teams.some(team=>team.league === league && (team.id === String(home) || team.id === String(away))));
   }
 
+  function matchAlertsEnabled(id,league,home,away){
+    const settings = savedPushSettings;
+    if(!settings?.followed || settings.muted.includes(id) || !Object.values(settings.events).some(Boolean)) return false;
+    return coveredByPush(league,home,away) ||
+      settings.fixtures.some(f=>f.id===id && f.league===league && f.until>Date.now());
+  }
+
   function updateMuteButton(model){
     const button = document.getElementById("matchMute");
-    const event = model && findMatchEventById(String(model.id),matchPageSource);
-    const league = todayEventLeagues.get(event) || leagueId;
-    button.hidden = !model || model.status === "done" || !!model.fixtureNote ||
-      !coveredByPush(league,model.home.id,model.away.id);
+    button.hidden = !savedPushSettings || !model || model.status === "done" || !!model.fixtureNote;
     if(button.hidden) return;
     const id = String(model.id);
-    const muted = savedPushSettings.muted.includes(id);
-    button.dataset.matchId = id;
-    button.setAttribute("aria-pressed",String(muted));
-    button.setAttribute("aria-label","Silenzia questa partita");
-    button.title = muted ? "Riattiva avvisi partita" : "Silenzia questa partita";
-    button.firstElementChild.className = muted ? "ph ph-bell-slash" : "ph ph-bell-ringing";
+    const event = findMatchEventById(id,matchPageSource);
+    const league = todayEventLeagues.get(event) || leagueId;
+    const active = matchAlertsEnabled(id,league,model.home.id,model.away.id);
+    Object.assign(button.dataset,{matchId:id,league,date:model.date || "",
+      single:String(!coveredByPush(league,model.home.id,model.away.id))});
+    button.setAttribute("aria-pressed",String(active));
+    button.setAttribute("aria-label","Notifiche per questa partita");
+    button.title = active ? "Silenzia questa partita" : "Attiva avvisi partita";
+    button.firstElementChild.className = active ? "ph ph-bell-ringing" : "ph ph-bell-slash";
   }
 
   function updateMatchPushIndicators(){
@@ -4299,7 +4306,7 @@
       if(!savedPushSettings) return;
       const {league,home,away} = dot.dataset;
       const id = dot.closest("[data-match-id]").dataset.matchId;
-      const enabled = coveredByPush(league,home,away) && !savedPushSettings.muted.includes(id);
+      const enabled = matchAlertsEnabled(id,league,home,away);
       const label = enabled ? "Notifiche attive" : "Notifiche disattivate";
       dot.dataset.enabled = String(enabled);
       dot.title = label;

@@ -33,7 +33,7 @@ Apri la campanella, scegli la competizione e abilita **Tutte le partite della co
 
 Gol e risultati finali conservano le scelte già salvate. In **Altri avvisi** puoi attivare calcio d’inizio, intervallo, espulsioni e il promemoria 15 minuti prima delle partite con orario confermato. La rettifica del punteggio è attiva inizialmente per chi segue i gol. Puoi cambiarla separatamente. Le scelte valgono per tutte le squadre e competizioni seguite sul dispositivo. Conferma con **Salva preferenze** oppure **Attiva avvisi**.
 
-Nella scheda di una gara seguita, tocca la campanella in alto a sinistra per silenziarla. Tocca di nuovo per riattivarla. Questa scelta è immediata e vale solo per quella partita sul dispositivo corrente. Gli avvisi già consegnati al servizio push possono comunque arrivare.
+In **Dettagli partita**, usa la campanella in alto a sinistra per attivare o silenziare una singola gara prima del calcio d’inizio o durante la diretta. Puoi seguirla anche senza selezionare la squadra o la competizione. Il pallino verde sulla scheda conferma gli avvisi attivi. Questa scelta è immediata e vale solo per quella partita sul dispositivo corrente. Gli avvisi già consegnati al servizio push possono comunque arrivare.
 
 Il promemoria usa l’ora italiana. La rettifica viene segnalata se ESPN riduce il punteggio già rilevato. Non è possibile identificare con certezza la causa o segnalare eventi rimossi tra due controlli. Espulsioni e intervallo dipendono dalla disponibilità dei relativi dati.
 
