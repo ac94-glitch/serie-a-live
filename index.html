@@ -3695,7 +3695,7 @@
       font-size:.875rem;
     }
     .match-card .events-toggle:active{background:var(--surface-muted)}
-    .today-heading{margin:2px 0 16px}
+    .today-heading{align-items:center}
     .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
     .today-date::first-letter{text-transform:uppercase}
     .today-heading + .match-section-title{margin-top:15px}
@@ -4173,6 +4173,7 @@
   let matchesRenderToken = 0;
   let todayLeagueFilter = "";
   let todayLiveOnly = false;
+  let todayOffset = 0;
   const todayBoards = new Map();
   let todayRenderToken = 0;
   let todayEvents = new Map();
@@ -8344,7 +8345,7 @@
     });
   }
 
-  function todayFeed(league,date,day,force){
+  function todayFeed(league,date,force){
     const key = league + ":" + date;
     const entry = todayBoards.get(key) || {events:[],due:0,stamp:0};
     todayBoards.set(key,entry);
@@ -8356,9 +8357,9 @@
         entry.events = board.events;
         entry.error = false;
         entry.stamp = Date.now();
-        const fixtures = board.events.filter(ev=>italyCalendarDayKey(ev.date) === day);
-        let delay = String(date) === String(day) ? 15*60000 : 60*60000;
-        for(const ev of fixtures){
+        const currentDay = italyCalendarDayKey(entry.stamp);
+        let delay = Number(date) === currentDay ? 15*60000 : 60*60000;
+        for(const ev of board.events){
           if(stateOf(ev) === "live") delay = 60000;
           if(stateOf(ev) === "pre"){
             const until = Date.parse(ev.date)-entry.stamp;
@@ -8377,29 +8378,49 @@
   async function renderToday(force=false){
     clearError();
     const token = ++todayRenderToken;
-    const now = new Date();
-    const day = italyCalendarDayKey(now);
-    const dateIso = String(day).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3");
-    const previousDay = fmtDateKey(new Date(Date.parse(dateIso) - 86400000));
+    const currentDay = italyCalendarDayKey(new Date());
+    const todayDate = Date.parse(String(currentDay).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"));
+    const dayAt = offset=>new Date(todayDate+offset*86400000);
+    const date = dayAt(todayOffset);
+    const day = Number(fmtDateKey(date));
+    const dateIso = date.toISOString().slice(0,10);
+    const headingLabel = ["Ieri","Oggi","Domani"][todayOffset+1];
     const leagues = competitionOrder.map(id=>[id,COMPETITIONS[id]]);
-    const heading = `<div class="today-heading">
-      <h2 class="page-title">Oggi</h2>
-      <time class="today-date" datetime="${dateIso}">${dateLabel(now)}</time>
+    const heading = `<div class="round-nav today-heading">
+      <div>
+        <h2 class="page-title">${headingLabel}</h2>
+        <time class="today-date" datetime="${dateIso}">${dateLabel(date)}</time>
+      </div>
+      <div class="round-controls" role="group" aria-label="Giorno delle partite">
+        <button class="round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -1 ? "disabled" : ""} aria-label="Giorno precedente">‹</button>
+        <button class="round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === 1 ? "disabled" : ""} aria-label="Giorno successivo">›</button>
+      </div>
     </div>`;
+    function restoreFocus(id){
+      let target = id && document.getElementById(id);
+      if(target?.disabled && target.dataset.todayStep){
+        target = content.querySelector("[data-today-step]:not(:disabled)");
+      }
+      target?.focus({preventScroll:true});
+    }
     if(content.dataset.todayDay !== String(day)){
-      content.innerHTML = heading + `<div class="skeleton-stack" role="status" aria-label="Caricamento delle partite di oggi">${skeletonMatchHtml()}${skeletonMatchHtml()}</div>`;
+      const focus = content.querySelector(".today-heading :focus")?.id;
+      content.innerHTML = heading + `<div class="skeleton-stack" role="status" aria-label="Caricamento delle partite">${skeletonMatchHtml()}${skeletonMatchHtml()}</div>`;
+      content.dataset.todayDay = String(day);
+      restoreFocus(focus);
     }
 
-    // Include the previous feed date for kickoffs around midnight in Italy.
-    const dates = [previousDay,day];
+    // An Italian calendar day can start on the previous UTC scoreboard date.
+    const dates = [fmtDateKey(dayAt(todayOffset-1)),fmtDateKey(date)];
+    const retainedDates = [-2,-1,0,1].map(offset=>fmtDateKey(dayAt(offset)));
     for(const key of todayBoards.keys()){
-      if(!dates.some(date=>key.endsWith(":"+date))) todayBoards.delete(key);
+      if(!retainedDates.includes(key.split(":")[1])) todayBoards.delete(key);
     }
     const results = await Promise.all(leagues.map(([id])=>
-      Promise.all(dates.map(date=>todayFeed(id,date,day,force)))
+      Promise.all(dates.map(date=>todayFeed(id,date,force)))
     ));
     if(token !== todayRenderToken || activeTab !== "today") return;
-    if(italyCalendarDayKey(new Date()) !== day) return renderToday();
+    if(italyCalendarDayKey(new Date()) !== currentDay) return renderToday();
     const eventsByLeague = new Map();
     const unavailable = [];
     let lastUpdate = 0;
@@ -8429,8 +8450,8 @@
       : "";
     const empty = unavailable.length
       ? "Nessuna partita disponibile dai dati caricati."
-      : "Nessuna partita in programma oggi.";
-    const filterFocus = content.querySelector(".today-controls :focus")?.id;
+      : `Nessuna partita in programma ${headingLabel.toLowerCase()}.`;
+    const focus = content.querySelector(".today-controls :focus,.today-heading :focus")?.id;
     const controls = `<div class="today-controls" role="group" aria-label="Filtri partite">
       <span class="today-select"><select id="todayLeagueFilter" aria-label="Filtra per competizione">
         <option value="">Tutte le competizioni</option>
@@ -8449,8 +8470,8 @@
       liveButton.setAttribute("aria-pressed",String(todayLiveOnly));
       liveButton.textContent = `Live · ${live.length}`;
       const visible = todayLiveOnly ? live : selected;
-      const message = unavailable.length ? empty : todayLiveOnly ? "Nessuna partita in diretta al momento."
-        : todayLeagueFilter ? `Nessuna partita di ${COMPETITIONS[todayLeagueFilter].name} oggi.` : empty;
+      const message = unavailable.length ? empty : todayLiveOnly ? "Nessuna partita in diretta."
+        : todayLeagueFilter ? `Nessuna partita di ${COMPETITIONS[todayLeagueFilter].name} ${headingLabel.toLowerCase()}.` : empty;
       resultsPanel.innerHTML = visible.length ? matchSectionsHtml(visible) : `<div class="message">${esc(message)}</div>`;
       setupMatchCards("today");
     }
@@ -8463,8 +8484,7 @@
       applyFilters();
     });
     applyFilters();
-    if(filterFocus) document.getElementById(filterFocus)?.focus({preventScroll:true});
-    content.dataset.todayDay = String(day);
+    restoreFocus(focus);
     if(lastUpdate) setUpdated(new Date(lastUpdate));
   }
 
@@ -9864,6 +9884,13 @@
   }
 
 content.addEventListener("click",e=>{
+    const dayButton = e.target.closest("[data-today-step]");
+    if(dayButton && activeTab === "today"){
+      todayOffset += Number(dayButton.dataset.todayStep);
+      renderToday();
+      window.scrollTo({top:0,behavior:"instant"});
+      return;
+    }
     const btn=e.target.closest("[data-stats-tab]");
     if(!btn || activeTab!=="stats")return;
     const next=btn.dataset.statsTab;
