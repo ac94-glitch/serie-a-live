@@ -1,9 +1,52 @@
+// Change the release and the asset query strings together for each shell update.
+const prefix = "calcio-live:" + self.registration.scope + ":";
+const cacheName = prefix + "310";
+const absolute = path => new URL(path, self.registration.scope).href;
+const entry = absolute("index.html");
+const assets = new Set([
+  "style.css?v=310", "app.js?v=310", "push.js?v=13", "manifest.json",
+  ...[32,180,192,512].map(size => "calcio-live-icon-" + size + ".png")
+].map(absolute));
+
 self.addEventListener("install", event => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll([entry, ...assets].map(url => new Request(url, {cache:"reload"})));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(prefix) && key !== cacheName)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  url.search = "";
+  const navigation = request.mode === "navigate" &&
+    (url.href === self.registration.scope || url.href === entry);
+  if (!navigation && !assets.has(request.url)) return;
+
+  // API requests, notification preferences and subscriptions never enter this cache.
+  event.respondWith((async () => {
+    const cached = await caches.match(navigation ? entry : request.url, {cacheName})
+      .catch(() => undefined);
+    if (!navigation && cached) return cached;
+    try {
+      const response = await fetch(request);
+      return cached && response.status >= 500 ? cached : response;
+    } catch (error) {
+      if (cached) return cached;
+      throw error;
+    }
+  })());
 });
 
 self.addEventListener("push", event => {
