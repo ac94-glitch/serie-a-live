@@ -3919,10 +3919,28 @@
     #appPushPanel .team-sheet-handle,#appPushPanel .app-push-heading{flex:none}
     #pushScroll{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
     html.zoom-recovery,html.zoom-recovery *{touch-action:manipulation}
-    #clubFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-    #appPushPanel #clubFilters button{padding:4px 1px;font-size:.8125rem;overflow-wrap:anywhere}
-    #appPushPanel #clubFilters button[aria-pressed=true]{border-color:var(--accent);font-weight:600}
-    #clubList{height:min(32svh,300px);overflow:auto;overscroll-behavior:contain;margin-top:8px}
-    #appPushPanel #clubList .ios-row{padding-inline:3px;overflow-wrap:anywhere}
-    #clubList small{display:block;color:var(--muted);margin-top:3px}
-    #appPushPanel #clubList [hidden]{display:none}
+    .competition-entry{position:relative}
+    .competition-entry:has(.league-gear) .competition-card{padding-right:65px}
+    .competition-entry:has(.league-gear) .ph-caret-right{display:none}
+    .league-gear{
+      position:absolute;right:9px;top:50%;transform:translateY(-50%);
+      width:44px;height:44px;border-radius:50%;border:1px solid var(--line);
+      color:var(--accent);background:var(--surface-soft);cursor:pointer;font-size:23px;
+      display:grid;place-items:center
+    }
+    .league-gear:active{background:var(--accent-soft)}
+    #appPushPanel [hidden]{display:none}
+    #appPushPanel #appPushHeading{font-size:clamp(1.28rem,6.2vw,1.75rem)}
+    #appPushPanel #leagueSettings{margin-top:8px}
+    #appPushPanel #clubList .club-bell{min-height:54px;text-align:left;overflow-wrap:anywhere;border-radius:0}
+    #appPushPanel #clubList .club-bell[aria-pressed=true]{color:var(--ink)}
+    #appPushPanel #clubList .club-bell:disabled{opacity:1;cursor:default}
+    #clubList .club-crest{width:30px;height:30px;object-fit:contain;flex:none}
+    #clubList .club-bell i{margin-left:auto;font-size:22px;color:var(--muted)}
+    #clubList .club-bell[aria-pressed=true] i{color:var(--accent)}
+    #appPushScope #leagueList{padding:5px 14px 14px;color:var(--muted);font-size:.9rem}
+    #teamSummary div{padding-block:5px}
+    @media(max-width:360px){
+      .competition-entry .competition-card{grid-template-columns:36px minmax(0,1fr) auto;gap:7px;padding-left:9px}
+      .competition-entry img{width:36px;height:36px}
+    }

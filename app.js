@@ -156,7 +156,7 @@
       if(!Object.hasOwn(COMPETITIONS,id)) return [];
       const data = await getJson(`https://site.api.espn.com/apis/v2/sports/soccer/${id}/standings`);
       return standingsEntriesFromPayload(data).map(entry=>({
-        id:String(entry.team.id),
+        id:String(entry.team.id),logo:teamLogo(entry),
         name:entry.team.displayName || entry.team.shortDisplayName || entry.team.name
       })).sort((a,b)=>a.name.localeCompare(b.name,"it"));
     }
@@ -180,11 +180,13 @@
           url.searchParams.delete("match");
           url.searchParams.set("league",id);
           const isCurrent = id === leagueId;
-          return `<a class="competition-card" href="${esc(url.href)}"${isCurrent ? ' aria-current="true"' : ""}>
+          const gear = document.getElementById("appPushButton").hidden ? "" :
+            `<button type="button" class="league-gear" data-push-league="${id}" aria-label="Notifiche ${league.name}" aria-haspopup="dialog" aria-controls="appPushPanel"><i class="ph ph-gear" aria-hidden="true"></i></button>`;
+          return `<div class="competition-entry"><a class="competition-card" href="${esc(url.href)}"${isCurrent ? ' aria-current="true"' : ""}>
             ${leagueLogoHtml(league.logo)}
             <span><strong>${league.name}</strong><small>${league.country}</small></span>
             <i class="ph ph-${isCurrent ? "check" : "caret-right"}" aria-hidden="true"></i>
-          </a>`;
+          </a>${gear}</div>`;
         }).join("")}
       </div>`;
     document.getElementById("editOrder").onclick = ()=>{

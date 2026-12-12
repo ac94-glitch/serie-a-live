@@ -26,7 +26,11 @@
     final: { title: "Milan 3 - 1 Inter", body: "Risultato Finale" }
   };
 
-  const clubFilters = document.getElementById("clubFilters");
+  const editor = document.getElementById("leagueSettings");
+  const leagueAll = document.getElementById("leagueAll");
+  const teamSummary = document.getElementById("teamSummary");
+  let editingLeague = null;
+  let opener = button;
   const clubList = document.getElementById("clubList");
   const teamGroup = document.getElementById("followTeams");
   const leagueList = document.getElementById("leagueList");
@@ -73,26 +77,28 @@
 
   document.addEventListener("calcio:push-leagues",event=>{
     catalog = event.detail;
-    for(const league of catalog.leagues){
-      const label = document.createElement("label");
-      label.className = "ios-row";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.setAttribute("role","switch");
-      input.value = league.id;
-      label.append(league.name,input);
-      leagueList.append(label);
-    }
     // push.js may finish loading preferences before app.js attaches its listeners.
     queueMicrotask(()=>{ lastPublishedSettings = undefined; render(); });
   },{once:true});
 
   function updateScope(){
     if(!catalog) return;
-    for(const input of leagueList.querySelectorAll("input")) input.checked = filters.leagues.includes(input.value);
-    document.getElementById("countLeagues").textContent = filters.leagues.length;
-    document.getElementById("countTeams").textContent = new Set(filters.teams.map(t=>t.id)).size;
-    const active = fixtures.filter(f=>f.until>Date.now() && !muted.includes(f.id));
+    const saved = JSON.parse(savedFilters);
+    const leagues = followed ? saved.leagues : [];
+    const teams = followed ? saved.teams : [];
+    const leagueName = id=>catalog.leagues.find(l=>l.id===id)?.name || id;
+    document.getElementById("countLeagues").textContent = leagues.length;
+    leagueList.textContent = leagues.map(leagueName).join(" · ") || "Nessuna competizione attiva.";
+    document.getElementById("countTeams").textContent = new Set(teams.map(t=>t.id)).size;
+    teamSummary.replaceChildren();
+    if(!teams.length) teamSummary.textContent = "Nessuna squadra selezionata singolarmente.";
+    for(const {league,id} of teams){
+      const row = document.createElement("div");
+      const name = rosters.get(league)?.teams?.find(t=>t.id===id)?.name;
+      row.textContent = (name || (rosters.get(league)?.error ? "Squadra "+id : "Caricamento…"))+" · "+leagueName(league);
+      teamSummary.append(row);
+    }
+    const active = fixtures.filter(f=>followed && f.until>Date.now() && !muted.includes(f.id));
     document.getElementById("countFixtures").textContent = active.length;
     fixtureList.replaceChildren();
     if(!active.length) fixtureList.textContent = "Usa la campanella nei dettagli di una partita per seguirla.";
@@ -100,16 +106,7 @@
       const row = document.createElement("div");
       row.className = "ios-row";
       const name = names[f.id] || (catalog.leagues.find(l=>l.id===f.league)?.name || f.league)+" · "+f.id;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "Silenzia";
-      remove.setAttribute("aria-label","Silenzia "+name);
-      remove.addEventListener("click",()=>perform(async()=>{
-        const data = await authenticated(PREFERENCES_PATH,"PUT",{matchId:f.id,league:f.league,single:false,muted:true});
-        muted = data.muted;
-        fixtures = data.fixtures;
-      }));
-      row.append(name,remove);
+      row.textContent = name;
       fixtureList.append(row);
     }
     goalsEnabled.checked = filters.events.goal;
@@ -122,112 +119,88 @@
 
   }
 
-  const normalizeClub = name=>name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-
-  function filterClubs(){
-    const range = clubFilters.querySelector("[aria-pressed=true]").dataset.range;
-    let count = 0;
-    for(const row of clubList.children){
-      const visible = range==="all" || (range==="saved"
-        ? row.querySelector("input").checked
-        : [...row.dataset.initials].some(c=>c>=range[0] && c<=range[1]));
-      row.hidden = !visible;
-      if(!row.hidden) count++;
-    }
-    const missing = catalog.leagues.filter(l=>rosters.get(l.id)?.error);
-    const loading = catalog.leagues.some(l=>!rosters.get(l.id)?.teams && !rosters.get(l.id)?.error);
-    teamsRetry.hidden = !missing.length;
-    teamStatus.textContent = loading ? "Caricamento squadre…" :
-      missing.length ? "Dati non disponibili per " + missing.map(l=>l.name).join(", ") :
-      count ? "" : range==="saved" ? "Nessuna squadra selezionata singolarmente." : "Nessuna squadra trovata.";
+  function rosterIds(){
+    if(editingLeague) return [editingLeague];
+    if(!teamGroup.open || !followed) return [];
+    return [...new Set(JSON.parse(savedFilters).teams.map(t=>t.league))];
   }
 
   function showRoster(){
-    if(!catalog || !teamGroup.open) return;
-    const entries = [];
-    for(const league of catalog.leagues){
-      const teams = new Map((rosters.get(league.id)?.teams || []).map(t=>[String(t.id),t.name]));
-      for(const saved of filters.teams){
-        if(saved.league===league.id && !teams.has(saved.id)) teams.set(saved.id,"Squadra "+saved.id);
-      }
-      for(const [id,name] of teams) entries.push({id,name,league});
-    }
-    entries.sort((a,b)=>a.name.localeCompare(b.name,"it"));
-    const position = clubList.scrollTop;
+    if(!panel.open || !catalog) return;
+    const ids = rosterIds();
+    const failed = ids.some(id=>rosters.get(id)?.error);
+    const loading = ids.some(id=>!rosters.get(id)?.teams && !rosters.get(id)?.error);
+    teamsRetry.hidden = !failed;
+    teamStatus.textContent = failed ? "Elenco squadre incompleto." : loading ? "Caricamento squadre…" : "";
+    if(!editingLeague) return;
+    const all = filters.leagues.includes(editingLeague);
+    leagueAll.checked = all;
+    document.getElementById("allHelp").hidden = !all;
+    const teams = new Map((rosters.get(editingLeague)?.teams || []).map(team=>[team.id,team]));
+    const chosen = new Set(filters.teams.filter(t=>t.league===editingLeague).map(t=>t.id));
+    if(failed) for(const id of chosen) if(!teams.has(id)) teams.set(id,{id,name:"Squadra "+id});
     const rows = document.createDocumentFragment();
-    for(const {id,name,league} of entries){
-      const row = document.createElement("label");
-      row.className = "ios-row";
-      // Include anche il nome senza prefisso, per esempio AC Milan sotto A e M.
-      const normalized = normalizeClub(name).toUpperCase().replace(/^[^A-Z]+/,"");
-      const short = normalized.replace(/^(?:(?:AC|AS|SS|FC|CF|SC|US|RC|CD|UD|SSC|VFB|VFL|SV)\s+)+/,"");
-      row.dataset.initials = normalized.slice(0,1)+short.slice(0,1);
-      const text = document.createElement("span");
-      const note = document.createElement("small");
-      note.textContent = league.name + (filters.leagues.includes(league.id) ? " · già inclusa" : "");
-      text.append(name,note);
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.setAttribute("role","switch");
-      input.dataset.league = league.id;
-      input.value = id;
-      input.checked = filters.teams.some(t=>t.league===league.id && t.id===id);
-      row.append(text,input);
+    for(const {id,name,logo} of teams.values()){
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "ios-row club-bell";
+      row.dataset.club = id;
+      row.disabled = all;
+      const active = all || chosen.has(id);
+      row.setAttribute("aria-pressed",String(active));
+      row.setAttribute("aria-label","Notifiche "+name);
+      if(logo){
+        const img = document.createElement("img");
+        img.alt = "";
+        img.className = "club-crest";
+        img.loading = "lazy";
+        img.src = logo;
+        row.append(img);
+      }
+      const bell = document.createElement("i");
+      bell.setAttribute("aria-hidden","true");
+      bell.className = active ? "ph ph-bell-ringing" : "ph ph-bell-slash";
+      row.append(name,bell);
       rows.append(row);
     }
     clubList.replaceChildren(rows);
-    filterClubs();
-    clubList.scrollTop = position;
   }
 
   function loadRoster(){
-    if(!catalog || !panel.open || !teamGroup.open) return;
-    for(const {id} of catalog.leagues){
+    if(!catalog || !panel.open) return;
+    for(const id of rosterIds()){
       if(rosters.has(id)) continue;
       rosters.set(id,{});
       catalog.teams(id).then(teams=>{
         if(!teams.length) throw new Error();
         rosters.set(id,{teams});
-      }).catch(()=>rosters.set(id,{error:true})).finally(showRoster);
+      }).catch(()=>rosters.set(id,{error:true})).finally(()=>{
+        if(panel.open){updateScope();showRoster();}
+      });
     }
     showRoster();
   }
 
-  function setClubRange(range){
-    for(const button of clubFilters.children){
-      button.setAttribute("aria-pressed",String(button.dataset.range===range));
-    }
-    filterClubs();
-    clubList.scrollTop = 0;
-  }
-  teamGroup.addEventListener("toggle",()=>{
-    if(!teamGroup.open || !catalog) return;
-    setClubRange("all");
-    loadRoster();
-  });
-  clubFilters.addEventListener("click",event=>{
-    const button = event.target.closest("button[data-range]");
-    if(button) setClubRange(button.dataset.range);
-  });
-  leagueList.addEventListener("change",event=>{
-    const id = event.target.value;
-    filters.leagues = filters.leagues.filter(league=>league !== id);
-    if(event.target.checked) filters.leagues.push(id);
-    autoSave();
-    loadRoster();
-  });
+  teamGroup.addEventListener("toggle",loadRoster);
   teamsRetry.addEventListener("click",()=>{
-    for(const [id,entry] of rosters) if(entry.error) rosters.delete(id);
+    for(const id of rosterIds()) if(rosters.get(id)?.error) rosters.delete(id);
     loadRoster();
   });
-  clubList.addEventListener("change",({target})=>{
-    const league = target.dataset.league;
-    const id = target.value;
-    filters.teams = filters.teams.filter(t=>t.league!==league || t.id!==id);
-    if(target.checked) filters.teams.push({league,id});
-    filterClubs();
+  leagueAll.addEventListener("change",()=>{
+    filters.leagues = filters.leagues.filter(id=>id!==editingLeague);
+    if(leagueAll.checked) filters.leagues.push(editingLeague);
     autoSave();
   });
+  clubList.addEventListener("click",event=>{
+    const row = event.target.closest("[data-club]");
+    if(!row || busy || !editingLeague || leagueAll.checked) return;
+    const id = row.dataset.club;
+    const selected = filters.teams.find(t=>t.league===editingLeague && t.id===id);
+    if(selected) filters.teams = filters.teams.filter(t=>t!==selected);
+    else filters.teams.push({league:editingLeague,id});
+    autoSave();
+  });
+
   for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"],...extra.map(input=>[input,input.dataset.alert])]){
     control.addEventListener("change",()=>{
       filters.events[key] = control.tagName==="SELECT" ? control.value==="on" : control.checked;
@@ -300,7 +273,11 @@
     stop.disabled = busy;
     document.getElementById("appPushScope").disabled = busy || needsReload;
     document.getElementById("appPushEvents").disabled = busy || needsReload;
+    editor.disabled = busy || needsReload;
+    toggle.parentElement.hidden = Boolean(editingLeague && followed && !needsReload);
+    if(editingLeague && !followed && !needsReload) document.getElementById("pushLabel").textContent = "Attiva notifiche generali";
     updateScope();
+    if(panel.open) loadRoster();
     toggle.disabled = busy;
     mute.disabled = busy || needsReload;
     const changed = JSON.stringify(tidy(filters)) !== savedFilters;
@@ -395,17 +372,26 @@
   }
 
   let pageScrollY = 0;
-  button.addEventListener("click", () => {
+  function openSettings(trigger,league=null){
+    if(panel.open || !catalog) return;
+    opener = trigger;
+    editingLeague = league;
+    document.getElementById("appPushHeading").textContent = catalog.leagues.find(l=>l.id===league)?.name || "Notifiche";
+    editor.hidden = !editingLeague;
+    document.getElementById("pushOverview").hidden = !!editingLeague;
     pageScrollY = window.scrollY;
     for(const group of panel.querySelectorAll("details")) group.open = false;
     panel.showModal();
     render();
     document.body.style.setProperty("--app-push-scroll-top",`-${pageScrollY}px`);
     document.body.classList.add("app-push-open");
-    loadRoster();
     document.getElementById("pushScroll").scrollTop = 0;
-    button.setAttribute("aria-expanded","true");
-    trial.open = false;
+    opener.setAttribute("aria-expanded","true");
+  }
+  button.addEventListener("click",()=>openSettings(button));
+  document.addEventListener("click",event=>{
+    const gear = event.target.closest("[data-push-league]");
+    if(gear) openSettings(gear,gear.dataset.pushLeague);
   });
   trial.addEventListener("toggle",checkTest);
   document.getElementById("appPushClose").addEventListener("click",()=>panel.close());
@@ -413,9 +399,9 @@
     document.body.classList.remove("app-push-open");
     document.body.style.removeProperty("--app-push-scroll-top");
     window.scrollTo({top:pageScrollY,behavior:"instant"});
-    button.setAttribute("aria-expanded","false");
+    opener.setAttribute("aria-expanded","false");
     clearTimeout(testTimer);
-    button.focus({preventScroll:true});
+    opener.focus({preventScroll:true});
   });
   panel.addEventListener("click",event=>{
     if(event.target !== panel) return;

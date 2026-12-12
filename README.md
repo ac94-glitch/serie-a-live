@@ -29,7 +29,9 @@ Apri le modifiche in un ramo di lavoro e verifica la pull request prima di unirl
 
 ## Scegliere le partite
 
-Apri la campanella e usa **Competizioni** per seguire interi tornei o **Squadre** per selezionare i club in ciascun torneo. Puoi seguire tutta la Serie A e solo il Napoli in Champions League. In **Singole partite** puoi silenziare le gare che hai aggiunto dai dettagli.
+In **Competizioni**, tocca l’ingranaggio accanto al torneo. Attiva **Tutte le partite** oppure disattiva questa opzione e usa le campanelle dei singoli club. Puoi seguire tutta la Serie A e solo il Napoli in Champions League. Le selezioni individuali restano memorizzate quando attivi il torneo intero.
+
+La campanella in alto mostra il riepilogo delle competizioni, delle squadre e delle singole partite seguite. Da qui puoi gestire l’attivazione generale, gli eventi e la notifica di prova.
 
 In **Avvisami per** scegli calcio d’inizio, gol, rettifiche del punteggio, espulsioni, intervallo e risultato finale. Puoi impostare un promemoria 15 minuti prima delle partite con orario confermato. Le scelte valgono per tutte le partite seguite sul dispositivo. Con **Notifiche attive** le modifiche vengono salvate automaticamente. Se il salvataggio fallisce, premi **Riprova il salvataggio**.
 
