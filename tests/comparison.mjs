@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 
 const source = readFileSync(new URL("../comparison.js",import.meta.url),"utf8");
-const {history,priorRanks,currentRanks} = runInNewContext(source+"\nMatchComparison");
+const {history} = runInNewContext(source+"\nMatchComparison");
 const ids = ["1","2"];
 const target = {id:"42",date:"2026-12-10T18:00Z"};
 
@@ -36,16 +36,6 @@ test("Forma dal punto di vista della squadra, con limite di cinque gare",()=>{
   assert.equal(form[1].length,5);
   assert.equal(form[1][0].outcome,"V");
   assert.equal(form[1][1].outcome,"P");
-});
-
-test("Classifica precedente senza la gara, le simultanee e i risultati successivi",()=>{
-  const games = [game(1,2,1,1,0),game(2,1,3,1,1),game(10,1,2,8,0),game(11,1,2,9,0)];
-  assert.deepEqual([...priorRanks(games,target,ids,false)],[3,1]);
-  assert.equal(priorRanks(games,target,ids,true),null);
-  assert.equal(priorRanks([],target,ids,false),null);
-  assert.equal(currentRanks({},ids),null);
-  const entries = ids.map((id,i)=>({id,stats:[{name:"rank",value:5+i}]}));
-  assert.deepEqual([...currentRanks({standings:{groups:[{standings:{entries}}]}},ids)],[5,6]);
 });
 
 test("xG mancanti, parziali, contrari o pari a zero",()=>{

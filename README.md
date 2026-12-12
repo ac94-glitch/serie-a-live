@@ -29,11 +29,9 @@ Apri le modifiche in un ramo di lavoro e verifica la pull request prima di unirl
 
 ## Dettagli partita
 
-**Info** confronta i risultati più recenti disponibili su ESPN e mostra i precedenti in ordine cronologico inverso. Tocca la forma di una squadra per vedere gli avversari e i risultati dal suo punto di vista. V indica vittoria, N pareggio e P sconfitta.
+Le partite da giocare si aprono su **Statistiche**. Per le gare in diretta o concluse la scheda iniziale è **Eventi**. Prima della gara trovi la forma delle squadre e i precedenti, dal più recente. Tocca una squadra per espandere i risultati. La squadra di casa è a sinistra. V indica vittoria, N pareggio e P sconfitta.
 
-Per una partita futura viene mostrata la posizione attuale fornita da ESPN. A gara iniziata la posizione precedente è una stima ricostruita dai risultati del torneo prima della partita, ordinata per punti, differenza reti e gol fatti. Non tiene conto di penalizzazioni o altri criteri di spareggio. Nelle coppe è limitata alla fase campionato.
-
-**Statistiche** include gli xG solo se ESPN fornisce entrambi i valori. **Formazioni** mostra una squadra per volta. Le posizioni sul campo sono indicative e dipendono da modulo e ruoli. In assenza di dati sufficienti resta disponibile la lista dei giocatori comunicati.
+Dal calcio d’inizio le statistiche della gara hanno la precedenza. Gli xG appaiono solo se ESPN fornisce entrambi i valori. In **Formazioni** puoi confrontare moduli, titolari e panchine affiancati.
 
 ## Scegliere le partite
 

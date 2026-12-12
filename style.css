@@ -720,14 +720,75 @@
     .lineups{
       padding:14px 14px 17px;
     }
-    .pitch-lines{
-      position:absolute;
-      inset:0;
-      width:100%;
-      height:100%;
-      pointer-events:none;
-      z-index:1;
+    .formation-row{
+      display:grid;
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      gap:24px;
+      margin:0 0 13px;
+      min-height:18px;
+      align-items:center;
     }
+    .formation-value{
+      text-align:center;
+      color:var(--ink);
+      font-size:12px;
+      font-weight:700;
+    }
+    .lineup-heading{
+      margin:13px 0 8px;
+      text-align:center;
+      color:var(--muted);
+      font-size:9.5px;
+      font-weight:800;
+      letter-spacing:.075em;
+      text-transform:uppercase;
+    }
+    .lineup-heading:first-child{
+      margin-top:0;
+    }
+    .lineup-grid{
+      display:flex;
+      flex-direction:column;
+      gap:5px;
+    }
+    .lineup-row{
+      display:grid;
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      gap:20px;
+      align-items:center;
+      min-height:22px;
+    }
+    .lineup-player{
+      min-width:0;
+      display:flex;
+      align-items:baseline;
+      gap:6px;
+      color:var(--ink);
+      font-size:12px;
+      line-height:1.3;
+    }
+    .lineup-player.home{
+      justify-content:flex-start;
+      text-align:left;
+    }
+    .lineup-player.away{
+      justify-content:flex-end;
+      text-align:right;
+    }
+    .lineup-number{
+      flex:0 0 auto;
+      min-width:16px;
+      color:var(--muted);
+      font-size:10.5px;
+      font-weight:600;
+    }
+    .lineup-name{
+      min-width:0;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
     .section-title{
       margin:2px 4px 12px;
       font-size:20px;
@@ -2204,7 +2265,12 @@
     .match-stat-label{font-size:12.5px}
     .formation-value{font-size:14px}
     .lineup-number{font-size:12.5px}
-    .pitch-fallback-note{font-size:12.5px}
+    .lineup-player{font-size:14px}
+    .lineup-player.home{justify-content:flex-start;text-align:left}
+    .lineup-player.away{justify-content:flex-end;text-align:right}
+    .lineup-name{color:var(--ink);font-weight:inherit}
+    .lineup-player .lineup-dash{display:none}
+    .match-page .lineup-row{padding-block:5px}
 
     .section-title{font-size:22px}
     .stand-head{font-size:10.75px}
@@ -3732,53 +3798,37 @@
       .team-record:not(.team-goals)>span{font-size:.6875rem}
     }
 
-    /* Confronto e formazioni */
-    .detail-tabs.ui-segments{grid-template-columns:.6fr .85fr 1.14fr 1.21fr;gap:2px}
-    .match-page .detail-tabs.ui-segments button{font-size:clamp(.6875rem,3.27vw,.9rem);padding-inline:1px}
-    .comparison{padding:0 14px}
-    .comparison section{padding-block:16px}
-    .comparison section+section,.squad-player+.squad-player,.meeting+.meeting{border-top:1px solid var(--line)}
-    .comparison h3,.formation-caption{margin:0 0 8px;font-size:1rem;font-weight:700;letter-spacing:-.02em}
+    /* Dettagli partita */
+    .detail-tabs.ui-segments{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+    .detail-tabs.ui-segments .detail-tab{width:100%;min-width:0;line-height:1.2}
+    .match-page-scroll{container-type:size}
+    .match-page .match-details{min-height:100cqh}
+    .comparison{padding:0 12px}
+    .comparison section{padding-block:15px}
+    .comparison section+section,.match-stats+.comparison,.detail-message+.comparison{border-top:1px solid var(--line)}
+    .comparison h3{margin:0 0 8px;font-size:1rem;font-weight:700;letter-spacing:-.02em}
     .comparison-note{color:var(--muted);font-size:.77rem;line-height:1.35;margin:5px 0}
-    .comparison-team,.comparison summary,.squad-bench summary,.formation-caption,.squad-player,.recent-results{
+    .comparison-team,.comparison summary,.recent-results{
       display:flex;align-items:center;gap:8px;min-height:40px;font-size:.9rem
     }
-    .comparison-team img{width:26px;height:26px;object-fit:contain}
-    .comparison-team strong,.comparison-team small,.recent-results,.formation-caption strong,.squad-bench summary span{margin-left:auto}
-    .comparison-team strong,.formation-caption strong{color:var(--accent);font-size:1.05rem}
-    .comparison summary,.squad-bench summary{cursor:pointer;list-style:none;min-height:46px;font-weight:600}
-    .comparison summary::-webkit-details-marker,.squad-bench summary::-webkit-details-marker{display:none}
-    .comparison summary i,.squad-bench summary i{color:var(--accent)}
-    .comparison details[open] i,.squad-bench[open] i{transform:rotate(180deg)}
+    .comparison-team small,.recent-results{margin-left:auto}
+    .comparison summary{cursor:pointer;list-style:none;min-height:46px;font-weight:600}
+    .comparison summary::-webkit-details-marker{display:none}
+    .comparison summary i{color:var(--accent)}
+    .comparison details[open] i{transform:rotate(180deg)}
     .recent-results{gap:4px}
     .recent-results .team-form-pill{width:clamp(20px,6.6vw,27px);height:clamp(20px,6.6vw,27px);font-size:.75rem}
-    .meeting,.recent-game{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
-      gap:8px;padding:10px 0;font-size:.8125rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-    .meeting{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}
-    .meeting span:first-of-type{text-align:right}
-    .comparison time,.squad-bench summary span{color:var(--muted);font-size:.75rem}
-    .meeting b{padding:5px 7px;background:var(--surface-muted);border-radius:8px}
-    .match-page .lineups{padding:10px}
-    .lineups .side-picker.ui-segments{grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surface-muted)}
-    .formation-caption{margin:4px 5px}
-    .squad-field{position:relative;isolation:isolate;border-radius:var(--ui-radius-control);padding:16px 4px;
-      display:grid;grid-auto-rows:minmax(79px,1fr);min-height:clamp(380px,107vw,570px);
-      background:repeating-linear-gradient(180deg,#115b40 0 8.33%,#105438 8.33% 16.66%)}
-    .squad-field .pitch-lines{opacity:.45;z-index:-1}
-    .squad-line{display:flex;align-items:center;justify-content:space-around}
-    .squad-slot{flex:1;min-width:0;text-align:center;display:grid;justify-items:center;gap:3px;
-      font-size:clamp(.65rem,2.95vw,.8rem);line-height:1.15;font-weight:650;color:white;text-shadow:0 1px 3px #002c1c}
-    .squad-slot>span:last-child{overflow-wrap:anywhere;max-width:100%;padding-inline:1px}
-    .squad-shirt{display:grid;place-items:center;width:39px;height:35px;font-size:.85rem;font-weight:800;
-      clip-path:polygon(25% 5%,38% 0,43% 8%,57% 8%,62% 0,75% 5%,100% 24%,87% 45%,77% 39%,77% 100%,23% 100%,23% 39%,13% 45%,0 24%);
-      background:linear-gradient(90deg,#0003,transparent 30% 70%,#0003),var(--shirt);color:var(--number);text-shadow:none;padding-top:5px}
-    .squad-line:last-child{--shirt:#ffda4b;--number:#211b04}
-    .squad-bench{margin:8px 4px 0}
-    .squad-player .lineup-number{text-align:center}
+    .history-game{
+      display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+      gap:6px;padding:10px 6px;min-height:82px;margin-top:10px;border:var(--ui-border);
+      border-radius:var(--ui-radius-card);box-shadow:var(--ui-card-shadow);text-align:center
+    }
+    .history-game span{display:grid;justify-items:center;gap:5px;font-size:.815rem;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
+    .history-game img{width:30px;height:30px;object-fit:contain}
+    .history-game strong{font-size:1.36rem;font-weight:750;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
     @media(max-width:360px){
       .comparison{padding-inline:10px}
       .comparison summary{font-size:.8125rem;gap:5px}
       .recent-results{gap:3px}
-      .meeting{gap:5px;font-size:.75rem}
-      .meeting time{font-size:.6875rem}
+      .history-game span{font-size:.76rem}
     }

@@ -660,24 +660,6 @@
     );
   }
 
-  function colorPresentation(hex){
-    const color = cleanHexColor(hex) || "#344054";
-    const raw = color.slice(1);
-    const r = parseInt(raw.slice(0,2),16);
-    const g = parseInt(raw.slice(2,4),16);
-    const b = parseInt(raw.slice(4,6),16);
-
-    // Relative visual brightness: enough for choosing readable jersey numbers.
-    const brightness = (r*299 + g*587 + b*114) / 1000;
-    const light = brightness > 178;
-
-    return {
-      color,
-      text:light ? "#17202A" : "#FFFFFF",
-      border:light ? "rgba(23,32,42,.58)" : "rgba(255,255,255,.62)"
-    };
-  }
-
   function isActuallyLive(ev){
     const status = ev?.status || {};
     const type = status?.type || {};
@@ -2684,14 +2666,7 @@
     try{
       const sm = await summaryFor(ev);
       const ids = [String(homeId),String(awayId)];
-      const league = todayEventLeagues.get(ev) || leagueId;
-      const comparison = {
-        ids,league,year:Number(ev.season?.year || seasonYear),
-        upcoming:stateOf(ev)==="pre" && Date.parse(ev.date)>Date.now(),
-        ranked:!COMPETITIONS[league].cup || ev.season?.slug==="league-phase",
-        ranks:MatchComparison.currentRanks(sm,ids),
-        ...MatchComparison.history(sm,ev,ids)
-      };
+      const comparison = {ids,...MatchComparison.history(sm,ev,ids)};
       const lineups = lineupsFromSummary(sm,homeId,awayId);
       const statistics = statsFromSummary(sm,homeId,awayId);
 
@@ -3144,525 +3119,33 @@
     </div>`;
   }
 
-  function formationNumbers(value){
-    const clean = normalizeFormation(value);
-    if(!clean) return [];
+  function lineupRowsHtml(homePlayers,awayPlayers){
+    const max = Math.max(homePlayers?.length || 0,awayPlayers?.length || 0);
+    if(!max) return "";
 
-    const nums = clean
-      .split("-")
-      .map(Number)
-      .filter(n=>Number.isFinite(n) && n>0);
+    const rows = [];
+    for(let i=0;i<max;i++){
+      const h = homePlayers?.[i] || null;
+      const a = awayPlayers?.[i] || null;
 
-    return nums.reduce((sum,n)=>sum+n,0) === 10 ? nums : [];
-  }
-
-  function normalizedPositionText(player){
-    return String(player?.position || "")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g,"")
-      .replace(/[._/,-]+/g," ")
-      .replace(/\s+/g," ")
-      .trim();
-  }
-
-  function hasPositionToken(text,tokens){
-    const padded = ` ${text} `;
-    return tokens.some(token=>{
-      const t = String(token).toLowerCase();
-      return padded.includes(` ${t} `);
-    });
-  }
-
-  function playerPositionProfile(player){
-    const text = normalizedPositionText(player);
-
-    // Neutral fallback: formation + roster order can still place the player,
-    // but a real ESPN position always wins by a wide margin.
-    const profile = {
-      def:12,
-      mid:12,
-      att:12,
-      vertical:.5,
-      side:0,
-      known:false
-    };
-
-    if(!text) return profile;
-
-    // Goalkeeper
-    if(
-      hasPositionToken(text,["g","gk","goalkeeper","keeper","portiere"]) ||
-      text.includes("goalkeeper") ||
-      text.includes("portiere")
-    ){
-      return {
-        def:0,mid:0,att:0,vertical:0,side:0,known:true,gk:true
-      };
+      rows.push(`<div class="lineup-row">
+        <div class="lineup-player home">
+          ${h ? `
+            <span class="lineup-number">${esc(h.jersey || "")}</span>
+            <span class="lineup-dash">-</span>
+            <span class="lineup-name">${esc(shortPlayerName(h.name))}</span>
+          ` : ""}
+        </div>
+        <div class="lineup-player away">
+          ${a ? `
+            <span class="lineup-name">${esc(shortPlayerName(a.name))}</span>
+            <span class="lineup-dash">-</span>
+            <span class="lineup-number">${esc(a.jersey || "")}</span>
+          ` : ""}
+        </div>
+      </div>`);
     }
-
-    // Horizontal side preference.
-    // -1 = left, 0 = centre, +1 = right.
-    if(
-      /\b(lb|lwb|lm|lw|lf)\b/.test(text) ||
-      text.includes("left back") ||
-      text.includes("left wing") ||
-      text.includes("sinistro")
-    ){
-      profile.side = -2;
-    }else if(
-      /\b(rb|rwb|rm|rw|rf)\b/.test(text) ||
-      text.includes("right back") ||
-      text.includes("right wing") ||
-      text.includes("destro")
-    ){
-      profile.side = 2;
-    }else if(/\b(cd|cb|cm|dm|am) l\b/.test(text)){
-      profile.side = -1;
-    }else if(/\b(cd|cb|cm|dm|am) r\b/.test(text)){
-      profile.side = 1;
-    }
-
-    // Central defenders: strongest defensive signal.
-    if(
-      /\b(cb|cd|dc)\b/.test(text) ||
-      text.includes("centre back") ||
-      text.includes("center back") ||
-      text.includes("central defender") ||
-      text.includes("difensore centrale")
-    ){
-      Object.assign(profile,{
-        def:120,mid:4,att:0,vertical:.05,known:true
-      });
-      return profile;
-    }
-
-    // Full-backs: defenders first, but can spill into midfield in systems
-    // with wing-backs if the formation requires it.
-    if(
-      /\b(lb|rb|fb)\b/.test(text) ||
-      text.includes("full back") ||
-      text.includes("terzino")
-    ){
-      Object.assign(profile,{
-        def:108,mid:34,att:2,vertical:.16,known:true
-      });
-      return profile;
-    }
-
-    // Wing-backs are deliberately more flexible between DEF and MID.
-    if(
-      /\b(lwb|rwb|wb)\b/.test(text) ||
-      text.includes("wing back")
-    ){
-      Object.assign(profile,{
-        def:74,mid:92,att:10,vertical:.30,known:true
-      });
-      return profile;
-    }
-
-    // Defensive midfielders.
-    if(
-      /\b(cdm|dm|md)\b/.test(text) ||
-      text.includes("defensive midfield") ||
-      text.includes("holding midfield") ||
-      text.includes("mediano")
-    ){
-      Object.assign(profile,{
-        def:28,mid:116,att:8,vertical:.26,known:true
-      });
-      return profile;
-    }
-
-    // Attacking midfield / trequartista.
-    if(
-      /\b(cam|am)\b/.test(text) ||
-      text.includes("attacking midfield") ||
-      text.includes("trequartista")
-    ){
-      Object.assign(profile,{
-        def:2,mid:108,att:50,vertical:.78,known:true
-      });
-      return profile;
-    }
-
-    // Wide midfielders.
-    if(
-      /\b(lm|rm)\b/.test(text) ||
-      text.includes("left midfield") ||
-      text.includes("right midfield")
-    ){
-      Object.assign(profile,{
-        def:8,mid:112,att:36,vertical:.58,known:true
-      });
-      return profile;
-    }
-
-    // Central midfielders.
-    if(
-      /\b(cm|mc)\b/.test(text) ||
-      text.includes("central midfield") ||
-      text.includes("centrocampista centrale")
-    ){
-      Object.assign(profile,{
-        def:10,mid:120,att:20,vertical:.48,known:true
-      });
-      return profile;
-    }
-
-    // Wingers: usually the most advanced line in a 4-3-3, but can be
-    // attacking midfielders in shapes such as 4-2-3-1.
-    if(
-      /\b(lw|rw|lf|rf|winger|w)\b/.test(text) ||
-      text.includes("left wing") ||
-      text.includes("right wing") ||
-      text.includes("ala")
-    ){
-      Object.assign(profile,{
-        def:1,mid:58,att:106,vertical:.84,known:true
-      });
-      return profile;
-    }
-
-    // Strikers / centre-forwards.
-    if(
-      /\b(st|cf|ss)\b/.test(text) ||
-      text.includes("striker") ||
-      text.includes("centre forward") ||
-      text.includes("center forward") ||
-      text.includes("second striker") ||
-      text.includes("forward centre") ||
-      text.includes("punta") ||
-      text.includes("attaccante centrale")
-    ){
-      Object.assign(profile,{
-        def:0,mid:8,att:122,vertical:.98,known:true
-      });
-      return profile;
-    }
-
-    // Generic ESPN broad roles.
-    if(
-      hasPositionToken(text,["d","df","def"]) ||
-      text.includes("defender") ||
-      text.includes("difensore")
-    ){
-      Object.assign(profile,{
-        def:104,mid:18,att:1,vertical:.12,known:true
-      });
-      return profile;
-    }
-
-    if(
-      hasPositionToken(text,["m","mf","mid"]) ||
-      text.includes("midfielder") ||
-      text.includes("centrocampista")
-    ){
-      Object.assign(profile,{
-        def:12,mid:106,att:18,vertical:.5,known:true
-      });
-      return profile;
-    }
-
-    if(
-      hasPositionToken(text,["f","fw","att"]) ||
-      text.includes("forward") ||
-      text.includes("attaccante")
-    ){
-      Object.assign(profile,{
-        def:0,mid:16,att:110,vertical:.9,known:true
-      });
-      return profile;
-    }
-
-    return profile;
-  }
-
-  function isGoalkeeper(player){
-    return !!playerPositionProfile(player).gk;
-  }
-
-  function playerSortOrder(player,index){
-    return Number.isFinite(player?.tacticalOrder)
-      ? player.tacticalOrder
-      : 1000 + index;
-  }
-
-  function orderedStartersForPitch(starters){
-    const list = [...(starters || [])];
-    if(!list.length) return [];
-
-    const indexed = list.map((player,index)=>({player,index}));
-
-    // Tactical order is now only a secondary ordering signal.
-    // We no longer let it decide the player's tactical line by itself.
-    indexed.sort((a,b)=>
-      playerSortOrder(a.player,a.index) - playerSortOrder(b.player,b.index)
-    );
-
-    return indexed.map(x=>x.player);
-  }
-
-  function pitchGroupScore(player,group,orderHint){
-    const p = playerPositionProfile(player);
-    let score =
-      group === "def" ? p.def :
-      group === "mid" ? p.mid :
-      p.att;
-
-    // Weak formation-order hint only when ESPN exposes a usable order.
-    // Position remains the dominant signal.
-    if(Number.isFinite(orderHint)){
-      if(group === "def" && orderHint < .34) score += 8;
-      if(group === "mid" && orderHint >= .22 && orderHint <= .78) score += 8;
-      if(group === "att" && orderHint > .66) score += 8;
-    }
-
-    return score;
-  }
-
-  function assignPitchGroups(players,defCount,midCount,attCount){
-    const n = players.length;
-    if(n !== defCount + midCount + attCount) return null;
-
-    const withOrder = players.filter(p=>Number.isFinite(p?.tacticalOrder));
-    const orderedValues = withOrder
-      .map(p=>p.tacticalOrder)
-      .sort((a,b)=>a-b);
-
-    const orderHintFor = player=>{
-      if(!Number.isFinite(player?.tacticalOrder) || orderedValues.length < 7){
-        return null;
-      }
-      const rank = orderedValues.indexOf(player.tacticalOrder);
-      return orderedValues.length <= 1 ? .5 : rank/(orderedValues.length-1);
-    };
-
-    const memo = new Map();
-
-    function solve(i,d,m,a){
-      if(i === n){
-        return (d===defCount && m===midCount && a===attCount)
-          ? {score:0,groups:[]}
-          : null;
-      }
-
-      const key = `${i}|${d}|${m}|${a}`;
-      if(memo.has(key)) return memo.get(key);
-
-      const player = players[i];
-      const hint = orderHintFor(player);
-      let best = null;
-
-      const options = [
-        ["def",d < defCount,d+1,m,a],
-        ["mid",m < midCount,d,m+1,a],
-        ["att",a < attCount,d,m,a+1]
-      ];
-
-      for(const [group,allowed,nd,nm,na] of options){
-        if(!allowed) continue;
-
-        const tail = solve(i+1,nd,nm,na);
-        if(!tail) continue;
-
-        const total = pitchGroupScore(player,group,hint) + tail.score;
-        if(!best || total > best.score){
-          best = {
-            score:total,
-            groups:[group,...tail.groups]
-          };
-        }
-      }
-
-      memo.set(key,best);
-      return best;
-    }
-
-    const solved = solve(0,0,0,0);
-    if(!solved) return null;
-
-    const groups = {def:[],mid:[],att:[]};
-    players.forEach((player,index)=>{
-      groups[solved.groups[index]].push(player);
-    });
-
-    return groups;
-  }
-
-  function horizontalPlayerSort(players){
-    return [...players]
-      .map((player,index)=>({
-        player,
-        index,
-        profile:playerPositionProfile(player)
-      }))
-      .sort((a,b)=>{
-        if(a.profile.side !== b.profile.side){
-          return a.profile.side - b.profile.side;
-        }
-        return playerSortOrder(a.player,a.index) - playerSortOrder(b.player,b.index);
-      })
-      .map(x=>x.player);
-  }
-
-  function splitMidfieldLines(players,lineCounts){
-    const sorted = [...players]
-      .map((player,index)=>({
-        player,
-        index,
-        profile:playerPositionProfile(player)
-      }))
-      .sort((a,b)=>{
-        if(a.profile.vertical !== b.profile.vertical){
-          return a.profile.vertical - b.profile.vertical;
-        }
-        return playerSortOrder(a.player,a.index) - playerSortOrder(b.player,b.index);
-      })
-      .map(x=>x.player);
-
-    const lines = [];
-    let cursor = 0;
-
-    for(const count of lineCounts){
-      const line = sorted.slice(cursor,cursor+count);
-      lines.push(horizontalPlayerSort(line));
-      cursor += count;
-    }
-
-    return cursor === players.length ? lines : null;
-  }
-
-  function pitchDataForSide(side){
-    const formation = formationNumbers(side?.formation);
-    const starters = orderedStartersForPitch(side?.starters);
-
-    if(formation.length < 3 || starters.length < 11){
-      return null;
-    }
-
-    // Use an ESPN goalkeeper whenever possible, not simply roster item #1.
-    let keeperIndex = starters.findIndex(isGoalkeeper);
-    if(keeperIndex < 0) keeperIndex = 0;
-
-    const keeper = starters[keeperIndex];
-    const fieldPlayers = starters
-      .filter((_,index)=>index !== keeperIndex)
-      .slice(0,10);
-
-    if(fieldPlayers.length !== 10) return null;
-
-    const defCount = formation[0];
-    const attCount = formation[formation.length-1];
-    const middleLineCounts = formation.slice(1,-1);
-    const midCount = middleLineCounts.reduce((sum,n)=>sum+n,0);
-
-    if(defCount + midCount + attCount !== 10) return null;
-
-    return {
-      keeper,
-      fieldPlayers,
-      formation,
-      defCount,
-      midCount,
-      attCount,
-      middleLineCounts
-    };
-  }
-
-  function buildPitchSide(side){
-    const data = pitchDataForSide(side);
-    if(!data) return null;
-
-    const groups = assignPitchGroups(
-      data.fieldPlayers,
-      data.defCount,
-      data.midCount,
-      data.attCount
-    );
-
-    if(!groups) return null;
-
-    const midfieldLines = splitMidfieldLines(
-      groups.mid,
-      data.middleLineCounts
-    );
-
-    if(!midfieldLines) return null;
-
-    const lines = [
-      horizontalPlayerSort(groups.def),
-      ...midfieldLines,
-      horizontalPlayerSort(groups.att)
-    ];
-
-    if(lines.reduce((sum,line)=>sum+line.length,0) !== 10){
-      return null;
-    }
-
-    return {
-      keeper:data.keeper,
-      lines,
-      formation:data.formation,
-      starters:[data.keeper,...lines.flat()]
-    };
-  }
-
-  function pitchMarkingsSvg(){
-    return `<svg
-      class="pitch-lines"
-      viewBox="0 0 680 1050"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <clipPath id="pitchTopArcClip">
-          <rect x="0" y="185" width="680" height="105"/>
-        </clipPath>
-        <clipPath id="pitchBottomArcClip">
-          <rect x="0" y="760" width="680" height="105"/>
-        </clipPath>
-      </defs>
-
-      <g fill="none" stroke="rgba(255,255,255,.88)" stroke-width="3">
-        <!-- touchlines / goal lines -->
-        <rect x="12" y="20" width="656" height="1010" rx="2"/>
-
-        <!-- halfway line -->
-        <line x1="12" y1="525" x2="668" y2="525"/>
-
-        <!-- centre circle -->
-        <circle cx="340" cy="525" r="91.5"/>
-
-        <!-- penalty areas -->
-        <rect x="140" y="20" width="400" height="165"/>
-        <rect x="140" y="865" width="400" height="165"/>
-
-        <!-- goal areas -->
-        <rect x="250" y="20" width="180" height="55"/>
-        <rect x="250" y="975" width="180" height="55"/>
-
-        <!-- goals -->
-        <rect x="295" y="7" width="90" height="13"/>
-        <rect x="295" y="1030" width="90" height="13"/>
-
-        <!-- penalty arcs -->
-        <circle cx="340" cy="130" r="91.5" clip-path="url(#pitchTopArcClip)"/>
-        <circle cx="340" cy="920" r="91.5" clip-path="url(#pitchBottomArcClip)"/>
-
-        <!-- corner arcs -->
-        <path d="M 12 30 A 10 10 0 0 0 22 20"/>
-        <path d="M 658 20 A 10 10 0 0 0 668 30"/>
-        <path d="M 12 1020 A 10 10 0 0 1 22 1030"/>
-        <path d="M 658 1030 A 10 10 0 0 1 668 1020"/>
-      </g>
-
-      <g fill="rgba(255,255,255,.92)">
-        <circle cx="340" cy="525" r="4.5"/>
-        <circle cx="340" cy="130" r="4.5"/>
-        <circle cx="340" cy="920" r="4.5"/>
-      </g>
-    </svg>`;
+    return rows.join("");
   }
 
   function statisticPercentages(homeValue,awayValue){
@@ -3720,110 +3203,72 @@
     </div>`;
   }
 
-  const historyMonths = new Map();
-  async function historicalPositions(m){
-    const {league,year,ids} = m.comparison;
-    const cup = COMPETITIONS[league].cup;
-    if(league===leagueId && seasonCalendarLoaded && seasonYear===year){
-      return MatchComparison.priorRanks(allEvents,m,ids,cup);
-    }
-    if(!Number.isInteger(year) || !Number.isFinite(Date.parse(m.date))) return null;
-    const months = [];
-    const cursor = new Date(Date.UTC(year,cup ? 8 : 7,1));
-    const end = Date.parse(m.date);
-    while(cursor.getTime()<=end && months.length<12){
-      months.push(fmtDateKey(cursor).slice(0,6));
-      cursor.setUTCMonth(cursor.getUTCMonth()+1);
-    }
-    const batches = await mapConcurrent(months,2,async month=>{
-      if(matchPageOpenId!==String(m.id)) throw new Error("Partita chiusa");
-      const key = league+":"+month;
-      const cached = historyMonths.get(key);
-      if(cached && cached.until>Date.now()) return cached.events;
-      const data = await getJson(`${SITE_ROOT}/${league}/scoreboard?dates=${month}&limit=200`,{trackCalendarDays:false});
-      const events = data.events.filter(e=>Number(e.season?.year)===year &&
-        fmtDateKey(new Date(e.date)).startsWith(month));
-      if(!events.length || data.events.length>=200) throw new Error("Calendario incompleto");
-      historyMonths.set(key,{events,until:Date.now()+15*60000});
-      return events;
-    });
-    return MatchComparison.priorRanks(batches.flat(),m,ids,cup);
-  }
-
-  function positionsHtml(m,ranks){
-    if(!ranks) return '<p class="comparison-note">Posizioni non disponibili.</p>';
-    return [m.home,m.away].map((team,i)=>`<div class="comparison-team">
-      ${team.logo ? `<img class="club-crest" src="${esc(team.logo)}" alt="">` : ""}
-      <span>${esc(team.name)}</span><strong>${ranks[i]}ª</strong></div>`).join("");
+  function historyCard(home,away,game){
+    const tint = game.h===game.a ? "neutral" : game.h>game.a ? "home" : "away";
+    const club = team=>`<span>${team.logo ? `<img class="club-crest" src="${esc(team.logo)}" alt="" loading="lazy">` : ""}${esc(team.name)}</span>`;
+    return `<div class="history-game match-tint result-${tint}">
+      ${club(home)}<strong>${game.h}–${game.a}</strong>${club(away)}
+    </div>`;
   }
 
   function comparisonHtml(m){
     const data = m.comparison;
-    if(!data) return '<p class="detail-message">Confronto non disponibile.</p>';
+    if(!data) return m.status==="pre" ? '<p class="detail-message">Confronto non disponibile.</p>' : "";
     const teams = [m.home,m.away];
-    const shortDate = date=>new Date(date).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"2-digit",timeZone:"Europe/Rome"});
     const form = teams.map((team,i)=>{
       const games = data.form[i];
       if(!games.length) return `<div class="comparison-team">${esc(team.name)}<small>Non disponibile</small></div>`;
       return `<details class="form-details"><summary><span>${esc(team.name)}</span><span class="recent-results">
         ${games.map(g=>`<span class="team-form-pill ${({V:"win",N:"draw",P:"loss"})[g.outcome]}">${g.outcome}</span>`).join("")}
         </span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-        ${games.map(g=>`<div class="recent-game"><time>${shortDate(g.date)}</time>
-          <span>${esc(g.opponent)} · ${g.home?"Casa":"Trasferta"}</span><b>${g.home?g.h:g.a}–${g.home?g.a:g.h}</b></div>`).join("")}
+        ${games.map(g=>{
+          const rival = {name:g.opponent,logo:g.logo};
+          return g.home ? historyCard(team,rival,g) : historyCard(rival,team,g);
+        }).join("")}
       </details>`;
     }).join("");
-    const name = id=>esc(teams[data.ids.indexOf(id)].name);
-    const meetings = data.meetings.map(g=>`<div class="meeting">
-      <time>${shortDate(g.date)}</time><span>${name(g.home)}</span><b>${g.h}–${g.a}</b><span>${name(g.away)}</span>
-    </div>`).join("");
+    const byId = id=>teams[data.ids.indexOf(id)];
+    const meetings = data.meetings.map(g=>historyCard(byId(g.home),byId(g.away),g)).join("");
     return `<div class="comparison">
-      ${data.ranked ? `<section><h3>${data.upcoming?"Classifica attuale":"Classifica prima della gara"}</h3>
-        <div data-positions>${data.upcoming ? positionsHtml(m,data.ranks) : '<p class="comparison-note">Caricamento…</p>'}</div>
-      </section>` : ""}
       <section><h3>Ultime 5 partite</h3><p class="comparison-note">Dalla più recente · Tutte le competizioni</p>${form}</section>
       <section><h3>Precedenti</h3>${meetings || '<p class="comparison-note">Nessun precedente disponibile.</p>'}</section>
     </div>`;
   }
 
-  async function fillPositions(m,container){
-    if(!container || m.comparison.upcoming) return;
-    let ranks = null;
-    try{ranks = await historicalPositions(m);}catch{}
-    if(!container.isConnected) return;
-    container.innerHTML = positionsHtml(m,ranks)+(ranks ?
-      '<p class="comparison-note">Stima basata su punti, differenza reti e gol fatti. Non include penalizzazioni o altri criteri di spareggio.</p>' : "");
-  }
-
-  let selectedSide = "home";
-  let benchOpen = false;
   function formationsPanelHtml(m){
-    if(!hasLineupData(m.lineups)){
-      return '<div class="detail-message">Formazioni non ancora disponibili.</div>';
+    const lineups = m?.lineups || {};
+    const home = lineups?.home || {};
+    const away = lineups?.away || {};
+
+    if(!hasLineupData(lineups)){
+      return `<div class="detail-message">Formazioni non ancora disponibili.</div>`;
     }
-    const team = m[selectedSide];
-    const side = m.lineups[selectedSide];
-    const pitch = side.starters.length===11 && side.starters.some(isGoalkeeper) ? buildPitchSide(side) : null;
-    const playerList = players=>players.map(p=>`<div class="squad-player">
-      <span class="lineup-number">${esc(p.jersey || "–")}</span>${esc(p.name)}</div>`).join("");
-    const kit = colorPresentation(team.color);
-    const field = pitch ? `<div class="squad-field" style="--shirt:${kit.color};--number:${kit.text}">
-      ${pitchMarkingsSvg()}
-      ${[...pitch.lines.slice().reverse(),[pitch.keeper]].map(line=>`<div class="squad-line">
-        ${line.map(player=>`<div class="squad-slot" title="${esc(player.name)}">
-          <span class="squad-shirt">${esc(player.jersey || "")}</span>
-          <span>${esc(shortPlayerName(player.name))}</span>
-        </div>`).join("")}</div>`).join("")}
-    </div>` : "";
+
+    const formationRow = (home.formation || away.formation)
+      ? `<div class="formation-row">
+          <div class="formation-value">${esc(home.formation || "")}</div>
+          <div class="formation-value">${esc(away.formation || "")}</div>
+        </div>`
+      : "";
+
+    const starters = (home.starters?.length || away.starters?.length)
+      ? `<div class="lineup-heading">Titolari</div>
+         <div class="lineup-grid">
+           ${lineupRowsHtml(home.starters || [],away.starters || [])}
+         </div>`
+      : "";
+
+    const bench = (home.bench?.length || away.bench?.length)
+      ? `<div class="lineup-heading">Panchina</div>
+         <div class="lineup-grid">
+           ${lineupRowsHtml(home.bench || [],away.bench || [])}
+         </div>`
+      : "";
+
     return `<div class="lineups">
-      <div class="side-picker ui-segments" role="group" aria-label="Squadra">
-        ${["home","away"].map(key=>`<button type="button" data-side="${key}" aria-pressed="${selectedSide===key}">
-          ${esc(m[key].name)}</button>`).join("")}
-      </div>
-      <div class="formation-caption">Titolari <strong>${esc(side.formation || "")}</strong></div>
-      ${field || playerList(side.starters) || '<p class="comparison-note">Titolari non disponibili.</p>'}
-      ${side.bench.length ? `<details class="squad-bench" ${benchOpen?"open":""}>
-        <summary>Panchina <span>${side.bench.length}</span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-        ${playerList(side.bench)}</details>` : ""}
+      ${formationRow}
+      ${starters}
+      ${bench}
     </div>`;
   }
 
@@ -3905,9 +3350,8 @@
 
     updateMuteButton(m);
     const id = String(m.id);
-    const defaultTab = m.status === "pre" ? "info" : "events";
+    const defaultTab = m.status === "pre" ? "statistics" : "events";
     const activeDetailTab = matchDetailTabs.get(id) || defaultTab;
-
     const timeline = (m.matchEvents || [])
       .map((e,index)=>({...e,_sourceOrder:index}))
       .sort((a,b)=>
@@ -3927,16 +3371,6 @@
     `;
 
     if(!loading){
-      fillPositions(m,matchPageContent.querySelector("[data-positions]"));
-      matchPageContent.querySelectorAll("[data-side]").forEach(btn=>{
-        btn.addEventListener("click",()=>{
-          selectedSide = btn.dataset.side;
-          benchOpen = false;
-          renderMatchPageModel(m);
-        });
-      });
-      const bench = matchPageContent.querySelector(".squad-bench");
-      bench?.addEventListener("toggle",()=>{if(bench.isConnected) benchOpen = bench.open;});
       const timelineFeed = matchPageContent.querySelector(".timeline-feed");
       timelineFeed?.querySelectorAll("[data-timeline-filter]").forEach(button=>{
         button.addEventListener("click",()=>{
@@ -3950,9 +3384,13 @@
       matchPageContent.querySelectorAll("[data-detail-tab]").forEach(btn=>{
         btn.addEventListener("click",()=>{
           const tab = String(btn.dataset.detailTab || "");
-          if(!["info","events","statistics","formations"].includes(tab)) return;
+          if(!["events","statistics","formations"].includes(tab)) return;
 
+          if(tab===activeDetailTab) return;
           matchDetailTabs.set(id,tab);
+          const top = matchPageScroll.getBoundingClientRect().top;
+          const offset = matchPageContent.querySelector(".match-details").getBoundingClientRect().top;
+          matchPageScroll.scrollTop = Math.min(matchPageScroll.scrollTop,Math.max(0,matchPageScroll.scrollTop+offset-top+10));
           renderMatchPageModel(m);
         });
       });
@@ -4022,8 +3460,6 @@
     matchPageOpenId = String(id);
     matchPageSource = source;
     matchPageTimelineMode = null;
-    selectedSide = "home";
-    benchOpen = false;
 
     const basicModel = await matchModel(ev);
     if(token !== matchPageRequestToken) return;
@@ -4101,15 +3537,12 @@
   }
 
   function detailTabsHtml(m,timeline,activeDetailTab){
-    const eventsActive = activeDetailTab === "events";
     const statisticsActive = activeDetailTab === "statistics";
     const formationsActive = activeDetailTab === "formations";
 
     let panel;
-    if(activeDetailTab==="info"){
-      panel = comparisonHtml(m);
-    }else if(statisticsActive){
-      panel = statisticsPanelHtml(m);
+    if(statisticsActive){
+      panel = (m.status==="pre" ? "" : statisticsPanelHtml(m)) + comparisonHtml(m);
     }else if(formationsActive){
       panel = formationsPanelHtml(m);
     }else{
@@ -4118,34 +3551,10 @@
 
     return `<div class="match-details">
       <div class="detail-tabs ui-segments" role="tablist" aria-label="Dettagli partita">
-        <button class="detail-tab ${activeDetailTab==="info"?"active":""}" type="button" role="tab"
-          aria-selected="${activeDetailTab==="info"}" data-detail-tab="info" data-detail-match="${esc(String(m.id))}">Info</button>
-        <button
-          class="detail-tab ${eventsActive ? "active" : ""}"
-          type="button"
-          role="tab"
-          aria-selected="${eventsActive ? "true" : "false"}"
-          data-detail-tab="events"
-          data-detail-match="${esc(String(m.id))}"
-        >Eventi</button>
-
-        <button
-          class="detail-tab ${statisticsActive ? "active" : ""}"
-          type="button"
-          role="tab"
-          aria-selected="${statisticsActive ? "true" : "false"}"
-          data-detail-tab="statistics"
-          data-detail-match="${esc(String(m.id))}"
-        >Statistiche</button>
-
-        <button
-          class="detail-tab ${formationsActive ? "active" : ""}"
-          type="button"
-          role="tab"
-          aria-selected="${formationsActive ? "true" : "false"}"
-          data-detail-tab="formations"
-          data-detail-match="${esc(String(m.id))}"
-        >Formazioni</button>
+        ${[["events","Eventi"],["formations","Formazioni"],["statistics","Statistiche"]].map(([key,label])=>
+          `<button class="detail-tab ${key===activeDetailTab?"active":""}" type="button" role="tab"
+            aria-selected="${key===activeDetailTab}" data-detail-tab="${key}" data-detail-match="${esc(m.id)}">${label}</button>`
+        ).join("")}
       </div>
 
       <div class="detail-panel">
@@ -4508,9 +3917,7 @@
     }
 
     for(const id of [...matchDetailTabs.keys()]){
-      if(!liveIds.has(String(id))){
-        matchDetailTabs.delete(id);
-      }
+      if(!liveIds.has(String(id))) matchDetailTabs.delete(id);
     }
 
     // LIVE is normally auto-expanded by matchHtml().
