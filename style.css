@@ -3918,10 +3918,10 @@
     #appPushPanel[open]{display:flex;flex-direction:column}
     #appPushPanel .team-sheet-handle,#appPushPanel .app-push-heading{flex:none}
     #pushScroll{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
-    #clubSearch{
-      width:100%;min-height:44px;background:var(--surface-soft);color:var(--ink);
-      border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:16px
-    }
+    html.zoom-recovery,html.zoom-recovery *{touch-action:manipulation}
+    #clubFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+    #appPushPanel #clubFilters button{padding:4px 1px;font-size:.8125rem;overflow-wrap:anywhere}
+    #appPushPanel #clubFilters button[aria-pressed=true]{border-color:var(--accent);font-weight:600}
     #clubList{height:min(32svh,300px);overflow:auto;overscroll-behavior:contain;margin-top:8px}
     #appPushPanel #clubList .ios-row{padding-inline:3px;overflow-wrap:anywhere}
     #clubList small{display:block;color:var(--muted);margin-top:3px}

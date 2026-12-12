@@ -4602,8 +4602,13 @@
 
     let pointerId = null;
     // Safari can handle pinch gestures independently of CSS touch-action.
+    // Allow a recovery gesture if Safari magnifies the page on focus.
+    const viewport = window.visualViewport;
+    const syncScale = ()=>document.documentElement.classList.toggle("zoom-recovery",viewport?.scale>1.01);
+    viewport?.addEventListener("resize",syncScale);
+    syncScale();
     const blockPinch = event => {
-      if(event.cancelable) event.preventDefault();
+      if(event.cancelable && !(viewport?.scale>1.01)) event.preventDefault();
       pointerId = null;
       startedInsideContent = false;
     };

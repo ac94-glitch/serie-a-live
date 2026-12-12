@@ -26,7 +26,7 @@
     final: { title: "Milan 3 - 1 Inter", body: "Risultato Finale" }
   };
 
-  const clubSearch = document.getElementById("clubSearch");
+  const clubFilters = document.getElementById("clubFilters");
   const clubList = document.getElementById("clubList");
   const teamGroup = document.getElementById("followTeams");
   const leagueList = document.getElementById("leagueList");
@@ -125,10 +125,13 @@
   const normalizeClub = name=>name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 
   function filterClubs(){
-    const query = normalizeClub(clubSearch.value.trim());
+    const range = clubFilters.querySelector("[aria-pressed=true]").dataset.range;
     let count = 0;
     for(const row of clubList.children){
-      row.hidden = !row.dataset.search.includes(query);
+      const visible = range==="all" || (range==="saved"
+        ? row.querySelector("input").checked
+        : [...row.dataset.initials].some(c=>c>=range[0] && c<=range[1]));
+      row.hidden = !visible;
       if(!row.hidden) count++;
     }
     const missing = catalog.leagues.filter(l=>rosters.get(l.id)?.error);
@@ -136,7 +139,7 @@
     teamsRetry.hidden = !missing.length;
     teamStatus.textContent = loading ? "Caricamento squadre…" :
       missing.length ? "Dati non disponibili per " + missing.map(l=>l.name).join(", ") :
-      count ? "" : "Nessuna squadra trovata.";
+      count ? "" : range==="saved" ? "Nessuna squadra selezionata singolarmente." : "Nessuna squadra trovata.";
   }
 
   function showRoster(){
@@ -155,7 +158,10 @@
     for(const {id,name,league} of entries){
       const row = document.createElement("label");
       row.className = "ios-row";
-      row.dataset.search = normalizeClub(name);
+      // Include anche il nome senza prefisso, per esempio AC Milan sotto A e M.
+      const normalized = normalizeClub(name).toUpperCase().replace(/^[^A-Z]+/,"");
+      const short = normalized.replace(/^(?:(?:AC|AS|SS|FC|CF|SC|US|RC|CD|UD|SSC|VFB|VFL|SV)\s+)+/,"");
+      row.dataset.initials = normalized.slice(0,1)+short.slice(0,1);
       const text = document.createElement("span");
       const note = document.createElement("small");
       note.textContent = league.name + (filters.leagues.includes(league.id) ? " · già inclusa" : "");
@@ -187,13 +193,21 @@
     showRoster();
   }
 
-  teamGroup.addEventListener("toggle",()=>{
-    if(!teamGroup.open) clubSearch.value = "";
-    else loadRoster();
-  });
-  clubSearch.addEventListener("input",()=>{
+  function setClubRange(range){
+    for(const button of clubFilters.children){
+      button.setAttribute("aria-pressed",String(button.dataset.range===range));
+    }
     filterClubs();
     clubList.scrollTop = 0;
+  }
+  teamGroup.addEventListener("toggle",()=>{
+    if(!teamGroup.open || !catalog) return;
+    setClubRange("all");
+    loadRoster();
+  });
+  clubFilters.addEventListener("click",event=>{
+    const button = event.target.closest("button[data-range]");
+    if(button) setClubRange(button.dataset.range);
   });
   leagueList.addEventListener("change",event=>{
     const id = event.target.value;
@@ -211,6 +225,7 @@
     const id = target.value;
     filters.teams = filters.teams.filter(t=>t.league!==league || t.id!==id);
     if(target.checked) filters.teams.push({league,id});
+    filterClubs();
     autoSave();
   });
   for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"],...extra.map(input=>[input,input.dataset.alert])]){
