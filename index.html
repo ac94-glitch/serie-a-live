@@ -8488,6 +8488,15 @@
     if(lastUpdate) setUpdated(new Date(lastUpdate));
   }
 
+  async function moveToday(delta){
+    const target = todayOffset + delta;
+    if(target < -1 || target > 1) return;
+    todayOffset = target;
+    window.scrollTo({top:0,behavior:"instant"});
+    await renderToday();
+    if(activeTab === "today" && todayOffset === target) animateRoundEnter(delta);
+  }
+
   function resetMatchDetailsAfterRefresh(){
     const liveIds = new Set();
 
@@ -8581,6 +8590,7 @@
     let startX = 0;
     let startY = 0;
     let startTime = 0;
+    let startTab;
     let startedInsideContent = false;
     let blocked = false;
     let suppressTapUntil = 0;
@@ -8607,7 +8617,7 @@
 
     document.addEventListener("pointerdown",e=>{
       if(
-        activeTab !== "matches" ||
+        (activeTab !== "matches" && activeTab !== "today") ||
         e.pointerType !== "touch" ||
         pointerId !== null
       ){
@@ -8636,6 +8646,7 @@
       }
 
       pointerId = e.pointerId;
+      startTab = activeTab;
       startX = e.clientX;
       startY = e.clientY;
       startTime = performance.now();
@@ -8652,7 +8663,7 @@
       const validStart =
         startedInsideContent &&
         !blocked &&
-        activeTab === "matches";
+        activeTab === startTab;
 
       pointerId = null;
       startedInsideContent = false;
@@ -8675,8 +8686,11 @@
       if(!isHorizontal) return;
       suppressTapUntil = performance.now() + 450;
 
-      // left = next round, right = previous round
       const direction = dx < 0 ? 1 : -1;
+      if(activeTab === "today"){
+        await moveToday(direction);
+        return;
+      }
       if(!canMoveRound(direction)) return;
 
       await moveRound(direction);
@@ -9886,9 +9900,7 @@
 content.addEventListener("click",e=>{
     const dayButton = e.target.closest("[data-today-step]");
     if(dayButton && activeTab === "today"){
-      todayOffset += Number(dayButton.dataset.todayStep);
-      renderToday();
-      window.scrollTo({top:0,behavior:"instant"});
+      moveToday(Number(dayButton.dataset.todayStep));
       return;
     }
     const btn=e.target.closest("[data-stats-tab]");
