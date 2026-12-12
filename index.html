@@ -75,7 +75,7 @@
       --ui-card-shadow:var(--shadow);
       --ui-soft-shadow:0 1px 2px rgba(16,24,40,.05);
     }
-    *{box-sizing:border-box;touch-action:manipulation}
+    *{box-sizing:border-box;touch-action:pan-x pan-y}
     html{-webkit-text-size-adjust:100%;background:var(--bg)}
     body{
       margin:0;
@@ -123,7 +123,7 @@
       color:#344054;
       box-shadow:0 2px 8px rgba(16,24,40,.06);
       -webkit-tap-highlight-color:transparent;
-      touch-action:manipulation;
+      touch-action:pan-x pan-y;
     }
     .refresh-btn:active{
       transform:scale(.96);
@@ -181,7 +181,7 @@
     }
     #content,
     #content *{
-      touch-action:pan-y pinch-zoom;
+      touch-action:pan-y;
     }
     html,
     body{
@@ -1463,7 +1463,7 @@
     }
 
     body.match-page-open .match-page-scroll{
-      touch-action:pan-y pinch-zoom;
+      touch-action:pan-y;
     }
 
     .match-page{
@@ -1857,7 +1857,7 @@
     }
 
     body.team-sheet-open .team-sheet{
-      touch-action:pan-y pinch-zoom;
+      touch-action:pan-y;
     }
 
     .team-open{
@@ -8629,6 +8629,19 @@
     document.documentElement.dataset.roundSwipeReady = "1";
 
     let pointerId = null;
+    // Safari can handle pinch gestures independently of CSS touch-action.
+    const blockPinch = event => {
+      if(event.cancelable) event.preventDefault();
+      pointerId = null;
+      startedInsideContent = false;
+    };
+    const gestureOptions = {capture:true, passive:false};
+    for(const type of ["gesturestart", "gesturechange"]){
+      document.addEventListener(type, blockPinch, gestureOptions);
+    }
+    document.addEventListener("touchstart", event => {
+      if(event.touches.length > 1) blockPinch(event);
+    }, gestureOptions);
     let startX = 0;
     let startY = 0;
     let startTime = 0;
