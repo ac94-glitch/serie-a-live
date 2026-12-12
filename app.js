@@ -106,7 +106,7 @@
     .replace(/"/g,"&quot;").replace(/'/g,"&#039;");
 
   function statsSwitcher(){
-    return `<div class="stats-switch" role="group" aria-label="Statistiche">
+    return `<div class="stats-switch ui-segments" role="group" aria-label="Statistiche">
       ${[["standings","Classifica"],["scorers","Marcatori"],["assists","Assist"]].map(([key,label])=>
         `<button type="button" data-stats-tab="${key}" class="${activeStatsTab===key?"active":""}" aria-pressed="${activeStatsTab===key}">${label}</button>`).join("")}
     </div>`;
@@ -165,15 +165,15 @@
   function renderCompetitions(){
     clearError();
     content.innerHTML = `<div class="order-heading"><h2 class="page-title">Competizioni</h2>
-      <button id="editOrder" type="button" aria-pressed="${editingOrder}">${editingOrder ? "Fine" : "Riordina"}</button></div>
+      <button id="editOrder" type="button" aria-pressed="${editingOrder}"><i class="ph ph-${editingOrder ? "check" : "arrows-down-up"}" aria-hidden="true"></i>${editingOrder ? "Fine" : "Riordina"}</button></div>
       <div class="competition-list">
         ${competitionOrder.map((id,index)=>{
           const league = COMPETITIONS[id];
           if(editingOrder){
             return `<div class="competition-card order-row">${leagueLogoHtml(league.logo)}
               <strong>${league.name}</strong><div>
-              ${[[-1,"su","↑"],[1,"giù","↓"]].map(([step,label,arrow])=>
-                `<button type="button" data-move="${step}" data-league="${id}" aria-label="Sposta ${league.name} ${label}" ${competitionOrder[index+step] ? "" : "disabled"}>${arrow}</button>`).join("")}
+              ${[[-1,"su","arrow-up"],[1,"giù","arrow-down"]].map(([step,label,arrow])=>
+                `<button class="ui-icon" type="button" data-move="${step}" data-league="${id}" aria-label="Sposta ${league.name} ${label}" ${competitionOrder[index+step] ? "" : "disabled"}><i class="ph ph-${arrow}" aria-hidden="true"></i></button>`).join("")}
               </div></div>`;
           }
           const url = new URL(pageUrl);
@@ -181,7 +181,7 @@
           url.searchParams.set("league",id);
           const isCurrent = id === leagueId;
           const gear = document.getElementById("appPushButton").hidden ? "" :
-            `<button type="button" class="league-gear" data-push-league="${id}" aria-label="Notifiche ${league.name}" aria-haspopup="dialog" aria-controls="appPushPanel"><i class="ph ph-gear" aria-hidden="true"></i></button>`;
+            `<button type="button" class="ui-icon league-gear" data-push-league="${id}" aria-label="Notifiche ${league.name}" aria-haspopup="dialog" aria-controls="appPushPanel"><i class="ph ph-gear" aria-hidden="true"></i></button>`;
           return `<div class="competition-entry"><a class="competition-card" href="${esc(url.href)}"${isCurrent ? ' aria-current="true"' : ""}>
             ${leagueLogoHtml(league.logo)}
             <span><strong>${league.name}</strong><small>${league.country}</small></span>
@@ -3129,7 +3129,7 @@
     const showsKeyEvents = timelineMode === "key";
     const hasKeyEvents = displayEvents.some(event=>keyTimelineKinds.has(event.kind));
     return `<div class="timeline-feed" data-timeline-mode="${timelineMode}">
-      <div class="timeline-filters" role="group" aria-label="Filtra gli eventi">
+      <div class="timeline-filters ui-segments" role="group" aria-label="Filtra gli eventi">
         <button type="button" data-timeline-filter="all" aria-pressed="${!showsKeyEvents}">Tutti</button>
         <button type="button" data-timeline-filter="key" aria-pressed="${showsKeyEvents}">Momenti chiave</button>
       </div>
@@ -4142,7 +4142,7 @@
     }
 
     return `<div class="match-details">
-      <div class="detail-tabs" role="tablist" aria-label="Dettagli partita">
+      <div class="detail-tabs ui-segments" role="tablist" aria-label="Dettagli partita">
         <button
           class="detail-tab ${eventsActive ? "active" : ""}"
           type="button"
@@ -4381,8 +4381,8 @@
         <time class="today-date" datetime="${dateIso}">${dateLabel(date)}</time>
       </div>
       <div class="round-controls" role="group" aria-label="Giorno delle partite">
-        <button class="round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -1 ? "disabled" : ""} aria-label="Giorno precedente">‹</button>
-        <button class="round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === 1 ? "disabled" : ""} aria-label="Giorno successivo">›</button>
+        <button class="ui-icon round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -1 ? "disabled" : ""} aria-label="Giorno precedente"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+        <button class="ui-icon round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === 1 ? "disabled" : ""} aria-label="Giorno successivo"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
       </div>
     </div>`;
     function restoreFocus(id){
@@ -4464,7 +4464,7 @@
         <span class="today-select"><select id="todayLeagueFilter" aria-label="Filtra per competizione">
           <option value="">Tutte le competizioni</option>
           ${leagues.map(([id,league])=>`<option value="${esc(id)}">${esc(league.name)}</option>`).join("")}
-        </select></span>
+        </select><i class="ph ph-caret-down" aria-hidden="true"></i></span>
         <button id="todayLiveOnly" type="button" aria-label="Solo partite in diretta"></button>
       </div>`;
       content.innerHTML = heading + controls + '<div id="todayResults"></div>' + notice;
@@ -4799,7 +4799,7 @@
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
     const today = selectedRound !== currentRound
-      ? `<button class="round-btn round-current" id="todayBtn" type="button" aria-label="Torna alla giornata corrente" title="Torna alla giornata corrente">
+      ? `<button class="ui-icon round-btn round-current" id="todayBtn" type="button" aria-label="Torna alla giornata corrente" title="Torna alla giornata corrente">
           <i class="ph ph-calendar-dot" aria-hidden="true"></i>
         </button>`
       : "";
@@ -4808,8 +4808,8 @@
       <div class="round-center page-title">${esc(cupRoundLabels.get(selectedRound) || `Giornata ${selectedRound}`)}</div>
       <div class="round-controls">
         ${today}
-        <button class="round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente">‹</button>
-        <button class="round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva">›</button>
+        <button class="ui-icon round-btn" id="prevRound" ${prevDisabled} aria-label="Giornata precedente"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+        <button class="ui-icon round-btn" id="nextRound" ${nextDisabled} aria-label="Giornata successiva"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
       </div>
     </div>`;
 
@@ -5361,7 +5361,7 @@
         ${item.opponentLogo ? `<img class="${clubCrestClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" width="26" height="26" loading="eager">` : "<span></span>"}
         <span class="team-schedule-opponent"><strong>${esc(item.opponentName)}</strong><small>${esc(date)} · ${esc(item.venue)}</small></span>
         <span class="team-schedule-value">${esc(value)}</span>
-        <span aria-hidden="true">›</span>
+        <i class="ph ph-caret-right" aria-hidden="true"></i>
       </button>`;
     }).join("")}</div>`;
   }
@@ -5503,7 +5503,7 @@
         <div class="team-sheet-meta">${esc(meta)}</div>
       </div>
 
-      <button class="team-sheet-close" id="teamSheetClose" type="button" aria-label="Chiudi scheda squadra">
+      <button class="ui-icon team-sheet-close" id="teamSheetClose" type="button" aria-label="Chiudi scheda squadra">
         <i class="ph ph-x" aria-hidden="true"></i>
       </button>
     </div>`;

@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.14.0">
+  <meta name="app-version" content="3.15.0">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=314">
+  <link rel="stylesheet" href="style.css?v=315">
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -61,14 +61,14 @@
         <h1>Serie A</h1>
       </div>
       <div class="header-actions">
-        <button class="refresh-btn theme-btn" id="themeBtn" type="button" aria-label="Attiva modalità scura" title="Tema">
+        <button class="ui-icon refresh-btn theme-btn" id="themeBtn" type="button" aria-label="Attiva modalità scura" title="Tema">
           <i class="ph ph-moon" id="themeIcon" aria-hidden="true"></i>
         </button>
-        <button class="refresh-btn app-push-btn" id="appPushButton" type="button"
+        <button class="ui-icon refresh-btn app-push-btn" id="appPushButton" type="button"
           aria-label="Notifiche partite" aria-haspopup="dialog" aria-controls="appPushPanel" aria-expanded="false" hidden>
           <i class="ph ph-bell" aria-hidden="true"></i>
         </button>
-        <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Aggiorna dati" title="Aggiorna">
+        <button class="ui-icon refresh-btn" id="refreshBtn" type="button" aria-label="Aggiorna dati" title="Aggiorna">
           <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
         </button>
       </div>
@@ -97,7 +97,7 @@
     <section class="match-page-shell">
       <div class="match-page-toolbar">
         <div class="match-page-toolbar-spacer">
-          <button type="button" id="matchMute" hidden><i aria-hidden="true" class="ph ph-bell"></i></button>
+          <button type="button" id="matchMute" class="ui-icon" hidden><i aria-hidden="true" class="ph ph-bell"></i></button>
         </div>
 
         <div class="match-page-toolbar-title" id="matchPageTitle">
@@ -105,7 +105,7 @@
         </div>
 
         <button
-          class="match-page-close"
+          class="ui-icon match-page-close"
           id="matchPageClose"
           type="button"
           aria-label="Chiudi dettagli partita"
@@ -124,7 +124,7 @@
     <dialog class="team-sheet app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading">
       <div class="team-sheet-handle" aria-hidden="true"></div>
       <div class="app-push-heading"><h2 id="appPushHeading">Notifiche</h2>
-        <button class="team-sheet-close" id="appPushClose" autofocus type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+        <button class="ui-icon team-sheet-close" id="appPushClose" autofocus type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
       <div id="pushScroll">
       <div class="ios-group">
         <button type="button" class="ios-row" id="appPushToggle" role="switch" aria-checked="false">
@@ -178,7 +178,7 @@
       </fieldset>
       <details id="appPushTrial" hidden>
         <summary>Notifica di prova</summary>
-        <div class="app-push-actions" role="group" aria-label="Tipo di notifica di prova">
+        <div class="app-push-actions ui-segments" role="group" aria-label="Tipo di notifica di prova">
           <button type="button" data-push-type="goal" aria-pressed="true">Gol</button>
           <button type="button" data-push-type="final" aria-pressed="false">Finale</button>
         </div>
@@ -229,6 +229,6 @@
   </div>
 
 <script src="push.js?v=19"></script>
-<script src="app.js?v=314"></script>
+<script src="app.js?v=315"></script>
 </body>
 </html>

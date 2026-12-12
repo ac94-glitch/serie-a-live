@@ -62,6 +62,26 @@ async function run(){
     assert(await page.locator(".open-match").isDisabled());
     await context.setOffline(false);
     await page.waitForSelector(".open-match:enabled");
+    // I comandi circolari condividono dimensioni e area di tocco.
+    async function checkControls(){
+      const sizes = await page.locator("button.ui-icon:visible").evaluateAll(items =>
+        items.map(el=>[el.offsetWidth,el.offsetHeight,getComputedStyle(el).borderRadius]));
+      assert(sizes.length>=2);
+      for(const size of sizes) assert.deepEqual(size,[44,44,"50%"]);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await checkControls();
+    await page.tap('[data-tab="competitions"]');
+    await page.tap("#editOrder");
+    await page.locator("[data-move]").first().waitFor();
+    await checkControls();
+    await page.setViewportSize({width:320,height:780});
+    await page.tap("#themeBtn");
+    await checkControls();
+    await page.tap("#editOrder");
+    await page.tap('[data-tab="matches"]');
+    await page.locator(".round-btn").first().waitFor();
+    await checkControls();
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }
