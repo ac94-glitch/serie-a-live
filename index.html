@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.10.1">
+  <meta name="app-version" content="3.11.0">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=310">
+  <link rel="stylesheet" href="style.css?v=311">
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -96,7 +96,9 @@
   >
     <section class="match-page-shell">
       <div class="match-page-toolbar">
-        <div class="match-page-toolbar-spacer" aria-hidden="true"></div>
+        <div class="match-page-toolbar-spacer">
+          <button type="button" id="matchMute" hidden><i aria-hidden="true" class="ph ph-bell"></i></button>
+        </div>
 
         <div class="match-page-toolbar-title" id="matchPageTitle">
           Dettagli partita
@@ -138,6 +140,14 @@
           <label class="push-choice"><input type="checkbox" id="appPushGoals" checked> Gol</label>
           <label class="push-choice"><input type="checkbox" id="appPushFinals" checked> Risultati finali</label>
         </div>
+        <details id="moreAlerts">
+          <summary>Altri avvisi</summary>
+          <label class="push-choice"><input type="checkbox" data-alert="correction" checked> Gol annullato / rettifica</label>
+          <label class="push-choice"><input type="checkbox" data-alert="red"> Espulsioni</label>
+          <label class="push-choice"><input type="checkbox" data-alert="kickoff"> Calcio d’inizio</label>
+          <label class="push-choice"><input type="checkbox" data-alert="half"> Intervallo</label>
+          <label class="push-choice"><input type="checkbox" data-alert="reminder"> 15 minuti prima</label>
+        </details>
       </fieldset>
       <div class="app-push-actions">
         <button class="primary" type="button" id="appPushSave" hidden>Salva preferenze</button>
@@ -195,7 +205,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=13"></script>
-<script src="app.js?v=3101"></script>
+<script src="push.js?v=14"></script>
+<script src="app.js?v=311"></script>
 </body>
 </html>

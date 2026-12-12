@@ -2,6 +2,16 @@ const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer";
 export const LEAGUES = ["ita.1","eng.1","esp.1","ger.1","fra.1","uefa.champions","uefa.europa"];
 export const DEFAULT_SCOPE = {leagues:["ita.1"], teams:[]};
 
+export const EVENT_DEFAULTS = {goal:true, final:true, correction:true, kickoff:false, half:false, red:false, reminder:false};
+
+export function enabled(scope, type){
+  return scope.events?.[type] ?? (type === "correction" ? scope.events?.goal ?? true : EVENT_DEFAULTS[type] === true);
+}
+
+export function wants(scope,match,type){
+  return follows(scope,match) && enabled(scope,type) && !scope.muted?.includes(String(match.matchId ?? match.id));
+}
+
 export function follows(scope, match) {
   const league = match.league || "ita.1";
   return scope.leagues.includes(league) || scope.teams.some(team =>
@@ -35,6 +45,19 @@ export function matchSnapshot(event, competition = event?.competitions?.[0], lea
   const stopped = /POSTPONED|CANCELED|CANCELLED|SUSPENDED|ABANDONED/.test(name);
   const finished = !stopped && (status.completed === true || status.state === "post");
   const state = stopped ? "stopped" : finished ? "done" : status.state === "in" && !name.includes("DELAYED") ? "live" : "pre";
+  const cards = (competition.details || []).filter(detail =>
+    detail.redCard || /^(red card|second yellow( card)?|yellow-red card)$/i.test(detail.type?.text || "")
+  ).map(detail=>{
+    const participant = (detail.athletesInvolved || detail.participants || [])[0];
+    const player = participant?.athlete || participant;
+    const team = String(detail.team?.id || "");
+    const label = player?.shortName || player?.displayName || "";
+    return {
+      key:team + "-" + (player?.id || label || detail.clock?.value || "unknown"),
+      player:label || (team === String(home.id) ? home.team?.shortDisplayName : team === String(away.id) ? away.team?.shortDisplayName : ""),
+      clock:detail.clock?.displayValue
+    };
+  });
   const goals = (competition.details || []).filter(event => event.scoringPlay && !event.shootout).map(event => {
     const athlete = (event.athletesInvolved || event.participants || [])[0];
     const player = athlete?.athlete || athlete;
@@ -48,7 +71,9 @@ export function matchSnapshot(event, competition = event?.competitions?.[0], lea
   });
 
   return {
-    id: String(competition.id), league, kickoff, state,
+    id: String(competition.id), league, kickoff, state, cards,
+    timed:competition.timeValid !== false,
+    half:name === "STATUS_HALFTIME" || /^half[ -]?time$/i.test(status.description || ""),
     homeId: String(home.id ?? home.team?.id ?? ""), awayId: String(away.id ?? away.team?.id ?? ""),
     home: home.team?.shortDisplayName || home.team?.displayName || "Casa",
     away: away.team?.shortDisplayName || away.team?.displayName || "Ospiti",
@@ -97,9 +122,17 @@ export async function fetchCalendar(now, league = "ita.1") {
     (match.state === "pre" && match.kickoff > now - KICKOFF_WINDOW && match.kickoff <= deadline));
 }
 
+export function calendarDue(match, scopes, now){
+  if(match.state === "live") return now;
+  const reminder = match.kickoff - 15*MINUTE;
+  if(match.timed && reminder >= now && scopes.some(scope=>wants(scope,match,"reminder"))) return reminder;
+  return Math.max(match.kickoff,now);
+}
+
 export function nextCheck(match, snapshot, now) {
   if (snapshot?.state === "done") return null;
-  if (snapshot?.kickoff > now) return snapshot.kickoff;
+  if (snapshot?.kickoff > now && snapshot.state === "pre") return snapshot.kickoff;
+  if (!snapshot && match.kickoff > now) return match.kickoff;
   if (snapshot?.state === "stopped") return null;
 
   const kickoff = snapshot?.kickoff ?? match.kickoff;
@@ -119,18 +152,34 @@ function scoreText(home, away, scoringSide) {
 
 export const DEFAULT_TITLES = { goal: "⚽ Gol", final: "🏁 Finale" };
 
-function goalBody(goal) {
+function playerLine(goal) {
   const clock = String(goal.clock || "").replace(/[’′'\s]/g, "");
   const minute = /^\d{1,3}(?:\+\d{1,2})?$/.test(clock) ? `${clock}’` : "";
-  return [minute, goal.player].filter(Boolean).join(" - ") || "Punteggio aggiornato";
+  return [minute, goal.player].filter(Boolean).join(" - ");
 }
 
-export function matchAlerts(previous, current) {
+export function matchAlerts(previous, current, now = Date.now()) {
   const notifications = [];
+  if (current.state === "pre" && current.timed && current.kickoff > now &&
+      current.kickoff-now <= 15*MINUTE && current.kickoff-now >= 13*MINUTE){
+    const time = new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Rome"}).format(current.kickoff);
+    notifications.push({key:"reminder-"+current.kickoff,type:"reminder",
+      title:current.home+" - "+current.away, body:"Calcio d’inizio alle "+time});
+  }
   if (!["live", "done"].includes(current.state)) return notifications;
 
   const title = (home, away, side) =>
     `${current.home} ${scoreText(home, away, side) || "–"} ${current.away}`;
+  const score = title(current.scoreHome,current.scoreAway);
+  if(previous.state === "pre" && current.state === "live" && !current.half &&
+      now >= current.kickoff - 120000 && now < current.kickoff + 45*MINUTE){
+    notifications.push({key:"kickoff",type:"kickoff",title:current.home+" - "+current.away,body:"Calcio d’inizio"});
+  }
+  const correction = (current.scoreHome != null && current.scoreHome < previous.scoreHome) ||
+     (current.scoreAway != null && current.scoreAway < previous.scoreAway);
+  if(correction){
+    notifications.push({key:"correction-"+current.revision,type:"correction",title:score,body:"Punteggio corretto"});
+  }
   const goals = current.goals.filter(goal => goal.side).sort((a, b) => a.minute - b.minute);
   const progress = {home: 0, away: 0};
   const knownHistory = goals.filter(goal => goal.side === "home").length === current.scoreHome &&
@@ -140,7 +189,7 @@ export function matchAlerts(previous, current) {
     away: previous.scoreAway ?? 0
   };
 
-  if (knownHistory) {
+  if (!correction && knownHistory) {
     for (const goal of goals) {
       progress[goal.side]++;
       if (progress[goal.side] <= overtake[goal.side]) continue;
@@ -148,10 +197,10 @@ export function matchAlerts(previous, current) {
         key: `goal-${goal.side}-${progress[goal.side]}`,
         type: "goal",
         title: title(progress.home, progress.away, goal.side),
-        body: goalBody(goal)
+        body: playerLine(goal) || "Punteggio aggiornato"
       });
     }
-  } else if (current.scoreHome > overtake.home || current.scoreAway > overtake.away) {
+  } else if (!correction && (current.scoreHome > overtake.home || current.scoreAway > overtake.away)) {
     // Mark the scoring side only when the score change identifies one team.
     const homeScored = current.scoreHome > overtake.home;
     const awayScored = current.scoreAway > overtake.away;
@@ -164,6 +213,15 @@ export function matchAlerts(previous, current) {
     });
   }
 
+  for(const card of current.cards || []){
+    if(previous.state !== "pre" && !previous.cards) continue;
+    if(previous.cards?.some(c=>c.key===card.key)) continue;
+    notifications.push({key:"red-"+card.key,type:"red",title:score,
+      body:["Espulsione",playerLine(card)].filter(Boolean).join(" · ")});
+  }
+  if(current.state === "live" && current.half && !previous.half){
+    notifications.push({key:"half",type:"half",title:score,body:"Intervallo"});
+  }
   if (current.state === "done") {
     notifications.push({ key: "ft", type: "final", title: title(current.scoreHome, current.scoreAway), body: "Risultato Finale" });
   }

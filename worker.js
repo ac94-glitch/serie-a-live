@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import webPush from "web-push";
-import { DEFAULT_SCOPE, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
+import { DEFAULT_SCOPE, EVENT_DEFAULTS, enabled, wants, calendarDue, DEFAULT_TITLES, LEAGUES, follows, fetchCalendar, fetchMatch, fetchScoreboard, matchAlerts, nextCheck } from "./matches.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -32,7 +32,12 @@ function validateScope(input) {
   }
   const events = input.events ?? {goal:true,final:true};
   if(typeof events.goal !== "boolean" || typeof events.final !== "boolean") throw new RangeError();
-  return {leagues:[...new Set(leagues)].sort(), teams:[...unique.values()], events:{goal:events.goal, final:events.final}};
+  const normalized = {};
+  for(const key of Object.keys(EVENT_DEFAULTS)){
+    if(key in events && typeof events[key] !== "boolean") throw new RangeError();
+    normalized[key] = enabled({events},key);
+  }
+  return {leagues:[...new Set(leagues)].sort(), teams:[...unique.values()], events:normalized};
 }
 
 function response(data, status = 200) {
@@ -71,7 +76,7 @@ export default {
     let result;
     if (path === "/vapid-key" && request.method === "GET") {
       try {
-        result = response({ key: await monitor.publicKey() });
+        result = response({ key: await monitor.publicKey(), alertsVersion:2 });
       } catch {
         result = response({ error: "Servizio temporaneamente non disponibile." }, 503);
       }
@@ -102,7 +107,11 @@ export default {
             const body = await request.text();
             if (body.length > 32768) throw new RangeError();
             const data = JSON.parse(body);
-            if (request.method === "PUT") {
+            if(request.method === "PUT" && data?.matchId !== undefined){
+              if(typeof data.matchId !== "string" || !MATCH_PATTERN.test(data.matchId) || typeof data.muted !== "boolean") throw new RangeError();
+              const muted = await monitor.muteMatch(token,data.matchId,data.muted);
+              result = muted ? response({muted}) : response({error:"Avvisi non attivi."},409);
+            } else if (request.method === "PUT") {
               const goal = validTitle(data?.goal);
               const final = validTitle(data?.final);
               if (!goal || !final) throw new RangeError();
@@ -241,13 +250,30 @@ export class MatchMonitor extends DurableObject {
     return {...(saved || DEFAULT_TITLES), ...(scope ? JSON.parse(scope.scope) : DEFAULT_SCOPE)};
   }
 
+  muteMatch(token,id,muted){
+    if(!this.isSubscribed(ALL_MATCHES,token)) return null;
+    return this.ctx.storage.transactionSync(()=>{
+      const {leagues,teams,events,muted:prior=[]} = this.preferences(token);
+      const ids = prior.filter(other=>other!==id);
+      if(muted){
+        ids.push(id);
+        this.sql.exec("DELETE FROM deliveries WHERE token=? AND match_id=?",token,id);
+      }
+      const list = ids.slice(-250);
+      this.sql.exec("INSERT OR REPLACE INTO notification_scopes VALUES (?,?)",token,
+        JSON.stringify({leagues,teams,events,muted:list}));
+      return list;
+    });
+  }
+
   setScope(token, scope) {
+    scope.muted = this.preferences(token).muted || [];
     this.sql.exec(`INSERT INTO notification_scopes VALUES (?, ?) ON CONFLICT(token) DO UPDATE SET scope=excluded.scope`,
       token, JSON.stringify(scope));
     // Reconcile pending sports alerts against the new choices, even after FT has removed the match.
     for (const row of this.sql.exec("SELECT id, payload FROM deliveries WHERE token=? AND match_id<>?", token, ALL_MATCHES).toArray()) {
       const payload = JSON.parse(row.payload);
-      if (!follows(scope, payload) || scope.events?.[payload.type] === false) this.sql.exec("DELETE FROM deliveries WHERE id=?", row.id);
+      if (!wants(scope,payload,payload.type)) this.sql.exec("DELETE FROM deliveries WHERE id=?", row.id);
     }
     this.sql.exec("INSERT INTO calendar_check VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET due=excluded.due", Date.now());
   }
@@ -398,7 +424,10 @@ export class MatchMonitor extends DurableObject {
         current.scoreAway ??= previous.scoreAway;
         const corrected = current.scoreHome < previous.scoreHome || current.scoreAway < previous.scoreAway;
         current.revision = (previous.revision || 0) + Number(corrected);
-        for (const alert of matchAlerts(previous, current)) {
+        const alerts = matchAlerts(previous,current,now);
+        // Keep the baseline through transient omissions in the scoreboard.
+        current.cards = [...new Map([...(previous.cards || []),...(current.cards || [])].map(c=>[c.key,c])).values()];
+        for (const alert of alerts) {
           if (current.revision && alert.type === "goal") alert.key += "-r" + current.revision;
           const result = this.sql.exec("INSERT OR IGNORE INTO sent_keys VALUES (?, ?)", id, alert.key);
           if (!result.rowsWritten) continue;
@@ -413,7 +442,8 @@ export class MatchMonitor extends DurableObject {
           id, ALL_MATCHES, now, ALL_MATCHES, ALL_MATCHES, now).toArray();
           for (const recipient of recipients) {
             const scope = recipient.scope ? JSON.parse(recipient.scope) : DEFAULT_SCOPE;
-            if (recipient.match_id === ALL_MATCHES && (!follows(scope, current) || scope.events?.[alert.type] === false)) continue;
+            if(recipient.match_id === ALL_MATCHES ? !wants(scope,current,alert.type)
+              : !["goal","final"].includes(alert.type)) continue;
             const payload = JSON.stringify({
               title: alert.title,
               body: alert.body, type: alert.type, matchId: id, league: current.league || "ita.1", homeId: current.homeId, awayId: current.awayId, tag: `serie-a-${id}-${alert.key}`
@@ -424,7 +454,8 @@ export class MatchMonitor extends DurableObject {
         }
       }
 
-      const due = nextCheck(previous, current, now);
+      const due = current?.state === "pre" && current.kickoff > now + 15*MINUTE
+        ? calendarDue(current,this.activeScopes(),now) : nextCheck(previous, current, now);
       if (due == null) {
         this.removeMatch(id);
       } else {
@@ -436,7 +467,7 @@ export class MatchMonitor extends DurableObject {
 
   activeScopes() {
     return this.sql.exec(`SELECT DISTINCT s.scope FROM watches w LEFT JOIN notification_scopes s ON s.token=w.token
-      WHERE w.match_id=?`, ALL_MATCHES).toArray().map(row => row.scope ? JSON.parse(row.scope) : DEFAULT_SCOPE).filter(scope=>scope.events?.goal !== false || scope.events?.final !== false);
+      WHERE w.match_id=?`, ALL_MATCHES).toArray().map(row => row.scope ? JSON.parse(row.scope) : DEFAULT_SCOPE).filter(scope=>Object.keys(EVENT_DEFAULTS).some(key=>enabled(scope,key)));
   }
 
   async refreshCalendar(now) {
@@ -463,13 +494,15 @@ export class MatchMonitor extends DurableObject {
       }
       for (const match of matches) {
         if (!currentScopes.some(scope => follows(scope, match))) continue;
-        const [existing] = this.sql.exec("SELECT snapshot FROM matches WHERE id = ?", match.id).toArray();
+        const [existing] = this.sql.exec("SELECT snapshot,due FROM matches WHERE id = ?", match.id).toArray();
         const previous = existing && JSON.parse(existing.snapshot);
+        const due = calendarDue(match,currentScopes,now);
         if (!previous) {
-          this.sql.exec("INSERT INTO matches VALUES (?, ?, ?)", match.id, Math.max(match.kickoff, now), JSON.stringify(match));
-        } else if (previous.state === "pre" && match.state === "pre" && match.kickoff !== previous.kickoff) {
+          this.sql.exec("INSERT INTO matches VALUES (?, ?, ?)", match.id, due, JSON.stringify(match));
+        } else if (previous.state === "pre" && match.state === "pre" && match.kickoff > now) {
+          const pending = existing.due <= now && previous.kickoff === match.kickoff;
           this.sql.exec("UPDATE matches SET due = ?, snapshot = ? WHERE id = ?",
-            Math.max(match.kickoff, now), JSON.stringify(match), match.id);
+            pending ? existing.due : due, JSON.stringify(match), match.id);
         }
       }
       const changed = currentScopes.some(scope => [...scope.leagues, ...scope.teams.map(team => team.league)].some(id => !leagues.has(id)));

@@ -1469,7 +1469,15 @@
       line-height:1;
     }
 
-    .match-page-toolbar-spacer{width:34px;height:34px}
+    .match-page-toolbar-spacer{width:44px;height:44px}
+    #matchMute{
+      width:44px;height:44px;border:0;border-radius:50%;font-size:21px;
+      background:var(--surface-muted);color:var(--accent);cursor:pointer;
+    }
+    #matchMute[aria-pressed="true"]{color:var(--muted)}
+    #matchMute:disabled{opacity:.5}
+    .app-push-panel #moreAlerts{margin:0;border-top:1px solid var(--line)}
+    #moreAlerts .push-choice{justify-content:space-between;flex-direction:row-reverse}
     .app-push-btn[hidden],.app-push-panel[hidden],.app-push-panel [hidden]{display:none}
     .header-actions .app-push-btn.is-active,.header-actions .app-push-btn[aria-expanded="true"]{
       background:var(--accent-soft);color:var(--accent);

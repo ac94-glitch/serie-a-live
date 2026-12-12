@@ -31,7 +31,11 @@ Apri le modifiche in un ramo di lavoro e verifica la pull request prima di unirl
 
 Apri la campanella, scegli la competizione e abilita **Tutte le partite della competizione** oppure seleziona i singoli club. Puoi ripetere la scelta per ciascuna competizione. Ad esempio puoi seguire tutta la Serie A e solo le partite del Napoli in Champions League. La scelta di un club vale in casa e in trasferta nella competizione indicata.
 
-Seleziona **Gol**, **Risultati finali** o entrambi. Queste due opzioni valgono per tutte le partite selezionate sul dispositivo. Con **Attiva avvisi** registri la prima scelta. In seguito usa **Salva preferenze**. Le vecchie iscrizioni generali partono con la Serie A, entrambi gli eventi e i titoli già salvati.
+Gol e risultati finali conservano le scelte già salvate. In **Altri avvisi** puoi attivare calcio d’inizio, intervallo, espulsioni e il promemoria 15 minuti prima delle partite con orario confermato. La rettifica del punteggio è attiva inizialmente per chi segue i gol. Puoi cambiarla separatamente. Le scelte valgono per tutte le squadre e competizioni seguite sul dispositivo. Conferma con **Salva preferenze** oppure **Attiva avvisi**.
+
+Nella scheda di una gara seguita, tocca la campanella in alto a sinistra per silenziarla. Tocca di nuovo per riattivarla. Questa scelta è immediata e vale solo per quella partita sul dispositivo corrente. Gli avvisi già consegnati al servizio push possono comunque arrivare.
+
+Il promemoria usa l’ora italiana. La rettifica viene segnalata se ESPN riduce il punteggio già rilevato. Non è possibile identificare con certezza la causa o segnalare eventi rimossi tra due controlli. Espulsioni e intervallo dipendono dalla disponibilità dei relativi dati.
 
 ## Provare una notifica
 
@@ -47,3 +51,5 @@ Nella radice del progetto, con Node.js 22.12 o successivo, esegui `npm ci` e `np
 
 
 Per il test della web app usa Node.js e Chromium. Installa Playwright localmente con `npm install --no-save --package-lock=false playwright`, esegui `npx playwright install chromium` e poi `node tests/web.cjs`. Puoi anche impostare `CHROMIUM` al percorso del browser già installato. Il test usa dati simulati e un server locale. Non invia notifiche reali.
+
+Esegui `node --test tests/notifications.mjs` per controllare eventi, preferenze e promemoria senza inviare notifiche.

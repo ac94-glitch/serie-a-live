@@ -3943,6 +3943,7 @@
   function renderMatchPageModel(m,{loading=false}={}){
     if(!m || !matchPageContent) return;
 
+    updateMuteButton(m);
     const id = String(m.id);
     const defaultTab = m.status === "pre" ? "formations" : "events";
     const activeDetailTab = matchDetailTabs.get(id) || defaultTab;
@@ -4269,15 +4270,36 @@
 
   let savedPushSettings = null;
 
+  function coveredByPush(league,home,away){
+    if(!savedPushSettings?.followed) return false;
+    const {events,leagues,teams} = savedPushSettings;
+    return Object.values(events).some(Boolean) && (leagues.includes(league) ||
+      teams.some(team=>team.league === league && (team.id === String(home) || team.id === String(away))));
+  }
+
+  function updateMuteButton(model){
+    const button = document.getElementById("matchMute");
+    const event = model && findMatchEventById(String(model.id),matchPageSource);
+    const league = todayEventLeagues.get(event) || leagueId;
+    button.hidden = !model || model.status === "done" || !!model.fixtureNote ||
+      !coveredByPush(league,model.home.id,model.away.id);
+    if(button.hidden) return;
+    const id = String(model.id);
+    const muted = savedPushSettings.muted.includes(id);
+    button.dataset.matchId = id;
+    button.setAttribute("aria-pressed",String(muted));
+    button.setAttribute("aria-label","Silenzia questa partita");
+    button.title = muted ? "Riattiva avvisi partita" : "Silenzia questa partita";
+    button.firstElementChild.className = muted ? "ph ph-bell-slash" : "ph ph-bell-ringing";
+  }
+
   function updateMatchPushIndicators(){
     content.querySelectorAll(".match-push-dot").forEach(dot=>{
       dot.hidden = !savedPushSettings;
       if(!savedPushSettings) return;
-      const {followed,leagues,teams,events} = savedPushSettings;
       const {league,home,away} = dot.dataset;
-      const covered = leagues.includes(league) ||
-        teams.some(team=>team.league === league && (team.id === home || team.id === away));
-      const enabled = followed && (events.goal || events.final) && covered;
+      const id = dot.closest("[data-match-id]").dataset.matchId;
+      const enabled = coveredByPush(league,home,away) && !savedPushSettings.muted.includes(id);
       const label = enabled ? "Notifiche attive" : "Notifiche disattivate";
       dot.dataset.enabled = String(enabled);
       dot.title = label;
@@ -4287,6 +4309,7 @@
 
   document.addEventListener("calcio:push-saved",event=>{
     savedPushSettings = event.detail;
+    updateMuteButton(matchPageModel);
     updateMatchPushIndicators();
   });
 

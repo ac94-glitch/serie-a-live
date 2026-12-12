@@ -35,6 +35,9 @@
   const goalsEnabled = document.getElementById("appPushGoals");
   const finalsEnabled = document.getElementById("appPushFinals");
   const stop = document.getElementById("appPushStop");
+  const extra = [...panel.querySelectorAll("[data-alert]")];
+  const mute = document.getElementById("matchMute");
+  let muted = [];
   let catalog;
   let filters = {leagues:["ita.1"],teams:[],events:{goal:true,final:true}};
   let remoteFollowing = false;
@@ -45,10 +48,15 @@
     const teams = (filters.teams ?? []).map(({league,id})=>({league,id:String(id)}))
       .sort((a,b)=>a.league.localeCompare(b.league) || a.id.localeCompare(b.id));
     const events = {goal:filters.events?.goal ?? true,final:filters.events?.final ?? true};
+    for(const input of extra){
+      const key = input.dataset.alert;
+      events[key] = filters.events?.[key] ?? (key==="correction" && events.goal);
+    }
     return {leagues,teams,events};
   }
 
-  let savedFilters = JSON.stringify(tidy(filters));
+  filters = tidy(filters);
+  let savedFilters = JSON.stringify(filters);
 
   document.addEventListener("calcio:push-leagues",event=>{
     catalog = event.detail;
@@ -70,6 +78,7 @@
     teamPicker.hidden = allTeams.checked;
     goalsEnabled.checked = filters.events.goal;
     finalsEnabled.checked = filters.events.final;
+    for(const input of extra) input.checked = filters.events[input.dataset.alert];
 
   }
 
@@ -122,8 +131,12 @@
     filters.teams = [...filters.teams.filter(team=>team.league !== league),...selected];
     render();
   });
-  for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"]]){
-    control.addEventListener("change",()=>{filters.events[key] = control.checked;render();});
+  for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"],...extra.map(input=>[input,input.dataset.alert])]){
+    control.addEventListener("change",()=>{
+      filters.events[key] = control.checked;
+      if(key === "goal" && !control.checked) filters.events.correction = false;
+      render();
+    });
   }
 
   let type = "goal";
@@ -193,6 +206,7 @@
     document.getElementById("appPushEvents").disabled = busy || needsReload;
     updateScope();
     toggle.disabled = busy;
+    mute.disabled = busy || needsReload;
     const changed = JSON.stringify(tidy(filters)) !== savedFilters;
     save.hidden = !followed || !changed;
     save.disabled = busy || needsReload;
@@ -201,7 +215,7 @@
     previewTitle.textContent = previews[type].title;
     previewBody.textContent = previews[type].body;
     if(!busy){
-      const settings = needsReload ? null : {...JSON.parse(savedFilters),followed};
+      const settings = needsReload ? null : {...JSON.parse(savedFilters),followed,muted};
       const serialized = JSON.stringify(settings);
       if(serialized !== lastPublishedSettings){
         lastPublishedSettings = serialized;
@@ -216,6 +230,7 @@
 
   function applyPreferences(data){
     titles = {goal:data.goal || defaults.goal,final:data.final || defaults.final};
+    muted = data.muted || [];
     filters = tidy(data);
     savedFilters = JSON.stringify(filters);
     if(panel.open) loadRoster();
@@ -322,6 +337,7 @@
   async function unsubscribe(){
     await authenticated(SUBSCRIPTION_PATH,"DELETE");
     remoteFollowing = followed = false;
+    muted = [];
     message.textContent = "Avvisi disattivati su questo dispositivo.";
     testMessage.textContent = "";
     clearTimeout(testTimer);
@@ -353,6 +369,21 @@
     confirmPreferences(await authenticated(PREFERENCES_PATH));
     message.textContent = "Preferenze salvate. Avvisi attivi su questo dispositivo.";
   }));
+
+  mute.addEventListener("click",()=>{
+    const matchId = mute.dataset.matchId;
+    if(!followed || !matchId || mute.hidden) return;
+    perform(async()=>{
+      const next = !muted.includes(matchId);
+      try{
+        const data = await authenticated(PREFERENCES_PATH,"PUT",{matchId,muted:next});
+        if(!Array.isArray(data.muted) || data.muted.includes(matchId)!==next) throw new Error();
+        muted = data.muted;
+      }catch{
+        window.alert("Impossibile aggiornare le notifiche della partita. Riprova.");
+      }
+    });
+  });
 
   save.addEventListener("click", () => perform(async () => {
     const data = await authenticated(PREFERENCES_PATH,"PUT",preferences());
