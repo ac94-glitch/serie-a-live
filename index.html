@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.8.0">
+  <meta name="app-version" content="3.9.0">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -2796,21 +2796,21 @@
       --ui-radius-card:20px;
       --ui-radius-control:14px;
       --app-bar:rgba(242,242,247,.88);
-      --app-tabs-glass:rgba(246,248,253,.62);
-      --tab-selection:rgba(65,123,208,.14);
+      --app-tabs-glass:rgba(250,251,255,.52);
+      --tab-selection:rgba(255,255,255,.78);
       --tab-edge:rgba(96,113,141,.26);
       --tab-highlight:rgba(255,255,255,.72);
       --live-surface:#fff5f5;
       --live-border:#f0d1d1;
       --ui-card-shadow:0 2px 6px rgba(29,34,48,.035);
-      --tab-height:72px;
+      --tab-height:76px;
       --tab-bottom:max(10px,env(safe-area-inset-bottom));
     }
 
     html.theme-dark{
       --app-bar:rgba(16,17,20,.89);
-      --app-tabs-glass:rgba(25,31,42,.48);
-      --tab-selection:rgba(107,163,245,.24);
+      --app-tabs-glass:rgba(21,23,30,.42);
+      --tab-selection:rgba(0,0,0,.52);
       --tab-edge:rgba(219,232,255,.24);
       --tab-highlight:rgba(224,238,255,.18);
       --live-surface:#2a1d23;
@@ -3019,6 +3019,8 @@
     }
 
     .bottom-nav{
+      position:relative;
+      isolation:isolate;
       max-width:460px;
       min-height:var(--tab-height);
       box-sizing:border-box;
@@ -3035,9 +3037,9 @@
 
     @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
       .bottom-nav{
-        background:var(--app-tabs-glass);
-        -webkit-backdrop-filter:blur(18px) saturate(150%);
-        backdrop-filter:blur(18px) saturate(150%);
+        background:linear-gradient(165deg,rgba(255,255,255,.09),transparent 52%),var(--app-tabs-glass);
+        -webkit-backdrop-filter:blur(24px) saturate(165%);
+        backdrop-filter:blur(24px) saturate(165%);
       }
     }
     @media (prefers-reduced-transparency:reduce){
@@ -3072,14 +3074,45 @@
 
     .tab .ico{display:grid;place-items:center;width:28px;height:28px}
     .tab .ico i{font-size:28px;line-height:1}
-    .tab.active{
+    .bottom-nav::before{
+      content:"";
+      position:absolute;
+      inset:4px auto 4px 4px;
+      width:calc((100% - 8px)/4);
+      pointer-events:none;
+      z-index:-1;
+      border-radius:inherit;
       background:var(--tab-selection);
+      box-shadow:inset 0 1px 1px var(--tab-highlight),0 1px 5px #00000012;
+      transform:translateX(100%);
+    }
+    .bottom-nav:has([data-tab="today"].active)::before{transform:translateX(0)}
+    .bottom-nav:has([data-tab="stats"].active)::before{transform:translateX(200%)}
+    .bottom-nav:has([data-tab="competitions"].active)::before{transform:translateX(300%)}
+    @supports not selector(:has(*)){
+      .bottom-nav::before{display:none}
+      .tab.active{background:var(--tab-selection)}
+    }
+    .tab.active{
       color:var(--accent);
       font-weight:700;
-      box-shadow:inset 0 1px 0 var(--tab-highlight);
     }
     .tab:focus-visible{outline-offset:-3px}
-    .tab:active{background:var(--surface-muted)}
+    @media (prefers-reduced-motion:no-preference){
+      .bottom-nav::before{transition:transform .32s cubic-bezier(.22,.85,.25,1)}
+      .tab{transition:color .18s, transform .15s}
+      .tab:active{transform:scale(.94)}
+      .match-section-title.is-live::before{animation:livePulse 2.2s ease-in-out infinite}
+      .match-page-shell,.team-sheet{animation:sheetEnter .34s cubic-bezier(.2,.82,.22,1)}
+    }
+    @keyframes livePulse{
+      0%,100%{opacity:1;transform:scale(1)}
+      50%{opacity:.62;transform:scale(.78)}
+    }
+    @keyframes sheetEnter{
+      from{transform:translateY(min(10vh,72px));opacity:.6}
+      to{transform:translateY(0);opacity:1}
+    }
 
 
     /* Statistiche e schede di dettaglio */
@@ -3688,13 +3721,26 @@
     .match-card .status{white-space:normal;overflow-wrap:anywhere}
     .match-card .status.done,
     html.theme-dark .match-card .status.done{background:var(--surface-muted);color:var(--muted)}
-    .match-card .events-toggle{
-      justify-content:space-between;
-      background:var(--surface-soft);
-      padding-inline:15px;
-      font-size:.875rem;
+    .match-card .open-match{
+      position:absolute;inset:0;width:100%;height:100%;
+      background:transparent;border:0;padding:0;cursor:pointer;
+      border-radius:inherit;-webkit-tap-highlight-color:transparent;
     }
-    .match-card .events-toggle:active{background:var(--surface-muted)}
+    .match-card .open-match:active{background:rgba(125,135,150,.10)}
+    .match-card .open-match:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:inherit}
+    .match-card .team button.team-open{
+      display:grid;place-items:center;position:relative;z-index:1;
+      min-width:44px;min-height:44px;padding:0;border:0;border-radius:12px;
+      background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;
+    }
+    .match-card .match-main,.match-card.compact .match-main{
+      min-height:104px;padding-block:12px;
+    }
+    .match-card .team,.match-card.compact .team{min-height:72px;gap:5px;align-self:stretch;justify-content:flex-start}
+    .match-card .team-crest,.match-card.compact .team-crest{width:44px;height:44px}
+    .match-card .match-competition{
+      justify-content:center;padding:0 12px 10px;margin-top:-3px;font-weight:600;
+    }
     .today-heading{align-items:center}
     .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
     .today-date::first-letter{text-transform:uppercase}
@@ -3734,9 +3780,6 @@
     .match-competition-name{overflow:hidden;text-overflow:ellipsis}
     .match-competition img{display:block;width:15px;height:15px;object-fit:contain}
     .match-card button:focus-visible{outline-offset:-2px;border-radius:10px}
-    .match-card.compact .match-main{min-height:90px;padding-block:9px}
-    .match-card.compact .team{min-height:62px;gap:4px}
-    .match-card.compact .team-crest{width:38px;height:38px}
     .match-kickoff-date{
       display:block;margin-top:3px;color:var(--muted);
       font-size:.75rem;font-weight:650;line-height:1.2;
@@ -8218,14 +8261,12 @@
     const crest = team.logo
       ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
       : esc(String(team.name || "—").charAt(0));
-    const identity = `<span class="team-crest" aria-hidden="true">${crest}</span>
-      <span class="team-name">${esc(team.name)}</span>`;
-    if(!interactive) return `<div class="team team-${side}">${identity}</div>`;
-    return `<button class="team team-open team-${side}" type="button" data-team-open
+    const logo = `<span class="team-crest" aria-hidden="true">${crest}</span>`;
+    const control = interactive ? `<button class="team-open" type="button" data-team-open
         data-team-id="${esc(team.id)}" data-team-name="${esc(team.name)}"
-        data-team-logo="${esc(team.logo || "")}" aria-label="Apri scheda ${esc(team.name)}">
-      ${identity}
-    </button>`;
+        data-team-logo="${esc(team.logo || "")}" aria-label="Apri scheda ${esc(team.name)}">${logo}</button>` : logo;
+    return `<div class="team team-${side}">${control}
+      <span class="team-name">${esc(team.name)}</span></div>`;
   }
 
   function matchHtml(m){
@@ -8268,11 +8309,9 @@
         </div>
         ${matchTeamHtml(m.away,"away",{interactive:!dayLeague})}
       </div>
-      <button class="events-toggle" type="button" data-match-open="${esc(id)}"
-        aria-label="Apri dettagli ${esc(m.home.name)} ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}">
-        <span>Dettagli partita</span>
-        ${dayLeague ? `<span class="match-competition">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(dayLeague.name)}</span></span>` : ""}
-      </button>
+      ${dayLeague ? `<span class="match-competition">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(dayLeague.name)}</span></span>` : ""}
+      <button class="open-match" type="button" data-match-open="${esc(id)}"
+        aria-label="Apri dettagli ${esc(m.home.name)} – ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}"></button>
     </article>`;
   }
 
@@ -8545,6 +8584,7 @@
     return nextIndex >= 0 && nextIndex < nums.length;
   }
 
+  let roundAnimation;
   function animateRoundEnter(delta){
     if(
       !content?.animate ||
@@ -8553,15 +8593,16 @@
       return;
     }
 
-    const fromX = delta > 0 ? 22 : -22;
+    const fromX = delta > 0 ? 30 : -30;
+    roundAnimation?.cancel();
 
-    content.animate(
+    roundAnimation = content.animate(
       [
         {transform:`translateX(${fromX}px)`,opacity:.84},
         {transform:"translateX(0)",opacity:1}
       ],
       {
-        duration:210,
+        duration:280,
         easing:"cubic-bezier(.22,.82,.28,1)"
       }
     );
