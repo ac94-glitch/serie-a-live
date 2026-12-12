@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.13.0">
+  <meta name="app-version" content="3.13.1">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=313">
+  <link rel="stylesheet" href="style.css?v=3131">
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -125,6 +125,7 @@
       <div class="team-sheet-handle" aria-hidden="true"></div>
       <div class="app-push-heading"><h2 id="appPushHeading">Notifiche</h2>
         <button class="team-sheet-close" id="appPushClose" autofocus type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+      <div id="pushScroll">
       <div class="ios-group">
         <button type="button" class="ios-row" id="appPushToggle" role="switch" aria-checked="false">
           <i class="ph ph-bell" aria-hidden="true"></i><span id="pushLabel">Notifiche attive</span><span class="ios-switch"></span>
@@ -142,14 +143,10 @@
         <details id="followTeams">
           <summary class="ios-row"><i class="ph ph-shield" aria-hidden="true"></i>Squadre<span id="countTeams"></span><i class="ph ph-caret-right" aria-hidden="true"></i></summary>
           <div class="scope-body">
-            <label>Competizione<select id="appPushLeague"></select></label>
-            <div id="appPushTeams">
-              <label for="appPushTeamSelect">Scegli le squadre</label>
-              <select id="appPushTeamSelect" multiple aria-describedby="appPushTeamStatus"></select>
-              <p id="appPushTeamStatus" class="push-help" role="status"></p>
-              <button type="button" id="appPushTeamsRetry" hidden>Ricarica squadre</button>
-            </div>
-            <p id="wholeLeague" class="push-help" hidden>Segui già tutta la competizione.</p>
+            <input id="clubSearch" type="search" placeholder="Cerca squadra" aria-label="Cerca squadra" autocomplete="off">
+            <div id="clubList" role="group" aria-label="Squadre per competizione"></div>
+            <p id="appPushTeamStatus" class="push-help" role="status"></p>
+            <button type="button" id="appPushTeamsRetry" hidden>Riprova</button>
           </div>
         </details>
         <details id="followFixtures">
@@ -186,6 +183,7 @@
         <button type="button" id="appPushTest">Invia prova</button>
         <p class="app-push-message" id="appPushTestStatus" role="status"></p>
       </details>
+      </div>
     </dialog>
 
   <div class="team-sheet-backdrop" id="teamSheetBackdrop" hidden>
@@ -223,7 +221,7 @@
     </nav>
   </div>
 
-<script src="push.js?v=16"></script>
+<script src="push.js?v=17"></script>
 <script src="app.js?v=313"></script>
 </body>
 </html>

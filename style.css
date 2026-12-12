@@ -3868,7 +3868,7 @@
     }
 
     /* Impostazioni notifiche */
-    dialog#appPushPanel{background:var(--bg);max-height:min(93dvh,900px);font-size:1rem}
+    dialog#appPushPanel{background:var(--bg);height:min(90svh,900px);max-height:90svh;overflow:hidden;font-size:1rem}
     #appPushPanel .app-push-heading h2{font-size:1.75rem;letter-spacing:-.04em}
     #appPushPanel h3{margin:18px 8px 7px;font-size:.95rem;color:var(--muted)}
     #appPushPanel fieldset{margin:0;padding:0;border:0;background:transparent}
@@ -3890,7 +3890,7 @@
     #appPushScope .single-dot{width:12px;height:12px;border-radius:50%;background:#34c759;margin-inline:5px}
     #leagueList{padding-left:18px}
     #appPushScope .scope-body,#fixtureList{padding:6px 14px 14px;color:var(--muted);font-size:.9rem}
-    #appPushTeams,#wholeLeague{margin-top:10px}
+
     #appPushPanel #fixtureList .ios-row{padding-inline:0;font-size:.9rem;overflow-wrap:anywhere}
     #appPushPanel .reminder{margin-top:16px}
     #appPushPanel .reminder select{margin:0 0 0 auto;min-width:0;width:auto;border:0;background:transparent;
@@ -3915,3 +3915,14 @@
     @media(prefers-reduced-motion:reduce){
       #appPushPanel input[role=switch],#appPushPanel input[role=switch]::after,.ios-switch,.ios-switch::after{transition:none}
     }
+    #appPushPanel[open]{display:flex;flex-direction:column}
+    #appPushPanel .team-sheet-handle,#appPushPanel .app-push-heading{flex:none}
+    #pushScroll{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
+    #clubSearch{
+      width:100%;min-height:44px;background:var(--surface-soft);color:var(--ink);
+      border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:16px
+    }
+    #clubList{height:min(32svh,300px);overflow:auto;overscroll-behavior:contain;margin-top:8px}
+    #appPushPanel #clubList .ios-row{padding-inline:3px;overflow-wrap:anywhere}
+    #clubList small{display:block;color:var(--muted);margin-top:3px}
+    #appPushPanel #clubList [hidden]{display:none}

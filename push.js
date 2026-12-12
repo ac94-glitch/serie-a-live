@@ -26,7 +26,9 @@
     final: { title: "Milan 3 - 1 Inter", body: "Risultato Finale" }
   };
 
-  const leagueSelect = document.getElementById("appPushLeague");
+  const clubSearch = document.getElementById("clubSearch");
+  const clubList = document.getElementById("clubList");
+  const teamGroup = document.getElementById("followTeams");
   const leagueList = document.getElementById("leagueList");
   const fixtureList = document.getElementById("fixtureList");
   const localKey = "calcio-live-push-filters";
@@ -36,8 +38,6 @@
   function cache(key,value){
     try { localStorage.setItem(key,JSON.stringify(value)); } catch {}
   }
-  const teamPicker = document.getElementById("appPushTeams");
-  const teamSelect = document.getElementById("appPushTeamSelect");
   const teamStatus = document.getElementById("appPushTeamStatus");
   const teamsRetry = document.getElementById("appPushTeamsRetry");
   const goalsEnabled = document.getElementById("appPushGoals");
@@ -73,8 +73,6 @@
 
   document.addEventListener("calcio:push-leagues",event=>{
     catalog = event.detail;
-    leagueSelect.replaceChildren(...catalog.leagues.map(league=>new Option(league.name,league.id)));
-    leagueSelect.value = catalog.current;
     for(const league of catalog.leagues){
       const label = document.createElement("label");
       label.className = "ios-row";
@@ -91,18 +89,9 @@
 
   function updateScope(){
     if(!catalog) return;
-    const id = leagueSelect.value;
-    for(const option of leagueSelect.options){
-      const name = catalog.leagues.find(league=>league.id === option.value).name;
-      const count = filters.teams.filter(team=>team.league === option.value).length;
-      const status = filters.leagues.includes(option.value) ? " · tutte" : count ? ` · ${count}` : "";
-      option.textContent = name + status;
-    }
     for(const input of leagueList.querySelectorAll("input")) input.checked = filters.leagues.includes(input.value);
-    teamPicker.hidden = filters.leagues.includes(id);
-    document.getElementById("wholeLeague").hidden = !teamPicker.hidden;
     document.getElementById("countLeagues").textContent = filters.leagues.length;
-    document.getElementById("countTeams").textContent = filters.teams.filter(t=>!filters.leagues.includes(t.league)).length;
+    document.getElementById("countTeams").textContent = new Set(filters.teams.map(t=>t.id)).size;
     const active = fixtures.filter(f=>f.until>Date.now() && !muted.includes(f.id));
     document.getElementById("countFixtures").textContent = active.length;
     fixtureList.replaceChildren();
@@ -133,42 +122,79 @@
 
   }
 
-  function showRoster(){
-    const id = leagueSelect.value;
-    const entry = rosters.get(id);
-    teamsRetry.hidden = !entry?.error;
-    const teams = new Map((entry?.teams || []).map(team=>[team.id,team.name]));
-    const selected = new Set(filters.teams.filter(team=>team.league === id).map(team=>team.id));
-    for(const teamId of selected){
-      if(!teams.has(teamId)) teams.set(teamId,`Squadra ${teamId}`);
+  const normalizeClub = name=>name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+
+  function filterClubs(){
+    const query = normalizeClub(clubSearch.value.trim());
+    let count = 0;
+    for(const row of clubList.children){
+      row.hidden = !row.dataset.search.includes(query);
+      if(!row.hidden) count++;
     }
-    teamSelect.replaceChildren(...Array.from(teams,([teamId,name])=>
-      new Option(name,teamId,false,selected.has(teamId))
-    ));
-    teamSelect.disabled = !teams.size;
-    teamStatus.textContent = entry?.error ? "Elenco squadre non disponibile." :
-      entry?.teams ? "" : "Caricamento squadre…";
+    const missing = catalog.leagues.filter(l=>rosters.get(l.id)?.error);
+    const loading = catalog.leagues.some(l=>!rosters.get(l.id)?.teams && !rosters.get(l.id)?.error);
+    teamsRetry.hidden = !missing.length;
+    teamStatus.textContent = loading ? "Caricamento squadre…" :
+      missing.length ? "Dati non disponibili per " + missing.map(l=>l.name).join(", ") :
+      count ? "" : "Nessuna squadra trovata.";
   }
 
-  async function loadRoster(){
-    if(!catalog || !panel.open || !document.getElementById("followTeams").open || teamPicker.hidden) return;
-    const id = leagueSelect.value;
-    if(rosters.has(id)){showRoster(); return;}
-    rosters.set(id,{});
+  function showRoster(){
+    if(!catalog || !teamGroup.open) return;
+    const entries = [];
+    for(const league of catalog.leagues){
+      const teams = new Map((rosters.get(league.id)?.teams || []).map(t=>[String(t.id),t.name]));
+      for(const saved of filters.teams){
+        if(saved.league===league.id && !teams.has(saved.id)) teams.set(saved.id,"Squadra "+saved.id);
+      }
+      for(const [id,name] of teams) entries.push({id,name,league});
+    }
+    entries.sort((a,b)=>a.name.localeCompare(b.name,"it"));
+    const position = clubList.scrollTop;
+    const rows = document.createDocumentFragment();
+    for(const {id,name,league} of entries){
+      const row = document.createElement("label");
+      row.className = "ios-row";
+      row.dataset.search = normalizeClub(name);
+      const text = document.createElement("span");
+      const note = document.createElement("small");
+      note.textContent = league.name + (filters.leagues.includes(league.id) ? " · già inclusa" : "");
+      text.append(name,note);
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("role","switch");
+      input.dataset.league = league.id;
+      input.value = id;
+      input.checked = filters.teams.some(t=>t.league===league.id && t.id===id);
+      row.append(text,input);
+      rows.append(row);
+    }
+    clubList.replaceChildren(rows);
+    filterClubs();
+    clubList.scrollTop = position;
+  }
+
+  function loadRoster(){
+    if(!catalog || !panel.open || !teamGroup.open) return;
+    for(const {id} of catalog.leagues){
+      if(rosters.has(id)) continue;
+      rosters.set(id,{});
+      catalog.teams(id).then(teams=>{
+        if(!teams.length) throw new Error();
+        rosters.set(id,{teams});
+      }).catch(()=>rosters.set(id,{error:true})).finally(showRoster);
+    }
     showRoster();
-    try{
-      const teams = await catalog.teams(id);
-      if(!teams.length) throw new Error();
-      rosters.set(id,{teams});
-    }catch{rosters.set(id,{error:true});}
-    if(id === leagueSelect.value) showRoster();
   }
 
-  leagueSelect.addEventListener("change",()=>{
-    updateScope();
-    loadRoster();
+  teamGroup.addEventListener("toggle",()=>{
+    if(!teamGroup.open) clubSearch.value = "";
+    else loadRoster();
   });
-  document.getElementById("followTeams").addEventListener("toggle",loadRoster);
+  clubSearch.addEventListener("input",()=>{
+    filterClubs();
+    clubList.scrollTop = 0;
+  });
   leagueList.addEventListener("change",event=>{
     const id = event.target.value;
     filters.leagues = filters.leagues.filter(league=>league !== id);
@@ -176,11 +202,15 @@
     autoSave();
     loadRoster();
   });
-  teamsRetry.addEventListener("click",()=>{rosters.delete(leagueSelect.value);loadRoster();});
-  teamSelect.addEventListener("change",()=>{
-    const league = leagueSelect.value;
-    const selected = Array.from(teamSelect.selectedOptions,option=>({league,id:option.value}));
-    filters.teams = [...filters.teams.filter(team=>team.league !== league),...selected];
+  teamsRetry.addEventListener("click",()=>{
+    for(const [id,entry] of rosters) if(entry.error) rosters.delete(id);
+    loadRoster();
+  });
+  clubList.addEventListener("change",({target})=>{
+    const league = target.dataset.league;
+    const id = target.value;
+    filters.teams = filters.teams.filter(t=>t.league!==league || t.id!==id);
+    if(target.checked) filters.teams.push({league,id});
     autoSave();
   });
   for(const [control,key] of [[goalsEnabled,"goal"],[finalsEnabled,"final"],...extra.map(input=>[input,input.dataset.alert])]){
@@ -352,12 +382,13 @@
   let pageScrollY = 0;
   button.addEventListener("click", () => {
     pageScrollY = window.scrollY;
+    for(const group of panel.querySelectorAll("details")) group.open = false;
     panel.showModal();
     render();
     document.body.style.setProperty("--app-push-scroll-top",`-${pageScrollY}px`);
     document.body.classList.add("app-push-open");
     loadRoster();
-    panel.scrollTop = 0;
+    document.getElementById("pushScroll").scrollTop = 0;
     button.setAttribute("aria-expanded","true");
     trial.open = false;
   });
@@ -393,7 +424,7 @@
     remoteFollowing = followed = false;
     muted = [];
     fixtures = [];
-    message.textContent = "Avvisi disattivati su questo dispositivo.";
+
     testMessage.textContent = "";
     clearTimeout(testTimer);
     testDeadline = 0;
@@ -422,7 +453,7 @@
     remoteFollowing = followed = state.subscribed;
     if(!followed) throw new Error("Iscrizione non confermata. Riprova.");
     confirmPreferences(await authenticated(PREFERENCES_PATH));
-    message.textContent = "Preferenze salvate. Avvisi attivi su questo dispositivo.";
+
   }));
 
   mute.addEventListener("click",()=>{
