@@ -12,12 +12,20 @@ Apri il sito in Safari, tocca Condividi e scegli «Aggiungi alla schermata Home�
 
 GitHub Pages ospita la web app. Un Worker su Cloudflare gestisce le notifiche, usando i dati delle partite forniti da ESPN.
 
-## Aggiornare da iPhone
+## Aggiornamenti e uso senza rete
 
-1. Estrai lo ZIP nell’app File. In Safari apri il repository GitHub `ac94-glitch/serie-a-live` sul branch `main`.
-2. Usa **Add file → Upload files**. Seleziona i file estratti e conferma con **Commit changes**. Il pacchetto segue la struttura del repository esistente. `index.html`, `worker.js`, `matches.js` e `wrangler.jsonc` si trovano tutti alla radice.
-3. Controlla l’esito di **Actions → Pages** su GitHub e di **Deployments** nel Worker Cloudflare `serie-a-live-push`. Il collegamento esistente usa la radice del repository e il comando `npx wrangler deploy`. Per mantenere le iscrizioni usa lo stesso Worker, lo stesso binding `MATCH_MONITOR` e la migrazione `v1` inclusa.
-4. Quando entrambe le pubblicazioni sono completate, chiudi e riapri la web app dalla schermata Home. Su iPhone le notifiche web richiedono iOS 16.4 o successivo e l’avvio dalla schermata Home.
+Dopo un primo caricamento online, il browser può conservare la struttura della web app e l'ultima giornata corrente visualizzata in Partite per ciascuna competizione. Se la stagione non si carica, la copia salvata mostra data e ora. Le schede salvate sono di sola lettura. Dirette, dettagli, loghi esterni, classifiche e notifiche richiedono la rete. Il browser può liberare lo spazio o impedire la memorizzazione.
+
+Il service worker controlla gli aggiornamenti all'apertura e quando torni nell'app dopo almeno un'ora. Le nuove risorse entrano in uso alla successiva apertura o ricarica. Se la connessione ritorna mentre l'app è aperta, l'app prova ad aggiornare i dati.
+
+## Pubblicazione
+
+Apri le modifiche in un ramo di lavoro e verifica la pull request prima di unirla a `main`. GitHub Pages pubblica dalla radice. Controlla Actions su GitHub e Deployments nel Worker Cloudflare `serie-a-live-push`. Il comando è `npx wrangler deploy`. Mantieni il binding `MATCH_MONITOR` e la migrazione `v1` per conservare le iscrizioni.
+
+- `index.html` contiene la struttura e il tema iniziale. `style.css` contiene gli stili e `app.js` la logica della web app.
+- A ogni rilascio del frontend aggiorna insieme la versione HTML, i parametri delle risorse modificate e la versione della cache in `service-worker.js`. Pubblica i file insieme.
+- `push.js` e `service-worker.js` gestiscono gli avvisi sul dispositivo. `worker.js` e `matches.js` gestiscono il servizio Cloudflare.
+- La cache dei calendari passati viene riutilizzata per 24 ore solo per date lontane dalla giornata corrente e con tutte le partite concluse. Le richieste push restano escluse.
 
 ## Scegliere le partite
 
@@ -35,4 +43,7 @@ Il server pianifica le gare per le preferenze attive e condivide la lettura del 
 
 ## Verifica da terminale
 
-Nella cartella estratta, con Node.js 22.12 o successivo, esegui `npm ci` e `npx wrangler deploy --dry-run` per verificare il pacchetto del Worker. Il deploy effettivo viene effettuato dalla build Cloudflare collegata al repository.
+Nella radice del progetto, con Node.js 22.12 o successivo, esegui `npm ci` e `npx wrangler deploy --dry-run` per verificare il pacchetto del Worker. Il deploy effettivo viene effettuato dalla build Cloudflare collegata al repository.
+
+
+Per il test della web app usa Node.js e Chromium. Installa Playwright localmente con `npm install --no-save --package-lock=false playwright`, esegui `npx playwright install chromium` e poi `node tests/web.cjs`. Puoi anche impostare `CHROMIUM` al percorso del browser già installato. Il test usa dati simulati e un server locale. Non invia notifiche reali.
