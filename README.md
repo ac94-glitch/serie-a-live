@@ -27,6 +27,14 @@ Apri le modifiche in un ramo di lavoro e verifica la pull request prima di unirl
 - `push.js` e `service-worker.js` gestiscono gli avvisi sul dispositivo. `worker.js` e `matches.js` gestiscono il servizio Cloudflare.
 - La cache dei calendari passati viene riutilizzata per 24 ore solo per date lontane dalla giornata corrente e con tutte le partite concluse. Le richieste push restano escluse.
 
+## Dettagli partita
+
+**Info** confronta i risultati più recenti disponibili su ESPN e mostra i precedenti in ordine cronologico inverso. Tocca la forma di una squadra per vedere gli avversari e i risultati dal suo punto di vista. V indica vittoria, N pareggio e P sconfitta.
+
+Per una partita futura viene mostrata la posizione attuale fornita da ESPN. A gara iniziata la posizione precedente è una stima ricostruita dai risultati del torneo prima della partita, ordinata per punti, differenza reti e gol fatti. Non tiene conto di penalizzazioni o altri criteri di spareggio. Nelle coppe è limitata alla fase campionato.
+
+**Statistiche** include gli xG solo se ESPN fornisce entrambi i valori. **Formazioni** mostra una squadra per volta. Le posizioni sul campo sono indicative e dipendono da modulo e ruoli. In assenza di dati sufficienti resta disponibile la lista dei giocatori comunicati.
+
 ## Scegliere le partite
 
 In **Competizioni**, tocca l’ingranaggio accanto al torneo. Attiva **Tutte le partite** oppure disattiva questa opzione e usa le campanelle dei singoli club. Puoi seguire tutta la Serie A e solo il Napoli in Champions League. Le selezioni individuali restano memorizzate quando attivi il torneo intero.

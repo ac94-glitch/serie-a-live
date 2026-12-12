@@ -2494,20 +2494,8 @@
       ...(summary?.header?.competitions?.[0]?.competitors || [])
     ];
 
-    const team = candidates.find(entry=>
-      String(
-        entry?.team?.id ??
-        entry?.id ??
-        ""
-      ) === id
-    );
-
-    const stats =
-      team?.statistics ||
-      team?.stats ||
-      [];
-
-    return Array.isArray(stats) ? stats : [];
+    return candidates.filter(entry=>String(entry?.team?.id ?? entry?.id ?? "")===id)
+      .flatMap(entry=>[entry.statistics,entry.stats].filter(Array.isArray).flat());
   }
 
   function findSummaryStat(stats,aliases){
@@ -2526,6 +2514,8 @@
 
       if(keys.some(key=>wanted.includes(key))) return stat;
     }
+
+    if(wanted.includes("xg")) return null;
 
     // ESPN occasionally varies labels slightly between competitions.
     for(const stat of stats){
@@ -2584,11 +2574,12 @@
       },
       {
         key:"expectedGoals",
-        label:"xG",
+        label:"Gol attesi (xG)",
         aliases:[
           "expectedGoals",
           "expectedGoalsFor",
           "expectedGoalsTotal",
+          "totalExpectedGoals",
           "xG",
           "xg"
         ],
@@ -2649,6 +2640,7 @@
 
       if(homeValue === null && awayValue === null) continue;
 
+      if(def.key==="expectedGoals" && (homeValue===null || awayValue===null || homeValue<0 || awayValue<0)) continue;
       const h = homeValue ?? 0;
       const a = awayValue ?? 0;
 
@@ -2691,6 +2683,15 @@
 
     try{
       const sm = await summaryFor(ev);
+      const ids = [String(homeId),String(awayId)];
+      const league = todayEventLeagues.get(ev) || leagueId;
+      const comparison = {
+        ids,league,year:Number(ev.season?.year || seasonYear),
+        upcoming:stateOf(ev)==="pre" && Date.parse(ev.date)>Date.now(),
+        ranked:!COMPETITIONS[league].cup || ev.season?.slug==="league-phase",
+        ranks:MatchComparison.currentRanks(sm,ids),
+        ...MatchComparison.history(sm,ev,ids)
+      };
       const lineups = lineupsFromSummary(sm,homeId,awayId);
       const statistics = statsFromSummary(sm,homeId,awayId);
 
@@ -2700,7 +2701,7 @@
       const status = stateOf(ev);
 
       if(status === "pre"){
-        const value = {events:[],lineups,statistics};
+        const value = {events:[],lineups,statistics,comparison};
         matchDetailsCache.set(ev.id,value);
         return value;
       }
@@ -2739,7 +2740,7 @@
       }
 
       const advancedEvents = normalizeAdvancedTimeline(combined);
-      const value = {events:advancedEvents,lineups,statistics};
+      const value = {events:advancedEvents,lineups,statistics,comparison};
       matchDetailsCache.set(ev.id,value);
       return value;
     }catch{
@@ -2831,6 +2832,7 @@
         color:teamPrimaryColor(away)
       },
       matchEvents,
+      comparison:matchDetailsCache.get(ev.id)?.comparison,
       statistics,
       lineups
     };
@@ -3142,35 +3144,6 @@
     </div>`;
   }
 
-  function lineupRowsHtml(homePlayers,awayPlayers){
-    const max = Math.max(homePlayers?.length || 0,awayPlayers?.length || 0);
-    if(!max) return "";
-
-    const rows = [];
-    for(let i=0;i<max;i++){
-      const h = homePlayers?.[i] || null;
-      const a = awayPlayers?.[i] || null;
-
-      rows.push(`<div class="lineup-row">
-        <div class="lineup-player home">
-          ${h ? `
-            <span class="lineup-number">${esc(h.jersey || "")}</span>
-            <span class="lineup-dash">-</span>
-            <span class="lineup-name">${esc(shortPlayerName(h.name))}</span>
-          ` : ""}
-        </div>
-        <div class="lineup-player away">
-          ${a ? `
-            <span class="lineup-name">${esc(shortPlayerName(a.name))}</span>
-            <span class="lineup-dash">-</span>
-            <span class="lineup-number">${esc(a.jersey || "")}</span>
-          ` : ""}
-        </div>
-      </div>`);
-    }
-    return rows.join("");
-  }
-
   function formationNumbers(value){
     const clean = normalizeFormation(value);
     if(!clean) return [];
@@ -3231,18 +3204,22 @@
     // Horizontal side preference.
     // -1 = left, 0 = centre, +1 = right.
     if(
-      /\b(lb|lwb|lm|lw)\b/.test(text) ||
+      /\b(lb|lwb|lm|lw|lf)\b/.test(text) ||
       text.includes("left back") ||
       text.includes("left wing") ||
       text.includes("sinistro")
     ){
-      profile.side = -1;
+      profile.side = -2;
     }else if(
-      /\b(rb|rwb|rm|rw)\b/.test(text) ||
+      /\b(rb|rwb|rm|rw|rf)\b/.test(text) ||
       text.includes("right back") ||
       text.includes("right wing") ||
       text.includes("destro")
     ){
+      profile.side = 2;
+    }else if(/\b(cd|cb|cm|dm|am) l\b/.test(text)){
+      profile.side = -1;
+    }else if(/\b(cd|cb|cm|dm|am) r\b/.test(text)){
       profile.side = 1;
     }
 
@@ -3336,7 +3313,7 @@
     // Wingers: usually the most advanced line in a 4-3-3, but can be
     // attacking midfielders in shapes such as 4-2-3-1.
     if(
-      /\b(lw|rw|winger|w)\b/.test(text) ||
+      /\b(lw|rw|lf|rf|winger|w)\b/.test(text) ||
       text.includes("left wing") ||
       text.includes("right wing") ||
       text.includes("ala")
@@ -3631,77 +3608,6 @@
     };
   }
 
-  function evenlySpacedX(count,index){
-    if(count <= 1) return 50;
-    const edge = count >= 5 ? 10 : count === 4 ? 13 : 18;
-    const usable = 100 - edge*2;
-    return edge + (usable * index / (count-1));
-  }
-
-  function pitchYPositions(lineCount,home){
-    const keeper = home ? 7.5 : 92.5;
-    const nearHalf = home ? 43 : 57;
-    const firstLine = home ? 18 : 82;
-
-    if(lineCount <= 1){
-      return {keeper,lines:[nearHalf]};
-    }
-
-    const lines = [];
-    for(let i=0;i<lineCount;i++){
-      const t = i/(lineCount-1);
-      lines.push(firstLine + (nearHalf-firstLine)*t);
-    }
-
-    return {keeper,lines};
-  }
-
-  function pitchPlayerHtml(player,x,y,colorSpec){
-    if(!player) return "";
-
-    return `<div
-      class="pitch-player"
-      style="
-        left:${x.toFixed(2)}%;
-        top:${y.toFixed(2)}%;
-        --team-color:${esc(colorSpec.color)};
-        --team-text:${esc(colorSpec.text)};
-        --team-border:${esc(colorSpec.border)};
-      "
-    >
-      <span class="pitch-player-dot">${esc(player.jersey || "•")}</span>
-      <span class="pitch-player-name">${esc(shortPlayerName(player.name))}</span>
-    </div>`;
-  }
-
-  function pitchSidePlayersHtml(side,home,color){
-    const data = buildPitchSide(side);
-    if(!data) return "";
-
-    const colorSpec = colorPresentation(color);
-    const pos = pitchYPositions(data.lines.length,home);
-    const chunks = [];
-
-    chunks.push(
-      pitchPlayerHtml(data.keeper,50,pos.keeper,colorSpec)
-    );
-
-    data.lines.forEach((line,lineIndex)=>{
-      line.forEach((player,playerIndex)=>{
-        chunks.push(
-          pitchPlayerHtml(
-            player,
-            evenlySpacedX(line.length,playerIndex),
-            pos.lines[lineIndex],
-            colorSpec
-          )
-        );
-      });
-    });
-
-    return chunks.join("");
-  }
-
   function pitchMarkingsSvg(){
     return `<svg
       class="pitch-lines"
@@ -3759,24 +3665,6 @@
     </svg>`;
   }
 
-  function startersPitchHtml(m){
-    const homePitch = buildPitchSide(m?.lineups?.home);
-    const awayPitch = buildPitchSide(m?.lineups?.away);
-
-    if(!homePitch || !awayPitch) return "";
-
-    return `<div
-      class="soccer-pitch"
-      role="img"
-      aria-label="Schieramento titolare sul campo"
-    >
-      ${pitchMarkingsSvg()}
-      ${pitchSidePlayersHtml(m.lineups.home,true,m.home.color)}
-      ${pitchSidePlayersHtml(m.lineups.away,false,m.away.color)}
-    </div>`;
-  }
-
-
   function statisticPercentages(homeValue,awayValue){
     const h = Math.max(0,Number(homeValue) || 0);
     const a = Math.max(0,Number(awayValue) || 0);
@@ -3832,40 +3720,110 @@
     </div>`;
   }
 
-  function formationsPanelHtml(m){
-    const lineups = m?.lineups || {};
-    const home = lineups?.home || {};
-    const away = lineups?.away || {};
-
-    if(!hasLineupData(lineups)){
-      return `<div class="detail-message">Formazioni non ancora disponibili.</div>`;
+  const historyMonths = new Map();
+  async function historicalPositions(m){
+    const {league,year,ids} = m.comparison;
+    const cup = COMPETITIONS[league].cup;
+    if(league===leagueId && seasonCalendarLoaded && seasonYear===year){
+      return MatchComparison.priorRanks(allEvents,m,ids,cup);
     }
+    if(!Number.isInteger(year) || !Number.isFinite(Date.parse(m.date))) return null;
+    const months = [];
+    const cursor = new Date(Date.UTC(year,cup ? 8 : 7,1));
+    const end = Date.parse(m.date);
+    while(cursor.getTime()<=end && months.length<12){
+      months.push(fmtDateKey(cursor).slice(0,6));
+      cursor.setUTCMonth(cursor.getUTCMonth()+1);
+    }
+    const batches = await mapConcurrent(months,2,async month=>{
+      if(matchPageOpenId!==String(m.id)) throw new Error("Partita chiusa");
+      const key = league+":"+month;
+      const cached = historyMonths.get(key);
+      if(cached && cached.until>Date.now()) return cached.events;
+      const data = await getJson(`${SITE_ROOT}/${league}/scoreboard?dates=${month}&limit=200`,{trackCalendarDays:false});
+      const events = data.events.filter(e=>Number(e.season?.year)===year &&
+        fmtDateKey(new Date(e.date)).startsWith(month));
+      if(!events.length || data.events.length>=200) throw new Error("Calendario incompleto");
+      historyMonths.set(key,{events,until:Date.now()+15*60000});
+      return events;
+    });
+    return MatchComparison.priorRanks(batches.flat(),m,ids,cup);
+  }
 
-    const formationRow = (home.formation || away.formation)
-      ? `<div class="formation-row">
-          <div class="formation-value">${esc(home.formation || "")}</div>
-          <div class="formation-value">${esc(away.formation || "")}</div>
-        </div>`
-      : "";
+  function positionsHtml(m,ranks){
+    if(!ranks) return '<p class="comparison-note">Posizioni non disponibili.</p>';
+    return [m.home,m.away].map((team,i)=>`<div class="comparison-team">
+      ${team.logo ? `<img class="club-crest" src="${esc(team.logo)}" alt="">` : ""}
+      <span>${esc(team.name)}</span><strong>${ranks[i]}ª</strong></div>`).join("");
+  }
 
-    const starters = (home.starters?.length || away.starters?.length)
-      ? `<div class="lineup-heading">Titolari</div>
-         <div class="lineup-grid">
-           ${lineupRowsHtml(home.starters || [],away.starters || [])}
-         </div>`
-      : "";
+  function comparisonHtml(m){
+    const data = m.comparison;
+    if(!data) return '<p class="detail-message">Confronto non disponibile.</p>';
+    const teams = [m.home,m.away];
+    const shortDate = date=>new Date(date).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"2-digit",timeZone:"Europe/Rome"});
+    const form = teams.map((team,i)=>{
+      const games = data.form[i];
+      if(!games.length) return `<div class="comparison-team">${esc(team.name)}<small>Non disponibile</small></div>`;
+      return `<details class="form-details"><summary><span>${esc(team.name)}</span><span class="recent-results">
+        ${games.map(g=>`<span class="team-form-pill ${({V:"win",N:"draw",P:"loss"})[g.outcome]}">${g.outcome}</span>`).join("")}
+        </span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+        ${games.map(g=>`<div class="recent-game"><time>${shortDate(g.date)}</time>
+          <span>${esc(g.opponent)} · ${g.home?"Casa":"Trasferta"}</span><b>${g.home?g.h:g.a}–${g.home?g.a:g.h}</b></div>`).join("")}
+      </details>`;
+    }).join("");
+    const name = id=>esc(teams[data.ids.indexOf(id)].name);
+    const meetings = data.meetings.map(g=>`<div class="meeting">
+      <time>${shortDate(g.date)}</time><span>${name(g.home)}</span><b>${g.h}–${g.a}</b><span>${name(g.away)}</span>
+    </div>`).join("");
+    return `<div class="comparison">
+      ${data.ranked ? `<section><h3>${data.upcoming?"Classifica attuale":"Classifica prima della gara"}</h3>
+        <div data-positions>${data.upcoming ? positionsHtml(m,data.ranks) : '<p class="comparison-note">Caricamento…</p>'}</div>
+      </section>` : ""}
+      <section><h3>Ultime 5 partite</h3><p class="comparison-note">Dalla più recente · Tutte le competizioni</p>${form}</section>
+      <section><h3>Precedenti</h3>${meetings || '<p class="comparison-note">Nessun precedente disponibile.</p>'}</section>
+    </div>`;
+  }
 
-    const bench = (home.bench?.length || away.bench?.length)
-      ? `<div class="lineup-heading">Panchina</div>
-         <div class="lineup-grid">
-           ${lineupRowsHtml(home.bench || [],away.bench || [])}
-         </div>`
-      : "";
+  async function fillPositions(m,container){
+    if(!container || m.comparison.upcoming) return;
+    let ranks = null;
+    try{ranks = await historicalPositions(m);}catch{}
+    if(!container.isConnected) return;
+    container.innerHTML = positionsHtml(m,ranks)+(ranks ?
+      '<p class="comparison-note">Stima basata su punti, differenza reti e gol fatti. Non include penalizzazioni o altri criteri di spareggio.</p>' : "");
+  }
 
+  let selectedSide = "home";
+  let benchOpen = false;
+  function formationsPanelHtml(m){
+    if(!hasLineupData(m.lineups)){
+      return '<div class="detail-message">Formazioni non ancora disponibili.</div>';
+    }
+    const team = m[selectedSide];
+    const side = m.lineups[selectedSide];
+    const pitch = side.starters.length===11 && side.starters.some(isGoalkeeper) ? buildPitchSide(side) : null;
+    const playerList = players=>players.map(p=>`<div class="squad-player">
+      <span class="lineup-number">${esc(p.jersey || "–")}</span>${esc(p.name)}</div>`).join("");
+    const kit = colorPresentation(team.color);
+    const field = pitch ? `<div class="squad-field" style="--shirt:${kit.color};--number:${kit.text}">
+      ${pitchMarkingsSvg()}
+      ${[...pitch.lines.slice().reverse(),[pitch.keeper]].map(line=>`<div class="squad-line">
+        ${line.map(player=>`<div class="squad-slot" title="${esc(player.name)}">
+          <span class="squad-shirt">${esc(player.jersey || "")}</span>
+          <span>${esc(shortPlayerName(player.name))}</span>
+        </div>`).join("")}</div>`).join("")}
+    </div>` : "";
     return `<div class="lineups">
-      ${formationRow}
-      ${starters}
-      ${bench}
+      <div class="side-picker ui-segments" role="group" aria-label="Squadra">
+        ${["home","away"].map(key=>`<button type="button" data-side="${key}" aria-pressed="${selectedSide===key}">
+          ${esc(m[key].name)}</button>`).join("")}
+      </div>
+      <div class="formation-caption">Titolari <strong>${esc(side.formation || "")}</strong></div>
+      ${field || playerList(side.starters) || '<p class="comparison-note">Titolari non disponibili.</p>'}
+      ${side.bench.length ? `<details class="squad-bench" ${benchOpen?"open":""}>
+        <summary>Panchina <span>${side.bench.length}</span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+        ${playerList(side.bench)}</details>` : ""}
     </div>`;
   }
 
@@ -3947,7 +3905,7 @@
 
     updateMuteButton(m);
     const id = String(m.id);
-    const defaultTab = m.status === "pre" ? "formations" : "events";
+    const defaultTab = m.status === "pre" ? "info" : "events";
     const activeDetailTab = matchDetailTabs.get(id) || defaultTab;
 
     const timeline = (m.matchEvents || [])
@@ -3969,6 +3927,16 @@
     `;
 
     if(!loading){
+      fillPositions(m,matchPageContent.querySelector("[data-positions]"));
+      matchPageContent.querySelectorAll("[data-side]").forEach(btn=>{
+        btn.addEventListener("click",()=>{
+          selectedSide = btn.dataset.side;
+          benchOpen = false;
+          renderMatchPageModel(m);
+        });
+      });
+      const bench = matchPageContent.querySelector(".squad-bench");
+      bench?.addEventListener("toggle",()=>{if(bench.isConnected) benchOpen = bench.open;});
       const timelineFeed = matchPageContent.querySelector(".timeline-feed");
       timelineFeed?.querySelectorAll("[data-timeline-filter]").forEach(button=>{
         button.addEventListener("click",()=>{
@@ -3982,7 +3950,7 @@
       matchPageContent.querySelectorAll("[data-detail-tab]").forEach(btn=>{
         btn.addEventListener("click",()=>{
           const tab = String(btn.dataset.detailTab || "");
-          if(!["events","statistics","formations"].includes(tab)) return;
+          if(!["info","events","statistics","formations"].includes(tab)) return;
 
           matchDetailTabs.set(id,tab);
           renderMatchPageModel(m);
@@ -4054,6 +4022,8 @@
     matchPageOpenId = String(id);
     matchPageSource = source;
     matchPageTimelineMode = null;
+    selectedSide = "home";
+    benchOpen = false;
 
     const basicModel = await matchModel(ev);
     if(token !== matchPageRequestToken) return;
@@ -4109,7 +4079,9 @@
 
       matchPageModel = model;
       const scrollTop = matchPageScroll.scrollTop;
+      const expanded = [...matchPageContent.querySelectorAll(".form-details")].map(el=>el.open);
       renderMatchPageModel(model);
+      matchPageContent.querySelectorAll(".form-details").forEach((el,i)=>el.open=!!expanded[i]);
       matchPageScroll.scrollTop = scrollTop;
     }catch(_){}
   }
@@ -4133,16 +4105,21 @@
     const statisticsActive = activeDetailTab === "statistics";
     const formationsActive = activeDetailTab === "formations";
 
-    let panel = eventsPanelHtml(m,timeline);
-
-    if(statisticsActive){
+    let panel;
+    if(activeDetailTab==="info"){
+      panel = comparisonHtml(m);
+    }else if(statisticsActive){
       panel = statisticsPanelHtml(m);
     }else if(formationsActive){
       panel = formationsPanelHtml(m);
+    }else{
+      panel = eventsPanelHtml(m,timeline);
     }
 
     return `<div class="match-details">
       <div class="detail-tabs ui-segments" role="tablist" aria-label="Dettagli partita">
+        <button class="detail-tab ${activeDetailTab==="info"?"active":""}" type="button" role="tab"
+          aria-selected="${activeDetailTab==="info"}" data-detail-tab="info" data-detail-match="${esc(String(m.id))}">Info</button>
         <button
           class="detail-tab ${eventsActive ? "active" : ""}"
           type="button"
