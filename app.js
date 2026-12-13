@@ -97,6 +97,8 @@
   let matchPageSource = "matches";
   let matchPageModel = null;
   let matchPageTimelineMode = null;
+  let matchPageOpener = null;
+  let teamSheetOpener = null;
 
   const expandedMatchDetails = new Set();
   const matchDetailTabs = new Map();
@@ -3442,6 +3444,25 @@
     return matchModel(ev);
   }
 
+  // The page behind an open panel must not take focus or clicks. The browser
+  // keeps Tab inside the visible part, so no key trap is needed.
+  function syncModals(){
+    const open = !matchPage.hidden || !teamSheetBackdrop.hidden;
+
+    for(const element of [
+      document.querySelector(".top"),
+      document.querySelector("main"),
+      document.getElementById("bottomNavLayer")
+    ]){
+      element?.toggleAttribute("inert",open);
+    }
+  }
+
+  function focusOpener(element){
+    if(!element || element === document.body || !element.isConnected || !element.getClientRects().length) return;
+    element.focus({preventScroll:true});
+  }
+
   function lockMatchPageScroll(){
     matchPageScrollY = window.scrollY || window.pageYOffset || 0;
 
@@ -3477,11 +3498,18 @@
     }
 
     unlockMatchPageScroll();
+    syncModals();
+
+    const opener = matchPageOpener;
+    matchPageOpener = null;
+    focusOpener(opener);
   }
 
   async function openMatchPage(id,source="matches"){
     const ev = findMatchEventById(id,source);
     if(!ev) return;
+
+    matchPageOpener = document.activeElement;
 
     const token = ++matchPageRequestToken;
     matchPageOpenId = String(id);
@@ -3496,7 +3524,9 @@
 
     lockMatchPageScroll();
     matchPage.hidden = false;
+    syncModals();
     matchPageScroll.scrollTop = 0;
+    matchPageClose?.focus({preventScroll:true});
 
     try{
       const model = await fullMatchModel(ev);
@@ -3553,11 +3583,7 @@
     matchPageClose?.addEventListener("click",closeMatchPage);
 
     document.addEventListener("keydown",event=>{
-      if(
-        event.key === "Escape" &&
-        matchPage &&
-        !matchPage.hidden
-      ){
+      if(event.key === "Escape" && !matchPage.hidden){
         closeMatchPage();
       }
     });
@@ -4892,6 +4918,15 @@
     document.body.style.right = "";
 
     window.scrollTo(0,y);
+    syncModals();
+
+    const opener = teamSheetOpener;
+    teamSheetOpener = null;
+    focusOpener(opener);
+  }
+
+  function focusTeamSheetClose(){
+    document.getElementById("teamSheetClose")?.focus({preventScroll:true});
   }
 
   function teamSheetHeaderHtml(name,logo,meta=competition.name){
@@ -4923,6 +4958,8 @@
   async function openTeamSheet({id="",name="",logo=""}={}){
     const token = ++teamSheetRequestToken;
 
+    teamSheetOpener = document.activeElement;
+
     teamSheetContent.innerHTML = `
       ${teamSheetHeaderHtml(name,logo)}
       <div class="team-sheet-loading">
@@ -4940,8 +4977,10 @@
     document.body.style.right = "0";
 
     teamSheetBackdrop.hidden = false;
+    syncModals();
     teamSheet.scrollTop = 0;
     bindTeamSheetClose();
+    focusTeamSheetClose();
 
     try{
       // Full-season data is loaded only when the user explicitly opens
@@ -5066,6 +5105,7 @@
         });
       });
       bindTeamSheetClose();
+      focusTeamSheetClose();
     }catch(_){
       if(token !== teamSheetRequestToken) return;
 
