@@ -3446,39 +3446,6 @@
       background:var(--card);
     }
     .team-goals strong{font-size:1.25rem}
-    .team-schedule{
-      overflow:hidden;
-      border:1px solid var(--line);
-      border-radius:16px;
-      background:var(--card);
-    }
-    .team-schedule-row{
-      width:100%;
-      min-height:57px;
-      display:grid;
-      grid-template-columns:28px minmax(0,1fr) auto 16px;
-      align-items:center;
-      gap:8px;
-      padding:8px 10px;
-      color:var(--ink);
-      background:transparent;
-      border:0;
-      font:inherit;
-      text-align:left;
-      cursor:pointer;
-    }
-    .team-schedule-row + .team-schedule-row{border-top:1px solid var(--line)}
-    .team-schedule-row:active{background:var(--surface-muted)}
-    .team-schedule-row:focus-visible{outline-offset:-3px}
-    .team-schedule-row img{width:28px;height:28px;object-fit:contain}
-    .team-schedule-row .ph-caret-right{color:var(--muted);font-size:15px}
-    .team-schedule-opponent{min-width:0;overflow-wrap:anywhere}
-    .team-schedule-opponent strong{display:block;font-size:.875rem}
-    .team-schedule-opponent small{display:block;color:var(--muted);font-size:.75rem}
-    .team-schedule-value{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums}
-    .team-schedule-row.win .team-schedule-value{color:var(--result-win-ink)}
-    .team-schedule-row.loss .team-schedule-value{color:var(--result-loss-ink)}
-
     .timeline-feed{
       --timeline-row-height:60px;
       background:var(--card);
@@ -3741,7 +3708,7 @@
 
     /* Superfici e spaziature */
     html body :is(.competition-card,.match-card,.match-page-summary,.match-page .detail-panel,.table-card,
-      .team-schedule,.team-sheet-stats,.message,.skeleton-match,.skeleton-table,.team-goals > span),
+      .team-sheet-stats,.message,.skeleton-match,.skeleton-table,.team-goals > span),
     #appPushPanel .ios-group,#appPushPanel .app-push-preview{
       border-radius:var(--ui-radius-card);box-shadow:var(--ui-card-shadow)
     }
@@ -3764,10 +3731,7 @@
     .team-goals strong{color:var(--ink)}
     .team-record:not(.team-goals)>span{font-size:.75rem}
     .team-form-pill{border-radius:var(--ui-radius-pill);font-weight:650}
-    .team-schedule-row,.leader-row,#appPushPanel .club-bell{min-height:54px}
-    .team-schedule-row{padding-inline:14px;gap:10px}
-    .team-schedule-opponent strong,.team-schedule-value{font-size:.9375rem}
-    .team-schedule-opponent small{margin-top:3px}
+    .leader-row,#appPushPanel .club-bell{min-height:54px}
     .match-page .lineup-number:not(:empty){
       font-size:.8rem;flex:none;
       min-width:25px;padding:4px 3px;text-align:center;border-radius:8px;
@@ -3803,7 +3767,7 @@
     .detail-tabs.ui-segments .detail-tab{width:100%;min-width:0;line-height:1.2}
     .match-page-scroll{container-type:size}
     .match-page .match-details{min-height:100cqh}
-    .comparison{padding:0 12px}
+    .comparison{padding:0 var(--mini-inset)}
     .comparison section{padding-block:15px}
     .comparison section+section,.match-stats+.comparison,.detail-message+.comparison{border-top:1px solid var(--line)}
     .comparison h3{margin:0 0 8px;font-size:1rem;font-weight:700;letter-spacing:-.02em}
@@ -3818,17 +3782,26 @@
     .comparison details[open] i{transform:rotate(180deg)}
     .recent-results{gap:4px}
     .recent-results .team-form-pill{width:clamp(20px,6.6vw,27px);height:clamp(20px,6.6vw,27px);font-size:.75rem}
-    .history-game{
-      display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
-      gap:6px;padding:10px 6px;min-height:82px;margin-top:10px;border:var(--ui-border);
-      border-radius:var(--ui-radius-card);box-shadow:var(--ui-card-shadow);text-align:center
-    }
-    .history-game span{display:grid;justify-items:center;gap:5px;font-size:.815rem;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
-    .history-game img{width:30px;height:30px;object-fit:contain}
-    .history-game strong{font-size:1.36rem;font-weight:750;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
     @media(max-width:360px){
-      .comparison{padding-inline:10px}
       .comparison summary{font-size:.8125rem;gap:5px}
       .recent-results{gap:3px}
-      .history-game span{font-size:.76rem}
     }
+
+    /* Risultati e calendario in entrambi i pannelli */
+    :root{--mini-inset:clamp(10px,3vw,12px)}
+    .team-schedule{margin-inline:calc(var(--mini-inset) + 1px)}
+    .mini-match{
+      display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;justify-items:center;
+      width:100%;height:60px;margin:10px 0 0;padding:0 6px;
+      border:var(--ui-border);border-radius:16px;box-shadow:var(--ui-card-shadow);
+      color:var(--ink);font:inherit;text-align:center
+    }
+    button.mini-match{cursor:pointer;appearance:none;-webkit-tap-highlight-color:transparent}
+    button.mini-match:active{opacity:.72}
+    .mini-crest{display:grid;place-items:center;width:38px;height:38px;font-size:.78rem;font-weight:700}
+    .mini-crest img{display:none;width:38px;height:38px;object-fit:contain}
+    .mini-crest img.ready{display:block}
+    .mini-crest img.ready+span{display:none}
+    .mini-center{display:grid;gap:2px;line-height:1.1;font-variant-numeric:tabular-nums}
+    .mini-center strong{font-size:24px;font-weight:750;letter-spacing:-.04em}
+    .mini-center small{white-space:nowrap;color:var(--muted);font-size:.72rem;font-weight:600}

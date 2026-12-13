@@ -2795,6 +2795,7 @@
       home:{
         id:home?.id,
         name:teamName(home),
+        code:home?.team?.abbreviation,
         logo:teamLogo(home),
         score:competitorScoreNumber(home,null),
         color:teamPrimaryColor(home)
@@ -2802,6 +2803,7 @@
       away:{
         id:away?.id,
         name:teamName(away),
+        code:away?.team?.abbreviation,
         logo:teamLogo(away),
         score:competitorScoreNumber(away,null),
         color:teamPrimaryColor(away)
@@ -3203,12 +3205,37 @@
     </div>`;
   }
 
-  function historyCard(home,away,game){
-    const tint = game.h===game.a ? "neutral" : game.h>game.a ? "home" : "away";
-    const club = team=>`<span>${team.logo ? `<img class="club-crest" src="${esc(team.logo)}" alt="" loading="lazy">` : ""}${esc(team.name)}</span>`;
-    return `<div class="history-game match-tint result-${tint}">
-      ${club(home)}<strong>${game.h}–${game.a}</strong>${club(away)}
-    </div>`;
+  function miniCrest(team){
+    const code = team.code || team.name.replace(/^(AC|FC|AS|SS|US|SSC)\s+/i,"")
+      .replace(/[^\p{L}\d]/gu,"").slice(0,3).toUpperCase();
+    const logo = team.logo || (/^\d+$/.test(team.id) ?
+      `https://a.espncdn.com/i/teamlogos/soccer/500/${team.id}.png` : "");
+    return `<span class="mini-crest" aria-hidden="true">
+      ${logo ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(logo)}" alt="" width="38" height="38">` : ""}
+      <span>${esc(code || "—")}</span></span>`;
+  }
+
+  // Keep the club code visible until a usable image loads, including dark-mode retries.
+  for(const type of ["load","error"]){
+    document.addEventListener(type,event=>{
+      const img = event.target;
+      if(img.matches?.(".mini-crest img")) img.classList.toggle("ready",type==="load" && img.naturalWidth>0);
+    },true);
+  }
+
+  function miniMatch(home,away,{h,a,fixtureId,date:fixtureDate="",kickoff=""}){
+    const upcoming = Boolean(kickoff);
+    const date = upcoming ? fixtureDate : "";
+    const tint = matchAppearance({status:upcoming?"pre":"done",home:{score:h},away:{score:a}});
+    const value = upcoming ? kickoff : h==null || a==null ? "—" : `${h}–${a}`;
+    const tag = fixtureId==null ? "div" : "button";
+    const attrs = fixtureId==null ? 'role="img"' : `type="button" data-team-fixture="${esc(fixtureId)}"`;
+    const label = `${home.name} – ${away.name}, ${value}${date ? ", "+date : ""}`;
+    return `<${tag} class="mini-match match-tint ${tint}" ${attrs} aria-label="${esc(label)}">
+      ${miniCrest(home)}
+      <span class="mini-center"><strong>${esc(value)}</strong>${date ? `<small>${esc(date)}</small>` : ""}</span>
+      ${miniCrest(away)}
+    </${tag}>`;
   }
 
   function comparisonHtml(m){
@@ -3222,13 +3249,13 @@
         ${games.map(g=>`<span class="team-form-pill ${({V:"win",N:"draw",P:"loss"})[g.outcome]}">${g.outcome}</span>`).join("")}
         </span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
         ${games.map(g=>{
-          const rival = {name:g.opponent,logo:g.logo};
-          return g.home ? historyCard(team,rival,g) : historyCard(rival,team,g);
+          const rival = {id:g.opponentId,name:g.opponent,logo:g.logo,code:g.code};
+          return g.home ? miniMatch(team,rival,g) : miniMatch(rival,team,g);
         }).join("")}
       </details>`;
     }).join("");
     const byId = id=>teams[data.ids.indexOf(id)];
-    const meetings = data.meetings.map(g=>historyCard(byId(g.home),byId(g.away),g)).join("");
+    const meetings = data.meetings.map(g=>miniMatch(byId(g.home),byId(g.away),g)).join("");
     return `<div class="comparison">
       <section><h3>Ultime 5 partite</h3><p class="comparison-note">Dalla più recente · Tutte le competizioni</p>${form}</section>
       <section><h3>Precedenti</h3>${meetings || '<p class="comparison-note">Nessun precedente disponibile.</p>'}</section>
@@ -4672,11 +4699,7 @@
       state,
       result,
       mineScore,
-      opponentScore,
-      opponentName:teamName(opponent),
-      opponentLogo:teamLogo(opponent) || (/^\d+$/.test(teamCompetitorId(opponent))
-        ? `https://a.espncdn.com/i/teamlogos/soccer/500/${teamCompetitorId(opponent)}.png` : ""),
-      venue:mine?.homeAway === "home" ? "Casa" : "Trasferta"
+      opponentScore
     };
   }
 
@@ -4733,20 +4756,17 @@
 
   function teamScheduleHtml(matches,upcoming){
     if(!matches.length) return '<div class="team-form-empty">Nessuna partita disponibile.</div>';
+    const club = c=>({id:teamCompetitorId(c),name:teamName(c),code:c.team?.abbreviation,logo:teamLogo(c)});
     return `<div class="team-schedule">${matches.map(item=>{
-      const parsed = item.ev.date && Number.isFinite(Date.parse(item.ev.date));
-      const date = parsed ? teamFixtureDate(item.ev.date) : "Data da definire";
-      const knownTime = parsed && item.ev.competitions?.[0]?.timeValid !== false;
-      const score = item.mineScore == null || item.opponentScore == null
-        ? "—" : `${item.mineScore}–${item.opponentScore}`;
-      const value = upcoming ? (knownTime ? timeLabel(item.ev.date) : "TBD") : score;
-      const resultClass = {V:"win",P:"loss",N:"draw"}[item.result] || "";
-      return `<button class="team-schedule-row ${resultClass}" type="button" data-team-fixture="${esc(item.ev.id)}">
-        ${item.opponentLogo ? `<img class="${clubCrestClass(item.opponentName).trim()}" src="${esc(item.opponentLogo)}" alt="" width="26" height="26" loading="eager">` : "<span></span>"}
-        <span class="team-schedule-opponent"><strong>${esc(item.opponentName)}</strong><small>${esc(date)} · ${esc(item.venue)}</small></span>
-        <span class="team-schedule-value">${esc(value)}</span>
-        <i class="ph ph-caret-right" aria-hidden="true"></i>
-      </button>`;
+      const {ev,mine,opponent,mineScore,opponentScore} = item;
+      const atHome = mine.homeAway==="home" || opponent.homeAway==="away";
+      const parsed = Number.isFinite(Date.parse(ev.date));
+      const knownTime = parsed && ev.competitions?.[0]?.timeValid !== false;
+      return miniMatch(club(atHome ? mine : opponent),club(atHome ? opponent : mine),{
+        fixtureId:ev.id,h:atHome ? mineScore : opponentScore,a:atHome ? opponentScore : mineScore,
+        date:upcoming ? (parsed ? teamFixtureDate(ev.date) : "Da definire") : "",
+        kickoff:upcoming ? (knownTime ? timeLabel(ev.date) : "TBD") : ""
+      });
     }).join("")}</div>`;
   }
 

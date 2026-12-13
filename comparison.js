@@ -41,6 +41,7 @@ const MatchComparison = (() => {
         const outcome = {W:"V",D:"N",L:"P"}[event.gameResult] ||
           (h===a ? "N" : (h>a)===home ? "V" : "P");
         games.set(event.id || event.gameDate,{date:event.gameDate || event.date,outcome,h,a,home,
+          opponentId:event.opponent?.id,code:event.opponent?.abbreviation,
           logo:event.opponent?.logo || event.opponent?.logos?.[0]?.href,
           opponent:event.opponent?.shortDisplayName || event.opponent?.displayName || "—"});
       }
