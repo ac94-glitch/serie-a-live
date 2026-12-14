@@ -3350,10 +3350,9 @@
     return `<div class="match-page-summary match-tint ${appearance}">
       <div class="match-page-team">
         ${m.home.logo
-          ? `<img class="${clubCrestClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="" loading="eager">`
-          : ""
+          ? `<img class="${clubCrestClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="${esc(m.home.name)}" loading="eager">`
+          : `<span class="match-page-team-only">${esc(m.home.name)}</span>`
         }
-        <div class="match-page-team-name">${esc(m.home.name)}</div>
       </div>
 
       <div class="match-page-scorebox">
@@ -3365,10 +3364,9 @@
 
       <div class="match-page-team">
         ${m.away.logo
-          ? `<img class="${clubCrestClass(m.away.name,m.away.id).trim()}" src="${esc(m.away.logo)}" alt="" loading="eager">`
-          : ""
+          ? `<img class="${clubCrestClass(m.away.name,m.away.id).trim()}" src="${esc(m.away.logo)}" alt="${esc(m.away.name)}" loading="eager">`
+          : `<span class="match-page-team-only">${esc(m.away.name)}</span>`
         }
-        <div class="match-page-team-name">${esc(m.away.name)}</div>
       </div>
     </div>`;
   }
@@ -3605,7 +3603,7 @@
     </div>`;
   }
 
-  function matchTeamHtml(team,side,{interactive=true}={}){
+  function matchTeamHtml(team,side,{interactive=true,showName=true}={}){
     const crest = team.logo
       ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
       : esc(String(team.name || "—").charAt(0));
@@ -3614,7 +3612,7 @@
         data-team-id="${esc(team.id)}" data-team-name="${esc(team.name)}"
         data-team-logo="${esc(team.logo || "")}" aria-label="Apri scheda ${esc(team.name)}">${logo}</button>` : logo;
     return `<div class="team team-${side}">${control}
-      <span class="team-name">${esc(team.name)}</span></div>`;
+      ${showName ? `<span class="team-name">${esc(team.name)}</span>` : ""}</div>`;
   }
 
   function matchHtml(m){
@@ -3651,13 +3649,13 @@
     return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}${compact ? " compact" : ""}" data-match-id="${esc(id)}">
       ${pushDot}
       <div class="match-main">
-        ${matchTeamHtml(m.home,"home",{interactive:!dayLeague})}
+        ${matchTeamHtml(m.home,"home",{interactive:!dayLeague,showName:false})}
         <div class="scorebox">
           ${liveClock}
           ${scoreCenter}
           ${subline}
         </div>
-        ${matchTeamHtml(m.away,"away",{interactive:!dayLeague})}
+        ${matchTeamHtml(m.away,"away",{interactive:!dayLeague,showName:false})}
       </div>
       <button class="open-match" type="button" data-match-open="${esc(id)}"
         aria-label="Apri dettagli ${esc(m.home.name)} – ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}"></button>

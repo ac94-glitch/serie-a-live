@@ -1490,22 +1490,19 @@
     }
 
     .match-page-team img{
-      width:50px;
-      height:50px;
+      width:clamp(64px,18vw,84px);
+      height:clamp(64px,18vw,84px);
       object-fit:contain;
       display:block;
       filter:drop-shadow(0 2px 6px rgba(16,24,40,.08));
     }
 
-    .match-page-team-name{
+    .match-page-team-only{
       font-size:13px;
       line-height:1.15;
       font-weight:800;
       letter-spacing:-.01em;
-      white-space:nowrap;
-      overflow:hidden;
-      text-overflow:ellipsis;
-      max-width:100%;
+      text-align:center;
     }
 
     .match-page-scorebox{
@@ -2304,7 +2301,6 @@
 
 
     .match-page-toolbar-title{font-size:12px}
-    .match-page-team-name{font-size:15px}
     .match-page-status{font-size:12px}
     .match-page-loading{font-size:15px}
 
@@ -2978,7 +2974,6 @@
       border-radius: var(--ui-radius-card);
     }
 
-    .match-page-team-name { font-weight: 700; }
     .match-page-score { font-weight: 750; }
 
     .match-page .match-details {
@@ -3263,13 +3258,6 @@
       box-shadow: var(--ui-card-shadow);
     }
 
-    .match-page-team-name {
-      font-size: clamp(13px, 3.8vw, 15px);
-      white-space: normal;
-      overflow-wrap: anywhere;
-      line-height: 1.18;
-    }
-
     .match-page-scorebox { align-self: center; }
     .match-page-score { font-size: clamp(26px, 8.15vw, 36px); letter-spacing: -.045em; }
 
@@ -3371,10 +3359,13 @@
       background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;
     }
     .match-card .match-main,.match-card.compact .match-main{
-      min-height:calc(68px + 2.5rem);padding-block:8px;
+      min-height:88px;padding-block:12px;
     }
     .match-card .team,.match-card.compact .team{gap:4px;align-self:center;justify-content:center}
-    .match-card .team-crest,.match-card.compact .team-crest{width:44px;height:44px}
+    .match-card .team-crest,.match-card.compact .team-crest{
+      width:clamp(52px,15vw,64px);height:clamp(52px,15vw,64px);
+    }
+    .match-card .team button.team-open{min-width:0;min-height:0;width:100%}
     .match-card .match-competition{
       justify-content:center;gap:4px;margin-top:3px;font-weight:650;
       font-size:clamp(.625rem,2.85vw,.75rem);line-height:1.2;
