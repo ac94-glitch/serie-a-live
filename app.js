@@ -97,7 +97,6 @@
   let matchPageSource = "matches";
   let matchPageModel = null;
   let matchPageTimelineMode = null;
-  let matchPageOpener = null;
   let teamSheetOpener = null;
 
   const expandedMatchDetails = new Set();
@@ -3444,10 +3443,10 @@
     return matchModel(ev);
   }
 
-  // The page behind an open panel must not take focus or clicks. The browser
-  // keeps Tab inside the visible part, so no key trap is needed.
+  // Dettagli partita è un <dialog> modale: il browser tiene già il focus e i
+  // clic dentro. Resta da bloccare la pagina dietro la scheda squadra.
   function syncModals(){
-    const open = !matchPage.hidden || !teamSheetBackdrop.hidden;
+    const open = !teamSheetBackdrop.hidden;
 
     for(const element of [
       document.querySelector(".top"),
@@ -3488,28 +3487,21 @@
   }
 
   function closeMatchPage(){
+    if(!matchPage.open) return;
+
+    matchPage.close();
+
     matchPageRequestToken++;
     matchPageOpenId = "";
     matchPageSource = "matches";
     matchPageModel = null;
 
-    if(matchPage){
-      matchPage.hidden = true;
-    }
-
     unlockMatchPageScroll();
-    syncModals();
-
-    const opener = matchPageOpener;
-    matchPageOpener = null;
-    focusOpener(opener);
   }
 
   async function openMatchPage(id,source="matches"){
     const ev = findMatchEventById(id,source);
     if(!ev) return;
-
-    matchPageOpener = document.activeElement;
 
     const token = ++matchPageRequestToken;
     matchPageOpenId = String(id);
@@ -3522,11 +3514,12 @@
     matchPageModel = basicModel;
     renderMatchPageModel(basicModel,{loading:true});
 
-    lockMatchPageScroll();
-    matchPage.hidden = false;
-    syncModals();
+    if(!matchPage.open){
+      lockMatchPageScroll();
+      matchPage.showModal();
+    }
+
     matchPageScroll.scrollTop = 0;
-    matchPageClose?.focus({preventScroll:true});
 
     try{
       const model = await fullMatchModel(ev);
@@ -3553,7 +3546,7 @@
   }
 
   async function refreshOpenMatchPage(){
-    if(!matchPageOpenId || matchPage?.hidden) return;
+    if(!matchPageOpenId || !matchPage?.open) return;
 
     const id = String(matchPageOpenId);
     const token = matchPageRequestToken;
@@ -3568,7 +3561,7 @@
     try{
       const model = await fullMatchModel(ev);
 
-      if(refresh !== matchPageRefreshToken || token !== matchPageRequestToken || matchPageOpenId !== id || matchPage?.hidden) return;
+      if(refresh !== matchPageRefreshToken || token !== matchPageRequestToken || matchPageOpenId !== id || !matchPage?.open) return;
 
       matchPageModel = model;
       const scrollTop = matchPageScroll.scrollTop;
@@ -3580,13 +3573,9 @@
   }
 
   function setupMatchPage(){
+    // Escape, focus, Tab e ritorno del focus li gestisce il browser.
     matchPageClose?.addEventListener("click",closeMatchPage);
-
-    document.addEventListener("keydown",event=>{
-      if(event.key === "Escape" && !matchPage.hidden){
-        closeMatchPage();
-      }
-    });
+    matchPage.addEventListener("cancel",closeMatchPage);
   }
 
   function detailTabsHtml(m,timeline,activeDetailTab){

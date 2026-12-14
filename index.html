@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.15.4">
+  <meta name="app-version" content="3.15.5">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=3153">
+  <link rel="stylesheet" href="style.css?v=3155">
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -86,13 +86,10 @@
   </main>
 
 
-  <div
+  <dialog
     class="match-page"
     id="matchPage"
-    role="dialog"
-    aria-modal="true"
     aria-labelledby="matchPageTitle"
-    hidden
   >
     <section class="match-page-shell">
       <div class="match-page-toolbar">
@@ -109,6 +106,7 @@
           id="matchPageClose"
           type="button"
           aria-label="Chiudi dettagli partita"
+          autofocus
         >
           <i class="ph ph-x" aria-hidden="true"></i>
         </button>
@@ -118,7 +116,7 @@
         <div id="matchPageContent"></div>
       </div>
     </section>
-  </div>
+  </dialog>
 
 
     <dialog class="team-sheet app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading">
@@ -230,6 +228,6 @@
 
 <script src="push.js?v=19"></script>
 <script src="comparison.js?v=3153"></script>
-<script src="app.js?v=3154"></script>
+<script src="app.js?v=3155"></script>
 </body>
 </html>
