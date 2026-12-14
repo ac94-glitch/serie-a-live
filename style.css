@@ -1274,17 +1274,30 @@
       position:fixed;
       inset:0;
       z-index:95;
+      box-sizing:border-box;
       display:flex;
       align-items:flex-end;
       justify-content:center;
+      width:100%;
+      max-width:100%;
+      height:100%;
+      max-height:100%;
+      margin:0;
       padding:0;
+      border:0;
+      overflow:hidden;
+      background:transparent;
+      color:var(--ink);
+    }
+
+    .match-page:not([open]){
+      display:none;
+    }
+
+    .match-page::backdrop{
       background:rgba(16,24,40,.28);
       backdrop-filter:blur(4px);
       -webkit-backdrop-filter:blur(4px);
-    }
-
-    .match-page[hidden]{
-      display:none;
     }
 
     .match-page-shell{
@@ -1564,7 +1577,7 @@
       font-weight:700;
     }
 
-    html.theme-dark .match-page{
+    html.theme-dark .match-page::backdrop{
       background:rgba(7,10,14,.42);
     }
 
@@ -2908,14 +2921,14 @@
       --sheet-padding-right: max(var(--app-gutter, 18px), env(safe-area-inset-right));
     }
 
-    .match-page,
+    .match-page::backdrop,
     .team-sheet-backdrop {
       background: rgba(0, 0, 0, .28);
       -webkit-backdrop-filter: blur(6px);
       backdrop-filter: blur(6px);
     }
 
-    html.theme-dark .match-page,
+    html.theme-dark .match-page::backdrop,
     html.theme-dark .team-sheet-backdrop { background: rgba(0, 0, 0, .48); }
 
     .match-page-shell,
