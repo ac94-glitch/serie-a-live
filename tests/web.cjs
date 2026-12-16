@@ -62,7 +62,7 @@ async function run(){
     await page.waitForSelector(".today-notice");
     assert.equal(await score.count(),1);
     assert.deepEqual(await page.locator(".fixture-group h2").allTextContents(),["Bundesliga","Serie A"]);
-    assert.deepEqual(await page.locator(".fixture-row .ko").allTextContents(),["19:00","22:00"]);
+    assert.deepEqual(await page.locator(".fixture-group .match-card .ko").allTextContents(),["19:00","22:00"]);
     assert.equal(await page.locator(".fixture-group header small").first().textContent(),"14ª giornata");
     await page.setViewportSize({width:320,height:780});
     await page.tap("#themeBtn");
@@ -71,6 +71,13 @@ async function run(){
       h.lastElementChild.getBoundingClientRect().left-h.firstElementChild.getBoundingClientRect().right<16));
     await page.tap("#themeBtn");
     await page.setViewportSize({width:390,height:844});
+    const nested = page.locator(".fixture-group").first().locator(".match-card");
+    assert.equal(await nested.count(),2);
+    assert(await nested.evaluateAll(cards=>cards.every(card=>{
+      const css = getComputedStyle(card);
+      return css.backgroundImage.includes("gradient") && parseFloat(css.borderRadius)>0 &&
+        card.querySelectorAll(".team-crest").length===2 && card.querySelector(".scorebox .ko");
+    })));
     await page.selectOption("#todayLeagueFilter","ita.1");
     assert.deepEqual(await page.locator(".fixture-group h2").allTextContents(),["Serie A"]);
     await context.setOffline(true);

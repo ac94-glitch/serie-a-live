@@ -3625,28 +3625,49 @@
   }
 
   function matchHtml(m){
-    const league = COMPETITIONS[m.todayLeague];
-    const live = !m.fixtureNote && m.status === "live";
-    const scheduled = !m.fixtureNote && m.status === "pre";
-    const value = m.fixtureNote || (scheduled ? m.kickoff || "TBD" : matchScoreText(m));
-    const clock = live ? m.statusText : "";
-    const indicator = live || scheduled
-      ? `<span class="match-push-dot" role="img" hidden data-league="${esc(m.todayLeague || leagueId)}"
+    const dayLeague = COMPETITIONS[m.todayLeague];
+    const appearance = dayLeague && m.fixtureNote ? "today-variation" : matchAppearance(m);
+    const scheduled = appearance === "is-scheduled";
+    const finished = m.status === "done" && !m.fixtureNote;
+    const compact = scheduled || finished;
+    const hasKickoff = scheduled && m.kickoff;
+    const matchDate = !dayLeague && compact && Number.isFinite(Date.parse(m.date))
+      ? shortMatchDateLabel(m.date) : "";
+    const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
+      ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : `<div class="ko" title="Orario da definire">TBD</div>`
+      : `<div class="score">${esc(matchScoreText(m))}</div>`;
+    const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
+    const statusClass = m.fixtureNote ? "" : m.status;
+    const dateLine = matchDate ? `<span class="match-kickoff-date">${esc(matchDate)}</span>` : "";
+    let subline = scheduled
+      ? dateLine
+      : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
+    const liveClock = dayLeague && !m.fixtureNote && m.status === "live"
+      ? `<span class="match-kickoff-date live-clock">${esc(statusText)}</span>` : "";
+    if(dayLeague){
+      const label = {"uefa.champions":"UCL","uefa.europa":"UEL","eng.1":"Premier"}[m.todayLeague] || dayLeague.name;
+      subline = `<span class="match-competition" title="${esc(dayLeague.name)}">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(label)}</span></span>`;
+      if(m.fixtureNote) subline = `<span class="match-kickoff-date">${esc(statusText)}</span>` + subline;
+    }
+    const id = String(m.id);
+    const pushDot = !m.fixtureNote && (m.status === "live" || m.status === "pre")
+      ? `<span class="match-push-dot" role="img" hidden
+          data-league="${esc(m.todayLeague || leagueId)}"
           data-home="${esc(m.home.id ?? "")}" data-away="${esc(m.away.id ?? "")}"></span>` : "";
-    const label = [m.home.name,m.away.name,value,clock,league?.name].filter(Boolean).join(", ");
-    return `<article class="match match-card fixture-row ${live ? "live" : ""}" data-match-id="${esc(m.id)}">
-      <div class="fixture-time">
-        <span class="${m.fixtureNote ? "fixture-note" : scheduled ? "ko" : "score"}">${esc(value)}</span>
-        ${clock ? `<small>${esc(clock)}</small>` : ""}
+
+    return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}${compact ? " compact" : ""}" data-match-id="${esc(id)}">
+      ${pushDot}
+      <div class="match-main">
+        ${matchTeamHtml(m.home,"home",{interactive:!dayLeague,showName:false})}
+        <div class="scorebox">
+          ${liveClock}
+          ${scoreCenter}
+          ${subline}
+        </div>
+        ${matchTeamHtml(m.away,"away",{interactive:!dayLeague,showName:false})}
       </div>
-      <div class="fixture-teams">
-        ${matchTeamHtml(m.home,"home",{interactive:!league})}
-        ${matchTeamHtml(m.away,"away",{interactive:!league})}
-      </div>
-      ${indicator}
-      <button class="open-match" type="button" data-match-open="${esc(m.id)}" aria-label="Apri dettagli ${esc(label)}">
-        <span aria-hidden="true">···</span>
-      </button>
+      <button class="open-match" type="button" data-match-open="${esc(id)}"
+        aria-label="Apri dettagli ${esc(m.home.name)} – ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}"></button>
     </article>`;
   }
 
@@ -3730,7 +3751,6 @@
       const enabled = matchAlertsEnabled(id,league,home,away);
       const label = enabled ? "Notifiche attive" : "Notifiche disattivate";
       dot.dataset.enabled = String(enabled);
-      dot.className = "match-push-dot ph " + (enabled ? "ph-bell-ringing" : "ph-bell-slash");
       dot.title = label;
       dot.setAttribute("aria-label",label);
     });
