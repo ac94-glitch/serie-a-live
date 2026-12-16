@@ -3212,7 +3212,7 @@
     const logo = team.logo || (/^\d+$/.test(team.id) ?
       `https://a.espncdn.com/i/teamlogos/soccer/500/${team.id}.png` : "");
     return `<span class="mini-crest" aria-hidden="true">
-      ${logo ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(logo)}" alt="" width="38" height="38">` : ""}
+      ${logo ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(logo)}" alt="" width="46" height="46">` : ""}
       <span>${esc(code || "—")}</span></span>`;
   }
 
@@ -3226,7 +3226,11 @@
 
   function miniMatch(home,away,{h,a,fixtureId,date:fixtureDate="",kickoff=""}){
     const upcoming = Boolean(kickoff);
-    const date = upcoming ? fixtureDate : "";
+    const date = Number.isFinite(Date.parse(fixtureDate))
+      ? upcoming ? shortMatchDateLabel(fixtureDate) : new Date(fixtureDate).toLocaleDateString("it-IT",{
+          day:"numeric",month:"short",year:"numeric",timeZone:"Europe/Rome"
+        })
+      : upcoming ? "Da definire" : "Data n.d.";
     const tint = matchAppearance({status:upcoming?"pre":"done",home:{score:h},away:{score:a}});
     const value = upcoming ? kickoff : h==null || a==null ? "—" : `${h}–${a}`;
     const tag = fixtureId==null ? "div" : "button";
@@ -4757,16 +4761,6 @@
     </div>`;
   }
 
-  function teamFixtureDate(iso){
-    const d = new Date(iso);
-    return d.toLocaleDateString("it-IT",{
-      weekday:"short",
-      day:"numeric",
-      month:"short",
-      timeZone:"Europe/Rome"
-    });
-  }
-
   function teamScheduleHtml(matches,upcoming){
     if(!matches.length) return '<div class="team-form-empty">Nessuna partita disponibile.</div>';
     const club = c=>({id:teamCompetitorId(c),name:teamName(c),code:c.team?.abbreviation,logo:teamLogo(c)});
@@ -4777,7 +4771,7 @@
       const knownTime = parsed && ev.competitions?.[0]?.timeValid !== false;
       return miniMatch(club(atHome ? mine : opponent),club(atHome ? opponent : mine),{
         fixtureId:ev.id,h:atHome ? mineScore : opponentScore,a:atHome ? opponentScore : mineScore,
-        date:upcoming ? (parsed ? teamFixtureDate(ev.date) : "Da definire") : "",
+        date:ev.date || ev.competitions?.[0]?.date,
         kickoff:upcoming ? (knownTime ? timeLabel(ev.date) : "TBD") : ""
       });
     }).join("")}</div>`;

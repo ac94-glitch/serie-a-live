@@ -13,7 +13,7 @@ const MatchComparison = (() => {
     const h = score(home?.score), a = score(away?.score);
     if(!(status.completed || status.state==="post" || event.status==="post") ||
         /CANCEL|POSTPON|ABANDON/.test(status.name) || h===null || a===null) return null;
-    return {date:event.date, home:String(home.team?.id ?? home.id),away:String(away.team?.id ?? away.id),h,a};
+    return {date:event.date || event.gameDate, home:String(home.team?.id ?? home.id),away:String(away.team?.id ?? away.id),h,a};
   }
 
   function history(summary,match,ids){
@@ -26,7 +26,7 @@ const MatchComparison = (() => {
         if(!prior(event)) continue;
         const game = result(event);
         if(game && ids.includes(game.home) && ids.includes(game.away) && game.home!==game.away)
-          meetings.set(event.id || event.date,game);
+          meetings.set(event.id || game.date,game);
       }
     }
     const form = ids.map(id=>{

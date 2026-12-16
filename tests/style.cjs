@@ -6,11 +6,11 @@ const { chromium } = require("playwright");
   try {
     const page = await browser.newPage();
     await page.setContent(`
-      <article class="match match-card match-tint"><div class="match-main"><div></div>
+      <article class="match match-card match-tint"><div class="match-main"><div class="team"><span class="team-crest"><img></span></div>
         <div class="scorebox"><div class="score">2–1</div><span class="status">90′</span></div></div></article>
-      <div class="match-page-summary match-tint"><div></div><div class="match-page-scorebox">
+      <div class="match-page-summary match-tint"><div class="match-page-team"><img></div><div class="match-page-scorebox">
         <div class="match-page-score">2–1</div><span class="match-page-status">90′</span></div></div>
-      <button class="mini-match match-tint"><span class="mini-center"><strong>2–1</strong></span></button>
+      <button class="mini-match match-tint"><span class="mini-crest"><img class="ready"></span><span class="mini-center"><strong>2–1</strong></span></button>
       <div class="team-form"><span class="team-form-pill win">V</span></div>
       <div class="comparison"><details class="form-details"><summary><span>Borussia Mönchengladbach</span>
         <span class="recent-results">${'<span class="team-form-pill win">V</span>'.repeat(5)}</span><i>⌄</i>
@@ -27,6 +27,7 @@ const { chromium } = require("playwright");
           for(const row of rows.slice(1)) assert.deepEqual(row,rows[0]);
         };
         const type = ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing"];
+        await compare(".team-crest img,.match-page-team img,.mini-crest img",["width","height","objectFit"]);
         await compare(".score,.match-page-score,.mini-center strong",type);
         await compare(".team-form-pill",[...type,"width","height","borderRadius","backgroundColor"]);
         for(const state of ["is-live","result-home","result-away","result-neutral","is-scheduled"]){

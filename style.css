@@ -3232,8 +3232,8 @@
 
     .match-page-summary {
       grid-template-columns: minmax(0, 1fr) clamp(80px, 23vw, 104px) minmax(0, 1fr);
-      align-items:center;gap:4px;min-height:88px;
-      padding:12px 8px;
+      align-items:center;gap:4px;min-height:var(--match-height);
+      padding:8px;
       background: var(--card);
       box-shadow: var(--ui-card-shadow);
     }
@@ -3279,7 +3279,8 @@
 
     /* Risultati e profilo squadra */
     :root{
-      --match-crest:clamp(52px,15vw,64px);
+      --match-crest:clamp(42px,11.5vw,46px);
+      --match-height:76px;
       --match-number:clamp(1.5rem,7.3vw,2rem);
       --form-size:clamp(21px,6.6vw,27px);
       --result-win:#dff4e8;
@@ -3345,9 +3346,9 @@
       background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;
     }
     .match-card .match-main,.match-card.compact .match-main{
-      min-height:88px;padding-block:12px;
+      min-height:var(--match-height);padding-block:8px;
     }
-    .match-card .team,.match-card.compact .team{gap:4px;align-self:center;justify-content:center}
+    .match-card .team,.match-card.compact .team{min-height:var(--match-crest);gap:4px;align-self:center;justify-content:center}
     .match-card .team-crest,.match-card.compact .team-crest{
       width:var(--match-crest);height:var(--match-crest);
     }
@@ -3785,16 +3786,16 @@
     .team-schedule{margin-inline:calc(var(--mini-inset) + 1px)}
     .mini-match{
       display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;justify-items:center;
-      width:100%;height:60px;margin:10px 0 0;padding:0 6px;
+      width:100%;min-height:var(--match-height);margin:10px 0 0;padding:0 6px;
       border:var(--ui-border);border-radius:var(--ui-radius-card);box-shadow:var(--ui-card-shadow);
       color:var(--ink);font:inherit;text-align:center
     }
     button.mini-match{cursor:pointer;appearance:none;-webkit-tap-highlight-color:transparent}
     button.mini-match:active{opacity:.72}
-    .mini-crest{display:grid;place-items:center;width:38px;height:38px;font-size:.78rem;font-weight:700}
-    .mini-crest img{display:none;width:38px;height:38px;object-fit:contain}
+    .mini-crest{display:grid;place-items:center;width:var(--match-crest);height:var(--match-crest);font-size:.78rem;font-weight:700}
+    .mini-crest img{display:none;width:var(--match-crest);height:var(--match-crest);object-fit:contain}
     .mini-crest img.ready{display:block}
     .mini-crest img.ready+span{display:none}
     .mini-center{display:grid;gap:2px;line-height:1.1;font-variant-numeric:tabular-nums}
 
-    .mini-center small{white-space:nowrap;color:var(--muted);font-size:.72rem;font-weight:600}
+    .mini-center small{white-space:nowrap;color:var(--muted);font-size:.75rem;font-weight:650;line-height:1.2}
