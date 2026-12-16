@@ -49,7 +49,7 @@ async function run(){
       const day = url.searchParams.get("dates");
       const events = url.pathname.includes("ita.1") && (!day || day==="20261212") ? [match] : [];
       if(day==="202612" && url.pathname.includes("ger.1")){
-        const details = Array.from({length:12},(_,i)=>({scoringPlay:true,team:{id:"1"},
+        const details = Array.from({length:23},(_,i)=>({scoringPlay:true,team:{id:"1"},
           athletesInvolved:[{id:String(i+1),displayName:"Giocatore "+i}]}));
         events.push({...match,competitions:[{competitors,details}]});
       }
@@ -64,6 +64,7 @@ async function run(){
     const score = page.locator(".match-card .score");
     assert.equal(await score.textContent(),"1–0");
     assert.match(await page.locator(".fixture-group h2").textContent(),/12 dicembre/);
+    assert.equal(await page.locator(".fixture-group header small,.match-kickoff-date").count(),0);
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
     await page.click('[data-tab="today"]');
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
@@ -93,12 +94,18 @@ async function run(){
     await standings.scrollIntoViewIfNeeded();
     const scroll = await page.evaluate(()=>scrollY);
     await standings.click();
-    await page.waitForSelector("#quickStats[open] tbody");
-    assert.equal(await page.locator("#quickTitle").textContent(),"Bundesliga");
-    assert.equal(await page.locator("#quickBody tbody td:last-child").textContent(),"27");
-    await page.click('[data-quick-tab="scorers"]');
-    await page.waitForSelector("#quickBody tbody tr:nth-child(10)");
-    assert.equal(await page.locator("#quickBody tbody tr").count(),10);
+    await page.waitForSelector("#quickStats[open] .stand-row");
+    assert.equal(await page.locator("#quickTitle").textContent(),"Classifica · Bundesliga");
+    assert.equal(await page.locator("#quickBody .pts").textContent(),"27");
+    assert.equal(await page.locator("#quickBody .stand-head > div").count(),8);
+    assert.equal(await page.locator("#quickStats .ui-segments").count(),0);
+    assert(await page.locator("#quickStats").evaluate(el=>el.offsetHeight===innerHeight));
+    await page.click("#quickClose");
+    await page.click('[data-quick="scorers"][data-league="ger.1"]');
+    await page.waitForSelector("#quickBody .leader-row");
+    assert.equal(await page.locator("#quickBody .leader-row").count(),20);
+    assert.equal(await page.locator("#quickBody .stand-row").count(),0);
+    assert(await page.locator("#quickStats").evaluate(el=>el.offsetHeight===innerHeight));
     await page.click("#quickClose");
     assert.equal(await page.evaluate(()=>scrollY),scroll);
     assert.equal(page.url(),before);
@@ -133,7 +140,7 @@ async function run(){
     await checkControls();
     await page.tap('[data-tab="today"]');
     await page.locator('[data-quick="standings"]').first().click();
-    await page.waitForSelector("#quickStats[open] tbody");
+    await page.waitForSelector("#quickStats[open] .stand-row");
     await page.keyboard.press("Escape");
     await page.waitForSelector("#quickStats",{state:"hidden"});
     assert(await page.locator('[data-tab="today"].active').count());
