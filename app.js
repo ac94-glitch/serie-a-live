@@ -16,13 +16,18 @@
   };
   const COMPETITION_KEY = "serie-a-live-competition";
   const pageUrl = new URL(window.location.href);
+  const requestedStats = pageUrl.searchParams.get("stats");
+  if(requestedStats){
+    pageUrl.searchParams.delete("stats");
+    history.replaceState(history.state,"",pageUrl);
+  }
   const requestedLeague = pageUrl.searchParams.get("league");
   const isMatchDeepLink = /^\d{1,20}$/.test(pageUrl.searchParams.get("match") || "");
   const defaultLeague = "ita.1";
   let preferredLeague;
   try{
     preferredLeague = localStorage.getItem(COMPETITION_KEY);
-    if(!isMatchDeepLink && Object.hasOwn(COMPETITIONS,requestedLeague)){
+    if(!isMatchDeepLink && !requestedStats && Object.hasOwn(COMPETITIONS,requestedLeague)){
       localStorage.setItem(COMPETITION_KEY,requestedLeague);
     }
   }catch(_){}
@@ -3620,83 +3625,67 @@
   }
 
   function matchHtml(m){
-    const dayLeague = COMPETITIONS[m.todayLeague];
-    const appearance = dayLeague && m.fixtureNote ? "today-variation" : matchAppearance(m);
-    const scheduled = appearance === "is-scheduled";
-    const finished = m.status === "done" && !m.fixtureNote;
-    const compact = scheduled || finished;
-    const hasKickoff = scheduled && m.kickoff;
-    const matchDate = !dayLeague && compact && Number.isFinite(Date.parse(m.date))
-      ? shortMatchDateLabel(m.date) : "";
-    const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
-      ? hasKickoff ? `<time class="ko" datetime="${esc(m.date)}">${esc(m.kickoff)}</time>` : `<div class="ko" title="Orario da definire">TBD</div>`
-      : `<div class="score">${esc(matchScoreText(m))}</div>`;
-    const statusText = m.fixtureNote || (m.status === "pre" && !hasKickoff ? "Orario da definire" : m.statusText);
-    const statusClass = m.fixtureNote ? "" : m.status;
-    const dateLine = matchDate ? `<span class="match-kickoff-date">${esc(matchDate)}</span>` : "";
-    let subline = scheduled
-      ? dateLine
-      : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
-    const liveClock = dayLeague && !m.fixtureNote && m.status === "live"
-      ? `<span class="match-kickoff-date live-clock">${esc(statusText)}</span>` : "";
-    if(dayLeague){
-      const label = {"uefa.champions":"UCL","uefa.europa":"UEL","eng.1":"Premier"}[m.todayLeague] || dayLeague.name;
-      subline = `<span class="match-competition" title="${esc(dayLeague.name)}">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(label)}</span></span>`;
-      if(m.fixtureNote) subline = `<span class="match-kickoff-date">${esc(statusText)}</span>` + subline;
-    }
-    const id = String(m.id);
-    const pushDot = !m.fixtureNote && (m.status === "live" || m.status === "pre")
-      ? `<span class="match-push-dot" role="img" hidden
-          data-league="${esc(m.todayLeague || leagueId)}"
+    const league = COMPETITIONS[m.todayLeague];
+    const live = !m.fixtureNote && m.status === "live";
+    const scheduled = !m.fixtureNote && m.status === "pre";
+    const value = m.fixtureNote || (scheduled ? m.kickoff || "TBD" : matchScoreText(m));
+    const clock = live ? m.statusText : "";
+    const indicator = live || scheduled
+      ? `<span class="match-push-dot" role="img" hidden data-league="${esc(m.todayLeague || leagueId)}"
           data-home="${esc(m.home.id ?? "")}" data-away="${esc(m.away.id ?? "")}"></span>` : "";
-
-    return `<article class="match match-card match-tint ${esc(m.status)} ${appearance}${compact ? " compact" : ""}" data-match-id="${esc(id)}">
-      ${pushDot}
-      <div class="match-main">
-        ${matchTeamHtml(m.home,"home",{interactive:!dayLeague,showName:false})}
-        <div class="scorebox">
-          ${liveClock}
-          ${scoreCenter}
-          ${subline}
-        </div>
-        ${matchTeamHtml(m.away,"away",{interactive:!dayLeague,showName:false})}
+    const label = [m.home.name,m.away.name,value,clock,league?.name].filter(Boolean).join(", ");
+    return `<article class="match match-card fixture-row ${live ? "live" : ""}" data-match-id="${esc(m.id)}">
+      <div class="fixture-time">
+        <span class="${m.fixtureNote ? "fixture-note" : scheduled ? "ko" : "score"}">${esc(value)}</span>
+        ${clock ? `<small>${esc(clock)}</small>` : ""}
       </div>
-      <button class="open-match" type="button" data-match-open="${esc(id)}"
-        aria-label="Apri dettagli ${esc(m.home.name)} – ${esc(m.away.name)}${dayLeague ? `, ${esc(dayLeague.name)}, ${esc(statusText)}` : ""}"></button>
+      <div class="fixture-teams">
+        ${matchTeamHtml(m.home,"home",{interactive:!league})}
+        ${matchTeamHtml(m.away,"away",{interactive:!league})}
+      </div>
+      ${indicator}
+      <button class="open-match" type="button" data-match-open="${esc(m.id)}" aria-label="Apri dettagli ${esc(label)}">
+        <span aria-hidden="true">···</span>
+      </button>
     </article>`;
   }
 
-  function matchDateGroupsHtml(matches){
-    const groups = new Map();
-    for(const match of matches){
-      const day = match.date ? italyCalendarDayKey(match.date) : null;
-      if(!groups.has(day)){
-        groups.set(day,{label:day ? dateLabel(match.date) : "Data da definire",matches:[]});
-      }
-      groups.get(day).matches.push(match);
-    }
-
-    return [...groups.values()].map(({label,matches})=>
-      `<div class="date-label">${esc(label)}</div>${matches.map(matchHtml).join("")}`
-    ).join("");
+  function fixtureGroup(title,icon,rows,footer="",subtitle=""){
+    const count = rows.length === 1 ? "1 partita" : rows.length + " partite";
+    return `<section class="fixture-group">
+      <header>${icon}<div><h2>${esc(title)}</h2><small>${esc(subtitle || count)}</small></div></header>
+      ${rows.map(matchHtml).join("")}${footer}
+    </section>`;
   }
 
-  function matchSectionsHtml(models,{groupChanges=false}={}){
-    const kickoffOrder = match => match.date && Number.isFinite(Date.parse(match.date))
-      ? Date.parse(match.date) : Infinity;
-    models.sort((a,b)=>kickoffOrder(a)-kickoffOrder(b));
-    const sections = [
-      ["In diretta",models.filter(m=>m.status === "live" && !m.fixtureNote)," is-live"],
-      ["Da giocare",models.filter(m=>m.status === "pre" && !m.fixtureNote),""],
-      ["Variazioni",models.filter(m=>m.fixtureNote),""],
-      ["Partite concluse",models.filter(m=>m.status === "done" && !m.fixtureNote),""]
-    ];
-    return sections.map(([title,matches,style])=>{
-      if(!matches.length) return "";
-      const cards = groupChanges && title === "Variazioni"
-        ? matchDateGroupsHtml(matches)
-        : matches.map(matchHtml).join("");
-      return `<h2 class="match-section-title${style}">${title}</h2>${cards}`;
+  function matchSectionsHtml(models,byLeague=false){
+    const time = m=>Number.isFinite(Date.parse(m.date)) ? Date.parse(m.date) : Infinity;
+    const groups = new Map();
+    for(const m of [...models].sort((a,b)=>time(a)-time(b))){
+      const key = byLeague ? m.todayLeague : time(m) === Infinity ? "" : italyCalendarDayKey(m.date);
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(m);
+    }
+    if(!byLeague){
+      return [...groups].map(([day,rows])=>fixtureGroup(
+        day ? dateLabel(rows[0].date) : "Data da definire",
+        '<i class="ph ph-calendar-blank" aria-hidden="true"></i>',rows
+      )).join("");
+    }
+    return competitionOrder.filter(id=>groups.has(id)).map(id=>{
+      const league = COMPETITIONS[id];
+      const url = new URL(pageUrl);
+      url.searchParams.delete("match");
+      url.searchParams.set("league",id);
+      const links = [["standings","list-numbers","Classifica"],["scorers","chart-line-up","Marcatori"]].map(([tab,icon,label])=>{
+        url.searchParams.set("stats",tab);
+        return `<a href="${esc(url.href)}" aria-label="${label} ${esc(league.name)}"><i class="ph ph-${icon}" aria-hidden="true"></i>${label}</a>`;
+      }).join("");
+      const rows = groups.get(id);
+      const week = rows[0].week;
+      const subtitle = !league.cup && Number.isInteger(week) && week>0 && rows.every(m=>m.week===week)
+        ? `${week}ª giornata` : "";
+      return fixtureGroup(league.name,leagueLogoHtml(league.logo),rows,`<footer>${links}</footer>`,subtitle);
     }).join("");
   }
 
@@ -3741,6 +3730,7 @@
       const enabled = matchAlertsEnabled(id,league,home,away);
       const label = enabled ? "Notifiche attive" : "Notifiche disattivate";
       dot.dataset.enabled = String(enabled);
+      dot.className = "match-push-dot ph " + (enabled ? "ph-bell-ringing" : "ph-bell-slash");
       dot.title = label;
       dot.setAttribute("aria-label",label);
     });
@@ -3879,6 +3869,7 @@
       }
       const models = await Promise.all([...events.values()].map(async ev=>({
         ...await matchModel(ev),
+        week:Number(ev.week?.number || ev.competitions?.[0]?.week?.number || ev.season?.week?.number),
         todayLeague:todayEventLeagues.get(ev)
       })));
       if(!current() || paint !== paintId || (partial && !events.size)) return;
@@ -3910,7 +3901,7 @@
         const visible = todayLiveOnly ? live : selected;
         const message = unavailable.length ? empty : todayLiveOnly ? "Nessuna partita in diretta."
           : todayLeagueFilter ? `Nessuna partita di ${COMPETITIONS[todayLeagueFilter].name} ${headingLabel.toLowerCase()}.` : empty;
-        resultsPanel.innerHTML = visible.length ? matchSectionsHtml(visible) : `<div class="message">${esc(message)}</div>`;
+        resultsPanel.innerHTML = visible.length ? matchSectionsHtml(visible,true) : `<div class="message">${esc(message)}</div>`;
         if(partial){
           if(!visible.length) resultsPanel.innerHTML = "";
           resultsPanel.insertAdjacentHTML("beforeend",skeletonMatchHtml());
@@ -4162,9 +4153,9 @@
       if(!Array.isArray(data?.rows) || !data.rows.length || !Number.isFinite(data.time)) return false;
       const date = new Date(data.time);
       const label = date.toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
-      const cards = data.rows.map(row=>matchHtml({...row, todayLeague:undefined,
+      const cards = matchSectionsHtml(data.rows.map(row=>({...row, todayLeague:undefined,
         statusText:row.status === "live" ? "Salvato" : row.statusText
-      })).join("");
+      })));
       const fragment = document.createElement("template");
       fragment.innerHTML = cards;
       fragment.content.querySelectorAll("button").forEach(button=>button.disabled=true);
@@ -4242,7 +4233,7 @@
     </div>`;
 
     saveResults(models);
-    html += matchSectionsHtml(models,{groupChanges:true});
+    html += matchSectionsHtml(models);
     if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
 
     content.innerHTML = html;
@@ -5593,7 +5584,10 @@ document.querySelectorAll(".tab").forEach(btn=>{
       renderBrand();
       await requestSeasonLoad();
 
-      if(activeTab === "matches" || activeTab === "stats") await renderActive();
+      if(!isMatchDeepLink && activeTab==="matches" && ["standings","scorers"].includes(requestedStats)){
+        activeStatsTab = requestedStats;
+        document.querySelector('.tab[data-tab="stats"]').click();
+      }else if(activeTab === "matches" || activeTab === "stats") await renderActive();
 
     }catch(e){
       showSeasonError();

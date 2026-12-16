@@ -44,17 +44,35 @@ async function run(){
       }
       const day = url.searchParams.get("dates");
       const events = url.pathname.includes("ita.1") && (!day || day==="20261212") ? [match] : [];
+      if(day==="20261212" && url.pathname.includes("ger.1")){
+        for(const hour of [21,18]) events.push({...match,id:String(hour),week:{number:14},
+          date:`2026-12-12T${hour}:00:00Z`,status:{type:{state:"pre"}}});
+      }
       await route.fulfill({json:{leagues:[league],events},headers:{"Access-Control-Allow-Origin":"*"}});
     });
+    await page.addInitScript(()=>localStorage.setItem("calcio-ordine-competizioni",JSON.stringify(["ger.1","ita.1"])));
     await page.goto(origin+"/serie-a-live/");
     const score = page.locator(".match-card .score");
     assert.equal(await score.textContent(),"1–0");
+    assert.match(await page.locator(".fixture-group h2").textContent(),/12 dicembre/);
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
     await page.click('[data-tab="today"]');
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
     release();
     await page.waitForSelector(".today-notice");
     assert.equal(await score.count(),1);
+    assert.deepEqual(await page.locator(".fixture-group h2").allTextContents(),["Bundesliga","Serie A"]);
+    assert.deepEqual(await page.locator(".fixture-row .ko").allTextContents(),["19:00","22:00"]);
+    assert.equal(await page.locator(".fixture-group header small").first().textContent(),"14ª giornata");
+    await page.setViewportSize({width:320,height:780});
+    await page.tap("#themeBtn");
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert(await page.locator(".fixture-group header").first().evaluate(h=>
+      h.lastElementChild.getBoundingClientRect().left-h.firstElementChild.getBoundingClientRect().right<16));
+    await page.tap("#themeBtn");
+    await page.setViewportSize({width:390,height:844});
+    await page.selectOption("#todayLeagueFilter","ita.1");
+    assert.deepEqual(await page.locator(".fixture-group h2").allTextContents(),["Serie A"]);
     await context.setOffline(true);
     await page.reload();
     await page.getByText(/Dati salvati il/).waitFor();
@@ -82,6 +100,9 @@ async function run(){
     await page.tap('[data-tab="matches"]');
     await page.locator(".round-btn").first().waitFor();
     await checkControls();
+    await page.tap('[data-tab="today"]');
+    await page.locator(".fixture-group footer a").first().click();
+    await page.waitForSelector('[data-stats-tab="standings"][aria-pressed="true"]');
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }
