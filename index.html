@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.16.1">
+  <meta name="app-version" content="3.16.2">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=3161">
+  <link rel="stylesheet" href="style.css?v=3162">
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -84,6 +84,16 @@
     </div>
     <div class="footnote">Dati ESPN · Orari italiani</div>
   </main>
+  <dialog id="quickStats" aria-labelledby="quickTitle">
+    <div class="quick-shell">
+      <header><h2 id="quickTitle"></h2><button id="quickClose" class="ui-icon" type="button" aria-label="Chiudi e torna a Oggi" autofocus>×</button></header>
+      <div class="ui-segments" role="group" aria-label="Statistiche competizione">
+        <button type="button" data-quick-tab="standings">Classifica</button>
+        <button type="button" data-quick-tab="scorers">Marcatori</button>
+      </div>
+      <div id="quickBody" aria-live="polite"></div>
+    </div>
+  </dialog>
 
 
   <dialog
@@ -227,7 +237,7 @@
   </div>
 
 <script src="push.js?v=19"></script>
-<script src="comparison.js?v=3161"></script>
-<script src="app.js?v=3161"></script>
+<script src="comparison.js?v=3162"></script>
+<script src="app.js?v=3162"></script>
 </body>
 </html>

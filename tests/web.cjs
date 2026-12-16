@@ -37,6 +37,10 @@ async function run(){
     const slow = new Promise(resolve=>{release=resolve});
     await page.route("https://**/*",async route=>{
       const url = new URL(route.request().url());
+      if(url.pathname.endsWith("/standings")){
+        const entries = [{team:{id:"7",displayName:"Club prova"},stats:[{name:"points",value:27}]}];
+        return route.fulfill({json:{standings:{entries}},headers:{"Access-Control-Allow-Origin":"*"}});
+      }
       if(!url.pathname.endsWith("/scoreboard")) return route.abort();
       if(url.pathname.includes("fra.1")){
         await slow;
@@ -44,6 +48,11 @@ async function run(){
       }
       const day = url.searchParams.get("dates");
       const events = url.pathname.includes("ita.1") && (!day || day==="20261212") ? [match] : [];
+      if(day==="202612" && url.pathname.includes("ger.1")){
+        const details = Array.from({length:12},(_,i)=>({scoringPlay:true,team:{id:"1"},
+          athletesInvolved:[{id:String(i+1),displayName:"Giocatore "+i}]}));
+        events.push({...match,competitions:[{competitors,details}]});
+      }
       if(day==="20261212" && url.pathname.includes("ger.1")){
         for(const hour of [21,18]) events.push({...match,id:String(hour),week:{number:14},
           date:`2026-12-12T${hour}:00:00Z`,status:{type:{state:"pre"}}});
@@ -78,6 +87,21 @@ async function run(){
       return css.backgroundImage.includes("gradient") && parseFloat(css.borderRadius)>0 &&
         card.querySelectorAll(".team-crest").length===2 && card.querySelector(".scorebox .ko");
     })));
+    assert.equal(await page.locator("#todayResults .match-competition").count(),0);
+    const before = page.url();
+    const standings = page.locator('[data-quick="standings"][data-league="ger.1"]');
+    await standings.scrollIntoViewIfNeeded();
+    const scroll = await page.evaluate(()=>scrollY);
+    await standings.click();
+    await page.waitForSelector("#quickStats[open] tbody");
+    assert.equal(await page.locator("#quickTitle").textContent(),"Bundesliga");
+    assert.equal(await page.locator("#quickBody tbody td:last-child").textContent(),"27");
+    await page.click('[data-quick-tab="scorers"]');
+    await page.waitForSelector("#quickBody tbody tr:nth-child(10)");
+    assert.equal(await page.locator("#quickBody tbody tr").count(),10);
+    await page.click("#quickClose");
+    assert.equal(await page.evaluate(()=>scrollY),scroll);
+    assert.equal(page.url(),before);
     await page.selectOption("#todayLeagueFilter","ita.1");
     assert.deepEqual(await page.locator(".fixture-group h2").allTextContents(),["Serie A"]);
     await context.setOffline(true);
@@ -108,8 +132,11 @@ async function run(){
     await page.locator(".round-btn").first().waitFor();
     await checkControls();
     await page.tap('[data-tab="today"]');
-    await page.locator(".fixture-group footer a").first().click();
-    await page.waitForSelector('[data-stats-tab="standings"][aria-pressed="true"]');
+    await page.locator('[data-quick="standings"]').first().click();
+    await page.waitForSelector("#quickStats[open] tbody");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#quickStats",{state:"hidden"});
+    assert(await page.locator('[data-tab="today"].active').count());
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }

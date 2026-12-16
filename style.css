@@ -3817,11 +3817,33 @@
     .fixture-group .match-main{padding-inline:4px}
     .fixture-group .match-competition{max-width:100%}
     .fixture-group footer{display:flex;align-items:center;margin:10px 0 -7px}
-    .fixture-group footer a{
+    .fixture-group footer button{background:none;border:0;cursor:pointer;
       display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
       flex:1;color:var(--ink);font-weight:550;font-size:.81rem;text-decoration:none
     }
-    .fixture-group footer a:active{color:var(--accent)}
+    .fixture-group footer button:active{color:var(--accent)}
     .fixture-group footer i{font-size:19px}
     .fixture-group footer::before{content:"";order:1;height:20px;border-left:1px solid var(--line)}
-    .fixture-group footer a:last-child{order:2}
+    .fixture-group footer button:last-child{order:2}
+    html:has(#quickStats[open]){overflow:hidden}
+    #quickStats{
+      margin:auto auto 0;width:min(100%,600px);max-width:100%;max-height:none;
+      padding:0;border:var(--ui-border);border-radius:var(--ui-sheet) var(--ui-sheet) 0 0;
+      background:var(--bg);color:var(--ink)
+    }
+    #quickStats::backdrop{background:rgba(0,0,0,.48);backdrop-filter:blur(5px)}
+    .quick-shell{display:flex;flex-direction:column;gap:12px;padding:12px 14px max(16px,env(safe-area-inset-bottom));height:min(80dvh,780px)}
+    #quickStats header{width:100%;padding:0}
+    #quickTitle{margin:0;font-size:1.15rem;letter-spacing:-.02em}
+    #quickClose{font-size:26px}
+    #quickStats .ui-segments{grid-template-columns:1fr 1fr}
+    #quickBody{overflow:auto;overscroll-behavior:contain;border-radius:var(--ui-radius-card)}
+    #quickBody table{border-collapse:collapse;width:100%;background:var(--card);font-size:.875rem;font-variant-numeric:tabular-nums}
+    #quickBody :is(td,th){padding:11px 6px;text-align:center;border-bottom:1px solid var(--line)}
+    #quickBody thead th{position:sticky;top:0;background:var(--surface-muted);font-size:.78rem}
+    #quickBody th:nth-child(2){text-align:left}
+    #quickBody th div{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-weight:600}
+    #quickBody img{width:24px;height:24px;object-fit:contain;flex:none}
+    #quickBody small{display:block;color:var(--muted);font-weight:500;margin-top:3px}
+    #quickBody td:last-child{font-weight:700}
+    #quickBody button{color:var(--accent);border:0;background:none;min-height:44px}

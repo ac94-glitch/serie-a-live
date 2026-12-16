@@ -3644,11 +3644,7 @@
       : dateLine || `<span class="status ${esc(statusClass)}">${esc(statusText)}</span>`;
     const liveClock = dayLeague && !m.fixtureNote && m.status === "live"
       ? `<span class="match-kickoff-date live-clock">${esc(statusText)}</span>` : "";
-    if(dayLeague){
-      const label = {"uefa.champions":"UCL","uefa.europa":"UEL","eng.1":"Premier"}[m.todayLeague] || dayLeague.name;
-      subline = `<span class="match-competition" title="${esc(dayLeague.name)}">${leagueLogoHtml(dayLeague.logo)}<span class="match-competition-name">${esc(label)}</span></span>`;
-      if(m.fixtureNote) subline = `<span class="match-kickoff-date">${esc(statusText)}</span>` + subline;
-    }
+    if(dayLeague) subline = m.fixtureNote ? `<span class="match-kickoff-date">${esc(statusText)}</span>` : "";
     const id = String(m.id);
     const pushDot = !m.fixtureNote && (m.status === "live" || m.status === "pre")
       ? `<span class="match-push-dot" role="img" hidden
@@ -3695,12 +3691,8 @@
     }
     return competitionOrder.filter(id=>groups.has(id)).map(id=>{
       const league = COMPETITIONS[id];
-      const url = new URL(pageUrl);
-      url.searchParams.delete("match");
-      url.searchParams.set("league",id);
       const links = [["standings","list-numbers","Classifica"],["scorers","chart-line-up","Marcatori"]].map(([tab,icon,label])=>{
-        url.searchParams.set("stats",tab);
-        return `<a href="${esc(url.href)}" aria-label="${label} ${esc(league.name)}"><i class="ph ph-${icon}" aria-hidden="true"></i>${label}</a>`;
+        return `<button type="button" data-quick="${tab}" data-league="${id}" aria-haspopup="dialog" aria-label="${label} ${esc(league.name)}"><i class="ph ph-${icon}" aria-hidden="true"></i>${label}</button>`;
       }).join("");
       const rows = groups.get(id);
       const week = rows[0].week;
@@ -5175,10 +5167,10 @@
     return "";
   }
 
-  function seasonScorerRows(){
+  function seasonScorerRows(events=allEvents){
     const totals = new Map();
 
-    for(const ev of allEvents){
+    for(const ev of events){
       if(stateOf(ev) === "pre") continue;
 
       const details = ev?.competitions?.[0]?.details || [];
@@ -5375,6 +5367,85 @@
     }
   }
 
+  // La scheda di Oggi non modifica la competizione o la stagione dell'app.
+  const quickStats = document.getElementById("quickStats");
+  const quickBody = document.getElementById("quickBody");
+  const quickLimit = 10;
+  const quickCache = new Map();
+  let quickRequest = 0;
+
+  async function quickRows(id,tab,token){
+    const read = url=>getJson(url,{trackCalendarDays:false});
+    if(tab==="standings"){
+      const data = await read(`https://site.api.espn.com/apis/v2/sports/soccer/${id}/standings`);
+      return normalizedStandingRows(standingsEntriesFromPayload(data)).map(r=>({
+        rank:r.baseRank,name:teamName(r.entry),logo:teamLogo(r.entry),games:r.gp,value:r.pts
+      }));
+    }
+    if(id===leagueId && seasonCalendarLoaded) return seasonScorerRows().slice(0,quickLimit);
+    const site = `${SITE_ROOT}/${id}/scoreboard`;
+    const board = await read(site);
+    const season = board.leagues?.[0]?.season;
+    const start = new Date(season?.startDate);
+    const end = Math.min(Date.now(),Date.parse(season?.endDate));
+    if(!Number.isFinite(start.getTime()) || !Number.isFinite(end)) throw new Error();
+    const months = [];
+    start.setUTCDate(1);
+    start.setUTCHours(0,0,0,0);
+    while(start<=end && months.length<14){
+      months.push(start.toISOString().slice(0,7).replace("-",""));
+      start.setUTCMonth(start.getUTCMonth()+1);
+    }
+    const batches = await mapConcurrent(months,3,async month=>{
+      if(token!==quickRequest || !quickStats.open) return [];
+      const data = await read(`${site}?dates=${month}&limit=200`);
+      if(!Array.isArray(data.events)) throw new Error();
+      return data.events;
+    });
+    const events = new Map();
+    for(const ev of batches.flat()){
+      if(ev.id && Date.parse(ev.date)>=Date.parse(season.startDate) && Date.parse(ev.date)<=end &&
+        (!ev.season?.year || !season.year || Number(ev.season.year)===Number(season.year))) events.set(ev.id,ev);
+    }
+    return seasonScorerRows([...events.values()]).slice(0,quickLimit);
+  }
+
+  async function showQuickStats(id,tab){
+    const token = ++quickRequest;
+    const standings = tab==="standings";
+    quickStats.dataset.league = id;
+    document.getElementById("quickTitle").textContent = COMPETITIONS[id].name;
+    quickStats.querySelectorAll("[data-quick-tab]").forEach(b=>
+      b.setAttribute("aria-pressed",String(b.dataset.quickTab===tab)));
+    quickBody.innerHTML = '<p class="message">Caricamento…</p>';
+    quickBody.scrollTop = 0;
+    if(!quickStats.open) quickStats.showModal();
+    try{
+      const key = id+":"+tab;
+      const cached = quickCache.get(key);
+      const rows = cached && cached.until>Date.now() ? cached.rows : await quickRows(id,tab,token);
+      if(token!==quickRequest || !quickStats.open) return;
+      if(!rows.length) throw new Error();
+      if(rows!==cached?.rows) quickCache.set(key,{rows,until:Date.now()+60000});
+      quickBody.innerHTML = `<table><thead><tr><th>#</th><th>${standings?"Squadra":"Primi "+quickLimit}</th>
+        ${standings?"<th>Gare</th>":""}<th>${standings?"Pt":"Gol"}</th></tr></thead><tbody>${rows.map(r=>
+        `<tr><td>${esc(r.rank)}</td><th scope="row"><div>
+          ${r.logo ? `<img class="club-crest" alt="" src="${esc(r.logo)}">` : ""}
+          <span>${esc(r.name)}${r.team ? `<small>${esc(r.team)}</small>` : ""}</span></div></th>
+          ${standings?`<td>${esc(r.games)}</td>`:""}<td>${esc(r.value)}</td></tr>`).join("")}</tbody></table>`;
+    }catch{
+      if(token===quickRequest) quickBody.innerHTML = '<p class="message">Dati non disponibili. <button type="button">Riprova</button></p>';
+    }
+  }
+
+  quickStats.addEventListener("click",event=>{
+    const button = event.target.closest("button");
+    if(event.target===quickStats || button?.id==="quickClose") return quickStats.close();
+    if(button) showQuickStats(quickStats.dataset.league,button.dataset.quickTab ||
+      quickStats.querySelector('[aria-pressed="true"]').dataset.quickTab);
+  });
+  quickStats.addEventListener("close",()=>{ if(!quickStats.open) quickRequest++; });
+
   async function renderActive(){
     if(activeTab === "today") return renderToday();
     if(activeTab === "matches") return renderMatches();
@@ -5383,6 +5454,8 @@
   }
 
 content.addEventListener("click",e=>{
+    const quick = e.target.closest("[data-quick]");
+    if(quick) return showQuickStats(quick.dataset.league,quick.dataset.quick);
     const dayButton = e.target.closest("[data-today-step]");
     if(dayButton && activeTab === "today"){
       moveToday(Number(dayButton.dataset.todayStep));
