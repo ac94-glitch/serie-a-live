@@ -87,7 +87,6 @@
   // Solo le date ESPN caricate con successo. Non cambia lo stato dell'interfaccia.
   const loadedCalendarDays = new Set();
   let matchesRenderToken = 0;
-  let todayLeagueFilter = "";
   let todayLiveOnly = false;
   let todayOffset = 0;
   const todayBoards = new Map();
@@ -3803,11 +3802,9 @@
     const headingLabel = ["Ieri","Oggi","Domani"][todayOffset+1];
     const leagues = competitionOrder.map(id=>[id,COMPETITIONS[id]]);
     const heading = `<div class="round-nav today-heading">
-      <div>
-        <h2 class="page-title">${headingLabel}</h2>
-        <time class="today-date" datetime="${dateIso}">${dateLabel(date)}</time>
-      </div>
+      <h2 class="round-center page-title"><time datetime="${dateIso}">${headingLabel} - ${dateIso.slice(8)}/${dateIso.slice(5,7)}</time></h2>
       <div class="round-controls" role="group" aria-label="Giorno delle partite">
+        <button id="todayLiveOnly" class="ui-icon" type="button" hidden></button>
         <button class="ui-icon round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -1 ? "disabled" : ""} aria-label="Giorno precedente"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
         <button class="ui-icon round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === 1 ? "disabled" : ""} aria-label="Giorno successivo"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
       </div>
@@ -3887,27 +3884,18 @@
       const empty = unavailable.length
         ? "Nessuna partita disponibile dai dati caricati."
         : `Nessuna partita in programma ${headingLabel.toLowerCase()}.`;
-      const focus = content.querySelector(".today-controls :focus,.today-heading :focus")?.id;
-      const controls = `<div class="today-controls" role="group" aria-label="Filtri partite">
-        <span class="today-select"><select id="todayLeagueFilter" aria-label="Filtra per competizione">
-          <option value="">Tutte le competizioni</option>
-          ${leagues.map(([id,league])=>`<option value="${esc(id)}">${esc(league.name)}</option>`).join("")}
-        </select><i class="ph ph-caret-down" aria-hidden="true"></i></span>
-        <button id="todayLiveOnly" type="button" aria-label="Solo partite in diretta"></button>
-      </div>`;
-      content.innerHTML = heading + controls + '<div id="todayResults"></div>' + notice;
-      const selector = document.getElementById("todayLeagueFilter");
+      const focus = content.querySelector(".today-heading :focus")?.id;
+      content.innerHTML = heading + '<div id="todayResults"></div>' + notice;
       const liveButton = document.getElementById("todayLiveOnly");
       const resultsPanel = document.getElementById("todayResults");
-      selector.value = todayLeagueFilter;
+      const live = models.filter(m=>m.status === "live" && !m.fixtureNote);
       function applyFilters(){
-        const selected = models.filter(m=>!todayLeagueFilter || m.todayLeague === todayLeagueFilter);
-        const live = selected.filter(m=>m.status === "live" && !m.fixtureNote);
+        liveButton.hidden = !live.length && !todayLiveOnly;
         liveButton.setAttribute("aria-pressed",String(todayLiveOnly));
-        liveButton.textContent = `Live · ${live.length}`;
-        const visible = todayLiveOnly ? live : selected;
-        const message = unavailable.length ? empty : todayLiveOnly ? "Nessuna partita in diretta."
-          : todayLeagueFilter ? `Nessuna partita di ${COMPETITIONS[todayLeagueFilter].name} ${headingLabel.toLowerCase()}.` : empty;
+        liveButton.setAttribute("aria-label",`Solo partite in diretta (${live.length})`);
+        liveButton.innerHTML = `<span>Live</span><strong>${live.length}</strong>`;
+        const visible = todayLiveOnly ? live : models;
+        const message = todayLiveOnly && !unavailable.length ? "Nessuna partita in diretta." : empty;
         resultsPanel.innerHTML = visible.length ? matchSectionsHtml(visible,true) : `<div class="message">${esc(message)}</div>`;
         if(partial){
           if(!visible.length) resultsPanel.innerHTML = "";
@@ -3916,10 +3904,6 @@
         }
         setupMatchCards("today");
       }
-      selector.addEventListener("change",()=>{
-        todayLeagueFilter = selector.value;
-        applyFilters();
-      });
       liveButton.addEventListener("click",()=>{
         todayLiveOnly = !todayLiveOnly;
         applyFilters();
@@ -3934,6 +3918,7 @@
     const target = todayOffset + delta;
     if(target < -1 || target > 1) return;
     todayOffset = target;
+    todayLiveOnly = false;
     window.scrollTo({top:0,behavior:"instant"});
     await renderToday();
     if(activeTab === "today" && todayOffset === target) animateRoundEnter(delta);

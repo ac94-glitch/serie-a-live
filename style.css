@@ -3364,26 +3364,14 @@
     @media(max-width:365px){
       .match-card .match-competition .league-crest{display:none}
     }
-    .today-heading{align-items:center}
-    .today-date{display:block;margin-top:5px;color:var(--muted);font-size:.875rem}
-    .today-date::first-letter{text-transform:uppercase}
-    .today-heading + .match-section-title{margin-top:15px}
-    .today-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;margin:0 0 16px}
-    .today-controls select,.today-controls button{
-      min-height:44px;border:1px solid var(--line);border-radius:14px;
-      padding:0 12px;background:var(--card);color:var(--ink);font:inherit;font-size:.875rem;font-weight:650;
+    .round-nav .round-center{min-height:var(--ui-hit)}
+    .today-heading time{white-space:nowrap;font-variant-numeric:tabular-nums}
+    #todayLiveOnly.ui-icon:not([hidden]){
+      align-content:center;line-height:1.05;font-size:.6875rem;font-weight:600;
+      color:var(--live);border-color:var(--live-border)
     }
-    .today-select{position:relative;display:grid;min-width:0}
-    .today-controls select{
-      -webkit-appearance:none;appearance:none;width:100%;margin:0;
-      padding-inline-end:32px;text-overflow:ellipsis;
-    }
-    .today-select i{
-      position:absolute;right:13px;top:50%;transform:translateY(-50%);
-      font-size:16px;color:var(--accent);pointer-events:none;
-    }
-    .today-controls button{display:flex;align-items:center;gap:6px}
-    .today-controls button[aria-pressed="true"]{background:var(--live-surface);border-color:var(--live);color:var(--live)}
+    #todayLiveOnly strong{font-size:.875rem}
+    #todayLiveOnly.ui-icon[aria-pressed=true]:not([hidden]){background:var(--live);color:var(--card)}
     .today-notice{margin:12px 0;color:var(--muted);font-size:.8125rem}
     .match-tint.today-variation{
       background:linear-gradient(110deg,color-mix(in srgb,var(--card),#c58a33 20%),var(--card) 76%);
@@ -3644,7 +3632,7 @@
     }
     #matchMute.ui-icon[aria-pressed=false]:not([hidden]){color:var(--muted)}
     .round-controls{gap:6px}
-    .order-heading #editOrder,.today-controls :is(select,button){
+    .order-heading #editOrder{
       display:flex;align-items:center;justify-content:center;gap:6px;min-height:var(--ui-hit);
       border:var(--ui-border);border-radius:var(--ui-radius-control);background:var(--card);
       font-size:.875rem;font-weight:600;cursor:pointer;
@@ -3652,24 +3640,22 @@
     .order-heading #editOrder{color:var(--accent)}
     #editOrder i{font-size:18px}
     .order-heading #editOrder[aria-pressed=true]{background:var(--accent-soft)}
-    .today-controls select{font-size:1rem;text-align:left}
-    .today-controls #todayLiveOnly[aria-pressed=true]{background:var(--live-surface);border-color:var(--live-border);color:var(--live)}
     .brand h1{min-width:0;overflow-wrap:anywhere;line-height:1.12;text-wrap:balance}
     .brand:has(.league-crest) h1{font-size:clamp(1rem,5vw,1.65rem)}
     .tab .ico i{font-size:26px}
     .tab:not(.active){color:var(--ink)}
     .tab.active{color:var(--accent)}
-    .tab,.ui-icon,.ui-segments button,.competition-card,#editOrder,.ios-row,.today-controls button{
+    .tab,.ui-icon,.ui-segments button,.competition-card,#editOrder,.ios-row{
       -webkit-tap-highlight-color:transparent
     }
     :is(button,a,summary,select):focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
     button.ui-icon:disabled{opacity:.38;cursor:default}
     @media(prefers-reduced-motion:no-preference){
-      .ui-icon,.ui-segments button,.ios-row,#editOrder,.today-controls button,.competition-card,.tab{
+      .ui-icon,.ui-segments button,.ios-row,#editOrder,.competition-card,.tab{
         transition:background-color .16s,color .16s,opacity .16s,box-shadow .16s
       }
     }
-    .ui-icon:enabled:active,.ui-segments button:enabled:active,.ios-row:active,#editOrder:active,.today-controls button:active{
+    .ui-icon:enabled:active,.ui-segments button:enabled:active,.ios-row:active,#editOrder:active{
       opacity:.64
     }
 
@@ -3751,7 +3737,6 @@
       .brand img{width:28px;height:28px}
       .brand h1{font-size:1rem}
       .order-heading #editOrder{padding-inline:9px}
-      .today-controls select{padding-inline-start:8px}
       html body :is(.match-page-status,.status,.stand-live-badge,.match-card .live-clock){font-size:.6875rem;padding-inline:5px}
       .team-record:not(.team-goals)>span{font-size:.6875rem}
     }

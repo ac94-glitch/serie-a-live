@@ -65,6 +65,13 @@ async function run(){
     assert.equal(await score.textContent(),"1–0");
     assert.match(await page.locator(".fixture-group h2").textContent(),/12 dicembre/);
     assert.equal(await page.locator(".fixture-group header small,.match-kickoff-date").count(),0);
+    const headingSize = ()=>page.locator(".round-nav").evaluate(nav=>{
+      const title = nav.querySelector(".page-title").getBoundingClientRect();
+      const arrow = nav.querySelector(".round-btn").getBoundingClientRect();
+      return [nav.offsetHeight,title.height,arrow.height,title.top-arrow.top];
+    });
+    const roundSize = await headingSize();
+    assert.deepEqual(roundSize,[44,44,44,0]);
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
     const checkClose = async (title,close)=>{
       assert.equal(await page.evaluate(()=>document.activeElement.id),title);
@@ -133,8 +140,17 @@ async function run(){
     await page.click("#quickClose");
     assert.equal(await page.evaluate(()=>scrollY),scroll);
     assert.equal(page.url(),before);
-    await page.selectOption("#todayLeagueFilter","ita.1");
-    assert.deepEqual(await page.locator(".fixture-group h2").allTextContents(),["Serie A"]);
+    assert.equal(await page.locator("#todayLeagueFilter").count(),0);
+    assert(await page.locator("#todayLiveOnly").isHidden());
+    await page.setViewportSize({width:320,height:780});
+    for(const [step,title] of [[null,"Oggi - 12/12"],["next","Domani - 13/12"],["prev","Oggi - 12/12"],["prev","Ieri - 11/12"],["next","Oggi - 12/12"]]){
+      if(step) await page.tap("#"+step+"Today");
+      await page.waitForSelector("#todayResults:not([aria-busy])");
+      assert.equal(await page.locator(".today-heading time").textContent(),title);
+      assert.deepEqual(await headingSize(),roundSize);
+      assert(await page.locator(".today-heading time").evaluate(el=>el.offsetWidth<=el.parentElement.clientWidth));
+    }
+    await page.setViewportSize({width:390,height:844});
     await context.setOffline(true);
     await page.reload();
     await page.getByText(/Dati salvati il/).waitFor();
@@ -200,6 +216,20 @@ async function run(){
       assert.equal(await list.first().locator(".player-name").textContent(),tab==="scorers"?"Gol 59":"Assist 59");
     }
     assert.deepEqual(reports,["42"]);
+    await page.route("**/ger.1/scoreboard?**",route=>route.fulfill({
+      json:{leagues:[league],events:[{...match,id:"100",date:"2026-12-12T17:30:00Z",
+        status:{displayClock:"30",type:{state:"in",name:"STATUS_IN_PROGRESS"}}}]},
+      headers:{"Access-Control-Allow-Origin":"*"}
+    }));
+    await page.tap('[data-tab="today"]');
+    await page.waitForSelector("#todayResults:not([aria-busy])");
+    await page.tap("#todayLiveOnly");
+    assert.equal(await page.locator("#todayResults .match-card").count(),1);
+    assert.deepEqual(await headingSize(),roundSize);
+    assert(await page.locator(".today-heading time").evaluate(el=>el.offsetWidth<=el.parentElement.clientWidth));
+    await page.tap("#nextToday");
+    await page.waitForSelector("#todayResults:not([aria-busy])");
+    assert(await page.locator("#todayLiveOnly").isHidden());
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }

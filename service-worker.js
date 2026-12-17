@@ -1,10 +1,10 @@
 // Change the release and the asset query strings together for each shell update.
 const prefix = "calcio-live:" + self.registration.scope + ":";
-const cacheName = prefix + "3165";
+const cacheName = prefix + "3166";
 const absolute = path => new URL(path, self.registration.scope).href;
 const entry = absolute("index.html");
 const assets = new Set([
-  "style.css?v=3165", "app.js?v=3165", "comparison.js?v=3165", "push.js?v=19", "manifest.json",
+  "style.css?v=3166", "app.js?v=3166", "comparison.js?v=3166", "push.js?v=19", "manifest.json",
   ...[32,180,192,512].map(size => "calcio-live-icon-" + size + ".png")
 ].map(absolute));
 
