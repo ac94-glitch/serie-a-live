@@ -3635,7 +3635,7 @@
     }
     html body .ui-icon i{font-size:var(--ui-glyph);line-height:1;pointer-events:none}
     html body .ui-icon:is(.league-gear,[data-move]){background:var(--surface-soft)}
-    html body .ui-icon:is(.match-page-close,.team-sheet-close),#appPushPanel .ui-icon{
+    html body .ui-icon.ui-close,#appPushPanel .ui-icon{
       background:var(--surface-muted);color:var(--ink)
     }
     html body .ui-icon:is(.is-active,.round-current),#matchMute.ui-icon[aria-pressed=true]:not([hidden]){
@@ -3834,7 +3834,9 @@
     .quick-shell{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}
     #quickStats header{width:100%;padding:8px 14px;flex:none}
     #quickTitle{margin:0;font-size:1.1rem;letter-spacing:-.02em}
-    #quickClose{font-size:26px}
+    :is(#quickTitle,#matchPageTitle,#appPushHeading,#teamSheetTitle):focus{outline:none}
+    html body .ui-icon.ui-close{appearance:none;outline-offset:-2px}
+    html body .ui-icon.ui-close:active{transform:scale(.96)}
     #quickBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 10px max(16px,env(safe-area-inset-bottom))}
     #quickBody .team-open:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fill-color:currentColor}
     #quickBody .message button{color:var(--accent);border:0;background:none;min-height:44px}

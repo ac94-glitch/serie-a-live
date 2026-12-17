@@ -66,6 +66,27 @@ async function run(){
     assert.match(await page.locator(".fixture-group h2").textContent(),/12 dicembre/);
     assert.equal(await page.locator(".fixture-group header small,.match-kickoff-date").count(),0);
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
+    const checkClose = async (title,close)=>{
+      assert.equal(await page.evaluate(()=>document.activeElement.id),title);
+      assert.equal(await page.locator("#"+close+" .ph-x").count(),1);
+      return page.locator("#"+close).evaluate(button=>{
+        const style = getComputedStyle(button);
+        return [style.width,style.height,style.backgroundColor,style.color,style.border,
+          style.outlineStyle,getComputedStyle(button.firstElementChild).fontSize];
+      });
+    };
+    await page.tap(".open-match");
+    await page.waitForSelector("#matchPage[open]");
+    const reference = await checkClose("matchPageTitle","matchPageClose");
+    assert.equal(reference[5],"none");
+    await page.tap("#matchPageClose");
+    await page.evaluate(()=>document.getElementById("appPushPanel").showModal());
+    assert.deepEqual(await checkClose("appPushHeading","appPushClose"),reference);
+    await page.tap("#appPushClose");
+    await page.locator("[data-team-open]").first().tap();
+    await page.waitForSelector("#teamSheetClose");
+    assert.deepEqual(await checkClose("teamSheetTitle","teamSheetClose"),reference);
+    await page.tap("#teamSheetClose");
     await page.click('[data-tab="today"]');
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
     release();
@@ -100,6 +121,9 @@ async function run(){
     assert.equal(await page.locator("#quickBody .stand-head > div").count(),8);
     assert.equal(await page.locator("#quickStats .ui-segments").count(),0);
     assert(await page.locator("#quickStats").evaluate(el=>el.offsetHeight===innerHeight));
+    assert.deepEqual(await checkClose("quickTitle","quickClose"),reference);
+    await page.keyboard.press("Tab");
+    assert(await page.locator("#quickClose").evaluate(b=>b===document.activeElement && getComputedStyle(b).outlineStyle==="solid"));
     await page.click("#quickClose");
     await page.click('[data-quick="scorers"][data-league="ger.1"]');
     await page.waitForSelector("#quickBody .leader-row");

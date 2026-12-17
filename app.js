@@ -4912,8 +4912,8 @@
     focusOpener(opener);
   }
 
-  function focusTeamSheetClose(){
-    document.getElementById("teamSheetClose")?.focus({preventScroll:true});
+  function focusTeamSheetTitle(){
+    document.getElementById("teamSheetTitle")?.focus({preventScroll:true});
   }
 
   function teamSheetHeaderHtml(name,logo,meta=competition.name){
@@ -4925,11 +4925,11 @@
       }
 
       <div>
-        <div class="team-sheet-name" id="teamSheetTitle">${esc(name || "Squadra")}</div>
+        <div class="team-sheet-name" id="teamSheetTitle" tabindex="-1">${esc(name || "Squadra")}</div>
         <div class="team-sheet-meta">${esc(meta)}</div>
       </div>
 
-      <button class="ui-icon team-sheet-close" id="teamSheetClose" type="button" aria-label="Chiudi scheda squadra">
+      <button class="ui-icon ui-close team-sheet-close" id="teamSheetClose" type="button" aria-label="Chiudi scheda squadra">
         <i class="ph ph-x" aria-hidden="true"></i>
       </button>
     </div>`;
@@ -4967,7 +4967,7 @@
     syncModals();
     teamSheet.scrollTop = 0;
     bindTeamSheetClose();
-    focusTeamSheetClose();
+    focusTeamSheetTitle();
 
     try{
       // Full-season data is loaded only when the user explicitly opens
@@ -5092,7 +5092,7 @@
         });
       });
       bindTeamSheetClose();
-      focusTeamSheetClose();
+      focusTeamSheetTitle();
     }catch(_){
       if(token !== teamSheetRequestToken) return;
 
@@ -5101,6 +5101,7 @@
         <div class="message">Scheda squadra non disponibile in questo momento.</div>
       `;
 
+      focusTeamSheetTitle();
       bindTeamSheetClose();
     }
   }

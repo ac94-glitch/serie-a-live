@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.16.3">
+  <meta name="app-version" content="3.16.4">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=3163">
+  <link rel="stylesheet" href="style.css?v=3164">
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -86,7 +86,7 @@
   </main>
   <dialog id="quickStats" aria-labelledby="quickTitle">
     <div class="quick-shell">
-      <header><h2 id="quickTitle"></h2><button id="quickClose" class="ui-icon" type="button" aria-label="Chiudi e torna a Oggi" autofocus>×</button></header>
+      <header><h2 id="quickTitle" tabindex="-1" autofocus></h2><button id="quickClose" class="ui-icon ui-close" type="button" aria-label="Chiudi e torna a Oggi"><i class="ph ph-x" aria-hidden="true"></i></button></header>
       <div id="quickBody" aria-live="polite"></div>
     </div>
   </dialog>
@@ -103,16 +103,15 @@
           <button type="button" id="matchMute" class="ui-icon" hidden><i aria-hidden="true" class="ph ph-bell"></i></button>
         </div>
 
-        <div class="match-page-toolbar-title" id="matchPageTitle">
+        <div class="match-page-toolbar-title" id="matchPageTitle" tabindex="-1" autofocus>
           Dettagli partita
         </div>
 
         <button
-          class="ui-icon match-page-close"
+          class="ui-icon ui-close match-page-close"
           id="matchPageClose"
           type="button"
           aria-label="Chiudi dettagli partita"
-          autofocus
         >
           <i class="ph ph-x" aria-hidden="true"></i>
         </button>
@@ -127,8 +126,8 @@
 
     <dialog class="team-sheet app-push-panel" id="appPushPanel" aria-labelledby="appPushHeading">
       <div class="team-sheet-handle" aria-hidden="true"></div>
-      <div class="app-push-heading"><h2 id="appPushHeading">Notifiche</h2>
-        <button class="ui-icon team-sheet-close" id="appPushClose" autofocus type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+      <div class="app-push-heading"><h2 id="appPushHeading" tabindex="-1" autofocus>Notifiche</h2>
+        <button class="ui-icon ui-close team-sheet-close" id="appPushClose" type="button" aria-label="Chiudi notifiche"><i class="ph ph-x" aria-hidden="true"></i></button></div>
       <div id="pushScroll">
       <div class="ios-group">
         <button type="button" class="ios-row" id="appPushToggle" role="switch" aria-checked="false">
@@ -233,7 +232,7 @@
   </div>
 
 <script src="push.js?v=19"></script>
-<script src="comparison.js?v=3163"></script>
-<script src="app.js?v=3163"></script>
+<script src="comparison.js?v=3164"></script>
+<script src="app.js?v=3164"></script>
 </body>
 </html>
