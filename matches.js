@@ -1,5 +1,6 @@
+import "./cups.js";
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer";
-export const LEAGUES = ["ita.1","eng.1","esp.1","ger.1","fra.1","uefa.champions","uefa.europa"];
+export const LEAGUES = ["ita.1","eng.1","esp.1","ger.1","fra.1","uefa.champions","uefa.europa","uefa.europa.conf",...Object.keys(globalThis.CalcioCups.stages)];
 export const DEFAULT_SCOPE = {leagues:["ita.1"], teams:[]};
 
 export const EVENT_DEFAULTS = {goal:true, final:true, correction:true, kickoff:false, half:false, red:false, reminder:false};
@@ -106,6 +107,7 @@ async function scoreboardFor(league, dates) {
   const matches = new Map();
   for (const feed of feeds) {
     for (const event of feed.events || []) {
+      if (!globalThis.CalcioCups.includes(league,event)) continue;
       const match = matchSnapshot(event, event?.competitions?.[0], league);
       if (match) matches.set(match.id, match);
     }

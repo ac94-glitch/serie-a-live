@@ -4,16 +4,25 @@
   const COMPETITIONS = {
     "uefa.champions": {name:"Champions League", country:"Europa", logo:2, cup:true},
     "uefa.europa": {name:"Europa League", country:"Europa", logo:2310, cup:true},
+    "uefa.europa.conf": {name:"Conference League", country:"Europa", logo:20296, cup:true},
     "ita.1": {name:"Serie A", country:"Italia", logo:12},
+    "ita.coppa_italia": {name:"Coppa Italia", country:"Italia", logo:3956, cup:true},
     "esp.1": {
       name:"LaLiga", country:"Spagna", logo:15,
       // The 2026/27 ESPN fixture IDs form 38 verified blocks of 10.
       matchdays:{season:2026, firstId:401882926, lastId:401882547}
     },
+    "esp.copa_del_rey": {name:"Copa del Rey", country:"Spagna", logo:3951, cup:true},
     "eng.1": {name:"Premier League", country:"Inghilterra", logo:23},
+    "eng.fa": {name:"FA Cup", country:"Inghilterra", logo:3918, cup:true},
+    "eng.league_cup": {name:"Carabao Cup", country:"Inghilterra", logo:3920, cup:true},
     "ger.1": {name:"Bundesliga", country:"Germania", logo:10},
-    "fra.1": {name:"Ligue 1", country:"Francia", logo:9}
+    "ger.dfb_pokal": {name:"DFB-Pokal", country:"Germania", logo:3954, cup:true},
+    "fra.1": {name:"Ligue 1", country:"Francia", logo:9},
+    "fra.coupe_de_france": {name:"Coupe de France", country:"Francia", logo:3952, cup:true}
   };
+  const cups = globalThis.CalcioCups;
+  const tableTitle = id=>cups.stages[id] ? "Tabellone" : "Classifica";
   const COMPETITION_KEY = "serie-a-live-competition";
   const pageUrl = new URL(window.location.href);
   const requestedStats = pageUrl.searchParams.get("stats");
@@ -114,12 +123,12 @@
 
   function statsSwitcher(){
     return `<div class="stats-switch ui-segments" role="group" aria-label="Statistiche">
-      ${[["standings","Classifica"],["scorers","Marcatori"],["assists","Assist"]].map(([key,label])=>
+      ${[["standings",tableTitle(leagueId)],["scorers","Marcatori"],["assists","Assist"]].map(([key,label])=>
         `<button type="button" data-stats-tab="${key}" class="${activeStatsTab===key?"active":""}" aria-pressed="${activeStatsTab===key}">${label}</button>`).join("")}
     </div>`;
   }
   function wrapStatsHtml(html,{live=false}={}){
-    const title = {standings:"Classifica",scorers:"Marcatori",assists:"Assist"}[activeStatsTab];
+    const title = {standings:tableTitle(leagueId),scorers:"Marcatori",assists:"Assist"}[activeStatsTab];
     return `<div class="stats-heading">
         <h2 class="page-title">${title}</h2>
         ${live ? '<span class="stand-live-badge"><span class="stand-live-dot"></span>LIVE</span>' : ""}
@@ -137,7 +146,7 @@
   function renderBrand(){
     if(activeTab === "today"){
       leagueBrand.innerHTML = '<img class="today-brand-icon" src="calcio-live-icon-180.png" alt=""><h1>Calcio Live</h1>';
-      seasonLabel.textContent = "Tutte le competizioni";
+      seasonLabel.textContent = hiddenToday.size ? "Le mie competizioni" : "Tutte le competizioni";
       return;
     }
 
@@ -153,14 +162,41 @@
     const saved = JSON.parse(localStorage.getItem(orderKey));
     if(Array.isArray(saved)){
       competitionOrder = [...new Set([...saved.filter(id=>defaultOrder.includes(id)),...defaultOrder])];
+      // Keep existing preferences and insert each new cup after its league.
+      if(new Set(saved).size===7 && saved.length===7 && saved.every(id=>defaultOrder.includes(id) && !cups.stages[id] && id!=="uefa.europa.conf")){
+        competitionOrder = saved.slice();
+        for(const [i,id] of defaultOrder.entries()){
+          if(!competitionOrder.includes(id)) competitionOrder.splice(competitionOrder.indexOf(defaultOrder[i-1])+1,0,id);
+        }
+      }
+    }
+  }catch(_){}
+  const hiddenKey = "calcio-oggi-nascoste";
+  const hiddenToday = new Set();
+  try{
+    for(const id of JSON.parse(localStorage.getItem(hiddenKey) || "[]")){
+      if(defaultOrder.includes(id)) hiddenToday.add(id);
     }
   }catch(_){}
   let editingOrder = false;
   document.dispatchEvent(new CustomEvent("calcio:push-leagues", {detail:{
     current:leagueId,
+    visibleToday:id=>!hiddenToday.has(id),
+    setToday(id,show){
+      if(show) hiddenToday.delete(id);
+      else hiddenToday.add(id);
+      try{localStorage.setItem(hiddenKey,JSON.stringify([...hiddenToday]));}catch(_){}
+      todayLiveOnly = false;
+    },
     leagues:competitionOrder.map(id=>({id,name:COMPETITIONS[id].name})),
     async teams(id){
       if(!Object.hasOwn(COMPETITIONS,id)) return [];
+      if(cups.stages[id]){
+        const data = await getJson(`${SITE_ROOT}/${id}/teams?limit=500`);
+        return (data.sports?.[0]?.leagues?.[0]?.teams || []).map(c=>({
+          id:String(c.team.id),logo:teamLogo(c),name:teamName(c)
+        })).sort((a,b)=>a.name.localeCompare(b.name,"it"));
+      }
       const data = await getJson(`https://site.api.espn.com/apis/v2/sports/soccer/${id}/standings`);
       return standingsEntriesFromPayload(data).map(entry=>({
         id:String(entry.team.id),logo:teamLogo(entry),
@@ -187,8 +223,8 @@
           url.searchParams.delete("match");
           url.searchParams.set("league",id);
           const isCurrent = id === leagueId;
-          const gear = document.getElementById("appPushButton").hidden ? "" :
-            `<button type="button" class="ui-icon league-gear" data-push-league="${id}" aria-label="Notifiche ${league.name}" aria-haspopup="dialog" aria-controls="appPushPanel"><i class="ph ph-gear" aria-hidden="true"></i></button>`;
+          const gear =
+            `<button type="button" class="ui-icon league-gear" data-push-league="${id}" aria-label="Impostazioni ${league.name}" aria-haspopup="dialog" aria-controls="appPushPanel"><i class="ph ph-gear" aria-hidden="true"></i></button>`;
           return `<div class="competition-entry"><a class="competition-card" href="${esc(url.href)}"${isCurrent ? ' aria-current="true"' : ""}>
             ${leagueLogoHtml(league.logo)}
             <span><strong>${league.name}</strong><small>${league.country}</small></span>
@@ -1118,18 +1154,19 @@
     }
     const batches = await mapConcurrent(months,3,async month=>{
       const data = await getJson(`${SITE}/scoreboard?dates=${month}&limit=200`);
-      if(!Array.isArray(data.events)) throw new Error("Calendario UEFA non disponibile");
+      if(!Array.isArray(data.events)) throw new Error("Calendario della coppa non disponibile");
       return data.events;
     });
     const unique = new Map();
     for(const ev of [...batches.flat(),...(board.events || [])]){
-      if(ev.id && ev.season?.year === seasonYear && Number.isFinite(Date.parse(ev.date))){
+      if(ev.id && cups.includes(leagueId,ev) && ev.season?.year === seasonYear && Number.isFinite(Date.parse(ev.date))){
         unique.set(String(ev.id),ev);
       }
     }
     allEvents = [...unique.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
     // Keep the knockout slots in bracket order even before the draw.
-    const knockout = new Map([
+    const domestic = cups.stages[leagueId];
+    const knockout = new Map(domestic ? domestic.map(stage=>[stage,cups.labels[stage]]) : [
       ["playoff","Playoff"],["round-of-16","Ottavi"],
       ["quarterfinals","Quarti"],["semifinals","Semifinali"],["final","Finale"]
     ]);
@@ -1173,12 +1210,12 @@
       addRound(events[0].competitions?.[0]?.series?.title || "Turno UEFA",events);
     }
     const matchdays = [...weeks.values()];
-    for(let i=0;i<Math.max(8,matchdays.length);i++){
+    for(let i=0;i<Math.max(domestic ? 0 : leagueId==="uefa.europa.conf" ? 6 : 8,matchdays.length);i++){
       addRound("Giornata "+(i+1),matchdays[i] || []);
     }
     for(const [stage,label] of knockout){
       const events = stages.get(stage) || [];
-      if(stage==="final"){
+      if(stage==="final" || (domestic && !cups.doubleLeg(leagueId,stage))){
         addRound(label,events);
         continue;
       }
@@ -3760,7 +3797,7 @@
     }
     return keys.map(id=>{
       const league = COMPETITIONS[id];
-      const links = [["standings","list-numbers","Classifica"],["scorers","chart-line-up","Marcatori"]].map(([tab,icon,label])=>{
+      const links = [["standings","list-numbers",tableTitle(id)],["scorers","chart-line-up","Marcatori"]].map(([tab,icon,label])=>{
         return `<button type="button" data-quick="${tab}" data-league="${id}" aria-haspopup="dialog" aria-label="${label} ${esc(league.name)}"><i class="ph ph-${icon}" aria-hidden="true"></i>${label}</button>`;
       }).join("");
       const rows = groups.get(id);
@@ -3884,7 +3921,7 @@
     const weekday = date.toLocaleDateString("it-IT",{weekday:"long",timeZone:"Europe/Rome"});
     const headingLabel = relative || weekday.charAt(0).toUpperCase()+weekday.slice(1);
     const shortDate = dateIso.slice(8)+"/"+dateIso.slice(5,7);
-    const leagues = competitionOrder.map(id=>[id,COMPETITIONS[id]]);
+    const leagues = competitionOrder.filter(id=>!hiddenToday.has(id)).map(id=>[id,COMPETITIONS[id]]);
     const heading = `<div class="round-nav today-heading">
       <h2 class="round-center page-title"><time datetime="${dateIso}">${headingLabel}${relative ? " - " : " "}${shortDate}</time></h2>
       <div class="round-controls" role="group" aria-label="Giorno delle partite">
@@ -3950,7 +3987,7 @@
         if(feeds.some(feed=>feed.error)) unavailable.push(competition.name);
         lastUpdate = Math.max(lastUpdate,...feeds.map(feed=>feed.stamp));
         eventsByLeague.set(id,feeds.flatMap(feed=>feed.events).filter(ev=>
-          ev?.id && ev.date && italyCalendarDayKey(ev.date) === day));
+          ev?.id && ev.date && cups.includes(id,ev) && italyCalendarDayKey(ev.date) === day));
       });
       const events = new Map();
       for(const [id,fixtures] of eventsByLeague){
@@ -3969,7 +4006,7 @@
       const notice = unavailable.length
         ? `<p class="today-notice" role="status">Aggiornamento non disponibile per ${esc(unavailable.join(", "))}.</p>`
         : "";
-      const empty = unavailable.length
+      const empty = !leagues.length ? "Attiva “Mostra in Oggi” nelle impostazioni di una competizione." : unavailable.length
         ? "Nessuna partita disponibile dai dati caricati."
         : `Nessuna partita in programma ${headingLabel.toLowerCase()}.`;
       const focus = content.querySelector(".today-heading :focus")?.id;
@@ -4652,7 +4689,28 @@
       return html;
   }
 
+  function bracketHtml(id,events){
+    return cups.stages[id].map(stage=>{
+      const matches = events.filter(ev=>cups.stage(ev)===stage).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+      const rows = matches.map(ev=>{
+        const players = ev.competitions?.[0]?.competitors || [];
+        const home = players.find(c=>c.homeAway==="home"), away = players.find(c=>c.homeAway==="away");
+        if(!home || !away) return "";
+        const club = c=>({id:c.team?.id,name:teamName(c),logo:teamLogo(c)});
+        return miniMatch(club(home),club(away),{date:ev.date,h:home.score,a:away.score,
+          kickoff:stateOf(ev)==="pre" ? timeLabel(ev.date) : ""});
+      }).join("");
+      return `<details class="cup-stage" ${matches.some(ev=>stateOf(ev)==="live") ? "open" : ""}><summary>${cups.labels[stage]}</summary>
+        ${rows || "<p>In attesa del calendario</p>"}</details>`;
+    }).join("");
+  }
+
   async function renderStandings(options={}){
+    if(cups.stages[leagueId]){
+      clearError();
+      content.innerHTML = wrapStatsHtml(bracketHtml(leagueId,allEvents));
+      return;
+    }
     const {skipRoundRefresh=false} = options;
 
     clearError();
@@ -5435,16 +5493,17 @@
 
   async function quickRows(id,tab,token){
     const read = url=>getJson(url,{trackCalendarDays:false});
-    if(tab==="standings"){
+    const bracket = tab==="standings" && cups.stages[id];
+    if(tab==="standings" && !bracket){
       const data = await read(`https://site.api.espn.com/apis/v2/sports/soccer/${id}/standings`);
       return standingsEntriesFromPayload(data);
     }
-    if(id===leagueId && seasonCalendarLoaded) return seasonScorerRows().slice(0,quickLimit);
+    if(id===leagueId && seasonCalendarLoaded) return bracket ? allEvents : seasonScorerRows().slice(0,quickLimit);
     const site = `${SITE_ROOT}/${id}/scoreboard`;
     const board = await read(site);
     const season = board.leagues?.[0]?.season;
     const start = new Date(season?.startDate);
-    const end = Math.min(Date.now(),Date.parse(season?.endDate));
+    const end = bracket ? Date.parse(season?.endDate) : Math.min(Date.now(),Date.parse(season?.endDate));
     if(!Number.isFinite(start.getTime()) || !Number.isFinite(end)) throw new Error();
     const months = [];
     start.setUTCDate(1);
@@ -5461,10 +5520,11 @@
     });
     const events = new Map();
     for(const ev of batches.flat()){
-      if(ev.id && Date.parse(ev.date)>=Date.parse(season.startDate) && Date.parse(ev.date)<=end &&
+      if(ev.id && cups.includes(id,ev) && Date.parse(ev.date)>=Date.parse(season.startDate) && Date.parse(ev.date)<=end &&
         (!ev.season?.year || !season.year || Number(ev.season.year)===Number(season.year))) events.set(ev.id,ev);
     }
     const fixtures = [...events.values()];
+    if(bracket) return fixtures;
     return seasonScorerRows(fixtures).slice(0,quickLimit).map(row=>({...row,logo:leaderTeamLogo(row.team,fixtures)}));
   }
 
@@ -5473,7 +5533,7 @@
     const standings = tab==="standings";
     quickStats.dataset.league = id;
     quickStats.dataset.view = tab;
-    document.getElementById("quickTitle").textContent = (standings ? "Classifica" : "Marcatori") + " · " + COMPETITIONS[id].name;
+    document.getElementById("quickTitle").textContent = (standings ? tableTitle(id) : "Marcatori") + " · " + COMPETITIONS[id].name;
     quickBody.innerHTML = '<p class="message">Caricamento…</p>';
     quickBody.scrollTop = 0;
     if(!quickStats.open) quickStats.showModal();
@@ -5484,7 +5544,8 @@
       if(token!==quickRequest || !quickStats.open) return;
       if(!rows.length) throw new Error();
       if(rows!==cached?.rows) quickCache.set(key,{rows,until:Date.now()+60000});
-      if(standings){
+      if(standings && cups.stages[id]) quickBody.innerHTML = bracketHtml(id,rows);
+      else if(standings){
         const live = [...todayEvents.values()].filter(ev=>todayEventLeagues.get(ev)===id &&
           stateOf(ev)==="live" && (!COMPETITIONS[id].cup || ev.season?.slug==="league-phase"));
         quickBody.innerHTML = (live.length ? '<div class="stand-live-note">Proiezione sui risultati delle partite in corso</div>' : "") +

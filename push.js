@@ -8,7 +8,10 @@
   const TEST_PATH = "/notifications/test";
   const button = document.getElementById("appPushButton");
   const panel = document.getElementById("appPushPanel");
-  if (!button || !panel || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  panel.classList.toggle("no-push",!supported);
+  const showToday = document.getElementById("showToday");
+  showToday.onchange = ()=>catalog.setToday(editingLeague,showToday.checked);
 
   const icon = button.querySelector("i");
   const toggle = document.getElementById("appPushToggle");
@@ -77,6 +80,7 @@
 
   document.addEventListener("calcio:push-leagues",event=>{
     catalog = event.detail;
+    if(!supported) return;
     // push.js may finish loading preferences before app.js attaches its listeners.
     queueMicrotask(()=>{ lastPublishedSettings = undefined; render(); });
   },{once:true});
@@ -376,13 +380,15 @@
     if(panel.open || !catalog) return;
     opener = trigger;
     editingLeague = league;
+    document.getElementById("todaySetting").hidden = !league;
+    if(league) showToday.checked = catalog.visibleToday(league);
     document.getElementById("appPushHeading").textContent = catalog.leagues.find(l=>l.id===league)?.name || "Notifiche";
     editor.hidden = !editingLeague;
     document.getElementById("pushOverview").hidden = !!editingLeague;
     pageScrollY = window.scrollY;
     for(const group of panel.querySelectorAll("details")) group.open = false;
     panel.showModal();
-    render();
+    if(supported) render();
     document.body.style.setProperty("--app-push-scroll-top",`-${pageScrollY}px`);
     document.body.classList.add("app-push-open");
     document.getElementById("pushScroll").scrollTop = 0;
@@ -559,5 +565,5 @@
     }
   }
 
-  load();
+  if(supported) load();
 })();

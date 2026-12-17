@@ -3837,3 +3837,10 @@
         display:none;width:0;height:0;
       }
     }
+
+#appPushPanel.no-push #pushScroll > :not(#todaySetting),
+#todaySetting[hidden]{display:none}
+.cup-stage{margin:10px 0;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.cup-stage summary{cursor:pointer;font-weight:650}
+.cup-stage .mini-match{margin-top:10px}
+#todaySetting:not([hidden]){margin-bottom:10px}

@@ -364,6 +364,20 @@ async function run(){
     assert(await page.evaluate(()=>window.slides.includes("ger.1")));
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.tap('[data-tab="competitions"]');
+    assert.equal(await page.locator(".league-gear").count(),14);
+    const gear = page.locator('[data-push-league="ger.1"]');
+    await gear.tap();
+    assert(await page.isChecked("#showToday"));
+    await page.uncheck("#showToday");
+    await page.click("#appPushClose");
+    await page.tap('[data-tab="today"]');
+    await page.waitForSelector("#todayResults:not([aria-busy])");
+    assert.equal(await page.locator('[data-quick][data-league="ger.1"]').count(),0);
+    await page.tap('[data-tab="competitions"]');
+    await gear.tap();
+    assert(!await page.isChecked("#showToday"));
+    await page.check("#showToday");
+    await page.click("#appPushClose");
     assert.equal(await page.locator("#content").evaluate(el=>el.getAnimations().length),0);
     await page.tap('[data-tab="today"]');
     await page.locator("[data-quick]").first().tap();
@@ -394,7 +408,49 @@ async function run(){
     assert.equal(await page.locator("#returnToday.round-current .ph-calendar-dot").count(),1);
     assert.equal(await stepDate("return"),"Oggi - 17/12");
     assert.equal(await page.locator("#returnToday").count(),0);
-    for(const cup of ["champions","europa"]){
+    const fa = await context.newPage();
+    fa.on("pageerror",error=>errors.push(error.message));
+    await fa.clock.setFixedTime(new Date("2026-12-12T18:00:00Z"));
+    await fa.emulateMedia({reducedMotion:"reduce"});
+    await fa.addInitScript(()=>{delete window.PushManager});
+    let requests = 0;
+    await fa.route("https://**/*",route=>{
+      const url = new URL(route.request().url());
+      if(!url.pathname.endsWith("/scoreboard")) return route.abort();
+      const cup = url.pathname.includes("/eng.fa/");
+      if(cup && url.searchParams.get("dates")?.length===8) requests++;
+      const events = cup ? ["second-round","third-round"].map((slug,i)=>({
+        ...match,id:String(80+i),season:{year:2026,slug}
+      })) : [];
+      return route.fulfill({json:{leagues:[league],events},headers:{"Access-Control-Allow-Origin":"*"}});
+    });
+    await fa.goto(origin+"/serie-a-live/?league=eng.fa");
+    await fa.waitForSelector('[data-match-id="81"]');
+    assert.equal(await fa.textContent(".round-center"),"Terzo turno");
+    assert(await fa.isDisabled("#prevRound"));
+    await fa.click('[data-tab="stats"]');
+    await fa.click(".cup-stage summary");
+    assert.equal(await fa.locator(".cup-stage .mini-match").count(),1);
+    await fa.click('[data-tab="today"]');
+    await fa.waitForSelector("#todayResults:not([aria-busy])");
+    assert.equal(await fa.locator("#todayResults .match-card").count(),1);
+    await fa.click('[data-tab="competitions"]');
+    await fa.click('[data-push-league="eng.fa"]');
+    await fa.uncheck("#showToday");
+    await fa.click("#appPushClose");
+    await fa.reload();
+    await fa.click('[data-tab="competitions"]');
+    await fa.click('[data-push-league="eng.fa"]');
+    assert(!await fa.isChecked("#showToday"));
+    await fa.click("#appPushClose");
+    requests = 0;
+    await fa.click('[data-tab="today"]');
+    await fa.waitForSelector("#todayResults:not([aria-busy])");
+    assert.equal(requests,0);
+    assert.equal(await fa.locator("#todayResults .match-card").count(),0);
+    await fa.close();
+    for(const cup of ["champions","europa","europa.conf"]){
+      const weeks = cup==="europa.conf" ? 6 : 8;
       const uefa = await context.newPage();
       uefa.on("pageerror",error=>errors.push(error.message));
       await uefa.clock.setFixedTime(new Date("2026-12-17T09:00:00Z"));
@@ -405,7 +461,7 @@ async function run(){
       await uefa.route("https://**/*",route=>{
         const url = new URL(route.request().url());
         if(!url.pathname.endsWith("/scoreboard")) return route.abort();
-        const events = Array.from({length:8},(_,i)=>fixture(i+1,
+        const events = Array.from({length:weeks},(_,i)=>fixture(i+1,
           new Date(Date.UTC(2026,8,1+i*7,18)).toISOString(),"league-phase"));
         if(published) events.push(fixture(9,"2027-02-16T18:00Z","knockout-round-playoffs",1),
           fixture(10,"2027-02-23T18:00Z","knockout-round-playoffs",2),
@@ -415,7 +471,7 @@ async function run(){
       await uefa.goto(origin+"/serie-a-live/?league=uefa."+cup);
       await uefa.waitForSelector("#nextRound");
       const title = uefa.locator(".round-center");
-      assert.equal(await title.textContent(),"Giornata 8");
+      assert.equal(await title.textContent(),"Giornata "+weeks);
       for(const label of ["Playoff","Ottavi","Quarti","Semifinali","Finale"]){
         for(const leg of label==="Finale" ? [""] : [" · Andata"," · Ritorno"]){
           await uefa.click("#nextRound");
@@ -425,7 +481,7 @@ async function run(){
       }
       assert(await uefa.locator("#nextRound").isDisabled());
       await uefa.click("#todayBtn");
-      assert.equal(await title.textContent(),"Giornata 8");
+      assert.equal(await title.textContent(),"Giornata "+weeks);
       published = true;
       await uefa.reload();
       await uefa.waitForSelector("#nextRound");
