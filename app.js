@@ -989,7 +989,7 @@
     return results;
   }
 
-  // Only past, completed fixtures outside the initial 10-day window qualify.
+  // Never reuse a saved schedule near kickoff or for a manual refresh.
   // Cache failures must never prevent an online read.
   async function openSeasonCache(){
     try{
@@ -1003,16 +1003,17 @@
 
   async function seasonDay(day,cache){
     const url = `${SITE}/scoreboard?dates=${day}`;
-    const cutoff = fmtDateKey(new Date(Date.now()-11*86400000));
-    if(!cache || String(day) >= cutoff) return getJson(url);
+    const now = Date.now();
+    const future = String(day)>fmtDateKey(new Date(now+10*86400000));
+    if(!cache || (!future && String(day)>=fmtDateKey(new Date(now-10*86400000)))) return getJson(url);
     const saved = await cache.match(url).then(item=>item?.json()).catch(()=>null);
     if(saved?.expires > Date.now() && Array.isArray(saved.events) && saved.events.length){
       loadedCalendarDays.add(String(day));
       return saved;
     }
     const board = await getJson(url);
-    if(board.events.length && board.events.every(ev=>stateOf(ev)==="done")){
-      const expires = Date.now()+86400000;
+    if(board.events.length && board.events.every(ev=>stateOf(ev)===(future ? "pre" : "done"))){
+      const expires = Date.now()+(future ? 6*3600000 : 86400000);
       await cache.put(url,new Response(JSON.stringify({events:board.events,expires}))).catch(()=>{});
     }
     return board;
@@ -4132,7 +4133,7 @@
 
   const resultKey = "calcio-live:results:" + leagueId;
   let roundFetchedAt = 0;
-  function showSavedResults(){
+  function showSavedResults(refreshing=false){
     try{
       const data = JSON.parse(localStorage.getItem(resultKey));
       if(!Array.isArray(data?.rows) || !data.rows.length || !Number.isFinite(data.time)) return false;
@@ -4145,7 +4146,9 @@
       fragment.innerHTML = cards;
       fragment.content.querySelectorAll("button").forEach(button=>button.disabled=true);
       fragment.content.querySelectorAll(".match").forEach(card=>card.inert=true);
-      content.innerHTML = `<p class="message" role="status">Dati salvati il ${esc(label)} · Diretta non disponibile</p>`;
+      const title = data.title ? `<div class="round-nav"><div class="round-center page-title">${esc(data.title)}</div></div>` : "";
+      const status = refreshing ? "Aggiornamento in corso…" : "Diretta non disponibile";
+      content.innerHTML = title + `<div class="stand-live-note" data-saved-results role="status">Dati salvati il ${esc(label)} · ${status}</div>`;
       content.append(fragment.content);
       delete content.dataset.matchesRound;
       setUpdated(date);
@@ -4158,7 +4161,8 @@
     try{
       const rows = models.map(({id,date,home,away,status,statusText,fixtureNote,kickoff})=>
         ({id,date,home,away,status,statusText,fixtureNote,kickoff}));
-      localStorage.setItem(resultKey,JSON.stringify({time:roundFetchedAt,rows}));
+      const title = cupRoundLabels.get(selectedRound) || `Giornata ${selectedRound}`;
+      localStorage.setItem(resultKey,JSON.stringify({time:roundFetchedAt,title,rows}));
     }catch{ /* Private browsing or quota exceeded. */ }
   }
 
@@ -4184,7 +4188,7 @@
       content.dataset.matchesRound === String(selectedRound) &&
       content.querySelector(".match");
 
-    if(!alreadyShowingRound){
+    if(!alreadyShowingRound && !content.querySelector("[data-saved-results]")){
       loading(`Carico la giornata ${selectedRound}…`);
     }
 
@@ -5694,6 +5698,8 @@ document.querySelectorAll(".tab").forEach(btn=>{
       clearLegacyUiState();
 
       renderBrand();
+      // Paint the last known round before awaiting ESPN. Deep links keep their own destination.
+      if(!isMatchDeepLink && !requestedStats) showSavedResults(navigator.onLine!==false);
       await requestSeasonLoad();
 
       if(!isMatchDeepLink && activeTab==="matches" && ["standings","scorers"].includes(requestedStats)){

@@ -220,10 +220,29 @@ async function run(){
     await swipeFrom("#nextToday",-95);
     await checkDay("Oggi - 12/12");
     await touch.detach();
+    // Cold start with a slow scoreboard. The saved score must precede the response.
+    let resume;
+    const pending = new Promise(resolve=>{resume=resolve});
+    const delayedBoard = async route=>{
+      await pending;
+      const updatedMatch = {...match,competitions:[{competitors:competitors.map((team,i)=>
+        ({...team,score:i?"0":"2"}))}]};
+      return route.fulfill({json:{leagues:[league],events:[updatedMatch]},headers:{"Access-Control-Allow-Origin":"*"}});
+    };
+    await page.route("**/ita.1/scoreboard?**",delayedBoard);
+    await page.goto(origin+"/serie-a-live/");
+    await page.locator("[data-saved-results]").waitFor();
+    assert.equal(await score.textContent(),"1–0");
+    assert(await page.locator(".open-match").isDisabled());
+    resume();
+    await page.waitForSelector(".open-match:enabled");
+    assert.equal(await page.locator("[data-saved-results]").count(),0);
+    assert.equal(await score.textContent(),"2–0");
+    await page.unroute("**/ita.1/scoreboard?**",delayedBoard);
     await context.setOffline(true);
     await page.reload();
     await page.getByText(/Dati salvati il/).waitFor();
-    assert.equal(await score.textContent(),"1–0");
+    assert.equal(await score.textContent(),"2–0");
     assert(await page.locator(".open-match").isDisabled());
     await context.setOffline(false);
     await page.waitForSelector(".open-match:enabled");

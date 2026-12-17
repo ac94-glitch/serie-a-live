@@ -1,10 +1,10 @@
 // Change the release and the asset query strings together for each shell update.
 const prefix = "calcio-live:" + self.registration.scope + ":";
-const cacheName = prefix + "3173";
+const cacheName = prefix + "3174";
 const absolute = path => new URL(path, self.registration.scope).href;
 const entry = absolute("index.html");
 const assets = new Set([
-  "style.css?v=3172", "app.js?v=3173", "comparison.js?v=3171", "motion.js?v=2", "push.js?v=20", "manifest.json",
+  "style.css?v=3172", "app.js?v=3174", "comparison.js?v=3171", "motion.js?v=2", "push.js?v=20", "manifest.json",
   ...[32,180,192,512].map(size => "calcio-live-icon-" + size + ".png")
 ].map(absolute));
 
@@ -29,6 +29,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  const release = url.searchParams.get("release");
   url.search = "";
   const navigation = request.mode === "navigate" &&
     (url.href === self.registration.scope || url.href === entry);
@@ -38,7 +39,9 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cached = await caches.match(navigation ? entry : request.url, {cacheName})
       .catch(() => undefined);
-    if (!navigation && cached) return cached;
+    // A versioned link or a forced reload can explicitly request a newer shell.
+    // Normal launches use the HTML installed together with this worker's assets.
+    if (cached && (!navigation || (!release && request.cache !== "reload" && request.cache !== "no-cache"))) return cached;
     try {
       const response = await fetch(request);
       return cached && response.status >= 500 ? cached : response;
