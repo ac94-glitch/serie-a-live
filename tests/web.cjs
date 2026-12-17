@@ -92,6 +92,8 @@ async function run(){
       animation.finish();
       return [matrix.m41,matrix.m42];
     });
+    // Pause before crossing the browser boundary so a slow runner cannot miss the animation.
+    const paused = await page.addStyleTag({content:".match-page-shell{animation-play-state:paused!important}"});
     await page.tap(".open-match");
     await page.waitForSelector("#matchPage[open]");
     const positions = await page.locator(".match-page-shell").evaluate(sheet=>{
@@ -109,6 +111,7 @@ async function run(){
       tops.push(sheet.getBoundingClientRect().top);
       return tops;
     });
+    await paused.evaluate(el=>el.remove());
     assert(positions[0]-positions.at(-1)>150);
     assert(positions.every((y,i)=>!i || y<=positions[i-1]+0.1),JSON.stringify(positions));
     assert.equal(await page.locator("#matchPage").evaluate(el=>el.scrollTop),0);
@@ -125,6 +128,15 @@ async function run(){
     assert.deepEqual(await checkClose("teamSheetTitle","teamSheetClose"),reference);
     await page.tap("#teamSheetClose");
     await page.waitForSelector("#teamSheet",{state:"hidden"});
+    await page.evaluate(()=>{
+      const content = document.getElementById("content");
+      content.animate = function(...args){
+        delete this.animate;
+        const animation = this.animate(...args);
+        animation.pause();
+        return animation;
+      };
+    });
     await page.click('[data-tab="today"]');
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
     const pageOffset = await offsetAt100("#content");
@@ -382,6 +394,48 @@ async function run(){
     assert.equal(await page.locator("#returnToday.round-current .ph-calendar-dot").count(),1);
     assert.equal(await stepDate("return"),"Oggi - 17/12");
     assert.equal(await page.locator("#returnToday").count(),0);
+    for(const cup of ["champions","europa"]){
+      const uefa = await context.newPage();
+      uefa.on("pageerror",error=>errors.push(error.message));
+      await uefa.clock.setFixedTime(new Date("2026-12-17T09:00:00Z"));
+      await uefa.emulateMedia({reducedMotion:"reduce"});
+      const fixture = (id,date,slug,leg)=>({...match,id:String(id),date,season:{year:2026,slug},
+        competitions:[{competitors,leg:leg && {value:leg}}]});
+      let published = false;
+      await uefa.route("https://**/*",route=>{
+        const url = new URL(route.request().url());
+        if(!url.pathname.endsWith("/scoreboard")) return route.abort();
+        const events = Array.from({length:8},(_,i)=>fixture(i+1,
+          new Date(Date.UTC(2026,8,1+i*7,18)).toISOString(),"league-phase"));
+        if(published) events.push(fixture(9,"2027-02-16T18:00Z","knockout-round-playoffs",1),
+          fixture(10,"2027-02-23T18:00Z","knockout-round-playoffs",2),
+          fixture(17,"2027-05-29T18:00Z","final"));
+        return route.fulfill({json:{leagues:[league],events},headers:{"Access-Control-Allow-Origin":"*"}});
+      });
+      await uefa.goto(origin+"/serie-a-live/?league=uefa."+cup);
+      await uefa.waitForSelector("#nextRound");
+      const title = uefa.locator(".round-center");
+      assert.equal(await title.textContent(),"Giornata 8");
+      for(const label of ["Playoff","Ottavi","Quarti","Semifinali","Finale"]){
+        for(const leg of label==="Finale" ? [""] : [" · Andata"," · Ritorno"]){
+          await uefa.click("#nextRound");
+          assert.equal(await title.textContent(),label+leg);
+          assert.match(await uefa.locator("#content .message").textContent(),/attesa di sorteggio/);
+        }
+      }
+      assert(await uefa.locator("#nextRound").isDisabled());
+      await uefa.click("#todayBtn");
+      assert.equal(await title.textContent(),"Giornata 8");
+      published = true;
+      await uefa.reload();
+      await uefa.waitForSelector("#nextRound");
+      assert.equal(await title.textContent(),"Playoff · Andata");
+      await uefa.waitForSelector('[data-match-id="9"]');
+      await uefa.click("#nextRound");
+      await uefa.waitForSelector('[data-match-id="10"]');
+      assert.equal(await title.textContent(),"Playoff · Ritorno");
+      await uefa.close();
+    }
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }

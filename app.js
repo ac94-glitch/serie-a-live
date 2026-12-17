@@ -1128,36 +1128,70 @@
       }
     }
     allEvents = [...unique.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
-    const groups = new Map();
-    const phases = {
-      "knockout-round-playoffs":"Playoff","knockout-phase-play-offs":"Playoff",
-      "round-of-16":"Ottavi","quarterfinals":"Quarti","quarter-finals":"Quarti",
-      "semifinals":"Semifinali","semi-finals":"Semifinali","final":"Finale"
+    // Keep the knockout slots in bracket order even before the draw.
+    const knockout = new Map([
+      ["playoff","Playoff"],["round-of-16","Ottavi"],
+      ["quarterfinals","Quarti"],["semifinals","Semifinali"],["final","Finale"]
+    ]);
+    const aliases = {
+      "knockout-round-playoffs":"playoff","knockout-phase-play-offs":"playoff",
+      "knockout-round-play-offs":"playoff","knockout-phase-playoffs":"playoff",
+      "quarter-finals":"quarterfinals","semi-finals":"semifinals"
     };
-    let leagueRound = 0;
+    const weeks = new Map();
+    const stages = new Map();
+    const other = new Map();
+    for(const ev of allEvents){
+      const slug = ev.season.slug || "";
+      const stage = aliases[slug] || slug;
+      if(knockout.has(stage)){
+        if(!stages.has(stage)) stages.set(stage,[]);
+        stages.get(stage).push(ev);
+        continue;
+      }
+      const date = new Date(ev.date);
+      date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+      const key = stage+"-"+fmtDateKey(date);
+      const bucket = stage==="league-phase" ? weeks : other;
+      if(!bucket.has(key)) bucket.set(key,[]);
+      bucket.get(key).push(ev);
+    }
     cupRoundLabels.clear();
     calendarRoundByDate.clear();
-    for(const ev of allEvents){
-      const stage = ev.season.slug || "";
-      const comp = ev.competitions?.[0];
-      const leg = Number(comp?.leg?.value);
-      const date = new Date(ev.date);
-      const day = fmtDateKey(date);
-      date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
-      const key = phases[stage] ? stage+"-"+leg : stage+"-"+fmtDateKey(date);
-      if(!groups.has(key)){
-        const n = groups.size+1;
-        groups.set(key,{number:n,events:[]});
-        const label = stage === "league-phase" ? "Giornata "+(++leagueRound)
-          : phases[stage] || comp?.series?.title || "Turno UEFA";
-        cupRoundLabels.set(n,label+(leg === 1 ? " · Andata" : leg === 2 ? " · Ritorno" : ""));
+    rounds = {};
+    function addRound(label,events){
+      const number = cupRoundLabels.size+1;
+      cupRoundLabels.set(number,label);
+      rounds[number] = events;
+      for(const ev of events){
+        const day = fmtDateKey(new Date(ev.date));
+        calendarRoundByDate.set(day,number);
+        loadedCalendarDays.add(day);
       }
-      const group = groups.get(key);
-      group.events.push(ev);
-      calendarRoundByDate.set(day,group.number);
-      loadedCalendarDays.add(day);
     }
-    rounds = Object.fromEntries([...groups.values()].map(g=>[g.number,g.events]));
+    for(const events of other.values()){
+      addRound(events[0].competitions?.[0]?.series?.title || "Turno UEFA",events);
+    }
+    const matchdays = [...weeks.values()];
+    for(let i=0;i<Math.max(8,matchdays.length);i++){
+      addRound("Giornata "+(i+1),matchdays[i] || []);
+    }
+    for(const [stage,label] of knockout){
+      const events = stages.get(stage) || [];
+      if(stage==="final"){
+        addRound(label,events);
+        continue;
+      }
+      const legs = [[],[]];
+      for(const ev of events){
+        const leg = ev.competitions?.[0]?.leg;
+        const value = Number(leg?.value ?? leg);
+        const second = value===2 || (value!==1 && Date.parse(ev.date)-Date.parse(events[0].date)>=5*86400000);
+        legs[second ? 1 : 0].push(ev);
+      }
+      addRound(label+" · Andata",legs[0]);
+      addRound(label+" · Ritorno",legs[1]);
+    }
     seasonCalendarLoaded = true;
     currentRound = detectCurrentRound();
     selectedRound = currentRound;
@@ -4228,7 +4262,11 @@
 
     saveResults(models);
     html += matchSectionsHtml(models);
-    if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
+    if(!models.length){
+      const pending = competition.cup && !cupRoundLabels.get(selectedRound)?.startsWith("Giornata");
+      const message = pending ? "Partite in attesa di sorteggio o definizione." : "Nessuna partita disponibile per questa giornata.";
+      html += `<div class="message" role="status">${message}</div>`;
+    }
 
     const animateGroups = alreadyShowingRound ? captureGroupMove() : null;
     content.innerHTML = html;
