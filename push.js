@@ -157,6 +157,7 @@
         const img = document.createElement("img");
         img.alt = "";
         img.className = "club-crest";
+        img.dataset.club = name;
         img.loading = "lazy";
         img.src = logo;
         row.append(img);

@@ -365,6 +365,10 @@ async function run(){
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.tap('[data-tab="competitions"]');
     assert.equal(await page.locator(".league-gear").count(),14);
+    await page.locator(".competition-card img").evaluateAll(async images=>{
+      if(images.length!==14) throw Error("Loghi competizioni mancanti");
+      await Promise.all(images.map(image=>image.decode()));
+    });
     const gear = page.locator('[data-push-league="ger.1"]');
     await gear.tap();
     assert(await page.isChecked("#showToday"));

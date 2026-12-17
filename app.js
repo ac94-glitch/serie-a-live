@@ -6,20 +6,20 @@
     "uefa.europa": {name:"Europa League", country:"Europa", logo:2310, cup:true},
     "uefa.europa.conf": {name:"Conference League", country:"Europa", logo:20296, cup:true},
     "ita.1": {name:"Serie A", country:"Italia", logo:12},
-    "ita.coppa_italia": {name:"Coppa Italia", country:"Italia", logo:3956, cup:true},
+    "ita.coppa_italia": {name:"Coppa Italia", country:"Italia", logo:2192, cup:true},
     "esp.1": {
       name:"LaLiga", country:"Spagna", logo:15,
       // The 2026/27 ESPN fixture IDs form 38 verified blocks of 10.
       matchdays:{season:2026, firstId:401882926, lastId:401882547}
     },
-    "esp.copa_del_rey": {name:"Copa del Rey", country:"Spagna", logo:3951, cup:true},
+    "esp.copa_del_rey": {name:"Copa del Rey", country:"Spagna", logo:80, cup:true},
     "eng.1": {name:"Premier League", country:"Inghilterra", logo:23},
-    "eng.fa": {name:"FA Cup", country:"Inghilterra", logo:3918, cup:true},
-    "eng.league_cup": {name:"Carabao Cup", country:"Inghilterra", logo:3920, cup:true},
+    "eng.fa": {name:"FA Cup", country:"Inghilterra", logo:40, cup:true},
+    "eng.league_cup": {name:"Carabao Cup", country:"Inghilterra", logo:41, cup:true},
     "ger.1": {name:"Bundesliga", country:"Germania", logo:10},
-    "ger.dfb_pokal": {name:"DFB-Pokal", country:"Germania", logo:3954, cup:true},
+    "ger.dfb_pokal": {name:"DFB-Pokal", country:"Germania", logo:2061, cup:true},
     "fra.1": {name:"Ligue 1", country:"Francia", logo:9},
-    "fra.coupe_de_france": {name:"Coupe de France", country:"Francia", logo:3952, cup:true}
+    "fra.coupe_de_france": {name:"Coupe de France", country:"Francia", logo:182, cup:true}
   };
   const cups = globalThis.CalcioCups;
   const tableTitle = id=>cups.stages[id] ? "Tabellone" : "Classifica";
@@ -137,9 +137,9 @@
       ${html}`;
   }
   function leagueLogoHtml(logo){
-    const logoBase = "https://a.espncdn.com/i/leaguelogos/soccer/";
+    const source = window.competitionLogos[logo];
     return `<span class="league-crest">
-      <img class="competition-crest" src="${logoBase}500/${logo}.png" alt="">
+      <img class="competition-crest" data-logo="${logo}" src="${source}" alt="">
     </span>`;
   }
 
@@ -616,10 +616,19 @@
     if(!source){
       const original = img.getAttribute("src");
       if(!original) return;
-      source = {original,alternative:espnDarkCrestUrl(original)};
+      source = {original,alternative:img.dataset.logo ? window.competitionLogos["d"+img.dataset.logo] : espnDarkCrestUrl(original)};
       crestSources.set(img,source);
       img.addEventListener("error",()=>{
-        if(img.getAttribute("src") !== source.alternative) return;
+        if(img.getAttribute("src") !== source.alternative){
+          if(img.getAttribute("src") !== source.original || !img.matches(".club-crest")) return;
+          if(source.original.startsWith("data:image/svg+xml,")) return;
+          const id = source.original.match(/teamlogos\/soccer\/[^/]+\/(\d+)\./)?.[1];
+          const backup = alternateClubLogo(id);
+          source.original = backup || clubMonogram(img.dataset.club || img.alt || img.parentElement.textContent);
+          source.alternative = "";
+          img.src = source.original;
+          return;
+        }
         unavailableDarkCrests.add(source.alternative);
         syncCrest(img,document.documentElement.classList.contains("theme-dark"));
       });
@@ -657,8 +666,129 @@
     return /\batalanta\b/i.test(String(name||"")) ? ATALANTA_2026_LOGO : (url || "");
   }
 
+  // ESPN team ID to FotMob crest ID for clubs without ESPN artwork.
+  const alternateClubs = {
+    4002:6099, // Potenza
+    131836:189481, // Union Brescia
+    4347:8545, // Ravenna
+    131787:1175594, // SC St. Tönis
+    6610:9743, // SV Waldhof Mannheim
+    131218:1073473, // Hemelingen
+    18747:145630, // Lüneburger SK Hansa
+    17492:276267, // Viktoria Köln
+    7891:7774, // Eintracht Trier
+    6631:94941, // SG Sonnenhof Großaspch
+    19233:343377, // SSV Jeddeloh II
+    7277:2393, // Bahlinger SC 1929
+    21508:555501, // Schott
+    131786:860781, // VFB Krieschow
+    21957:208110, // Westfalia Rhynern
+    22272:1072445, // 1. FC Phönix Lübeck
+    9705:8296, // Rot-Weiss Essen
+    6325:7783, // SC Verl 1924
+    20735:339999, // VSG Altglienicke
+    6318:7761, // Hallescher FC
+    21306:7826, // AS Cannes
+    9009:8582, // Rouen
+    7733:4089, // Bayonne
+    134120:801217, // Oberlauterbach
+    134148:238901, // Stade Bordelais
+    14439:291993, // Pontarlier
+    134085:292031, // Les Ulis
+    10689:191091, // St-Ouen L'Aumone
+    21303:238957, // ES Thaon
+    9010:6378, // Epinal
+    19388:402309, // FC Limonest
+    21769:297586, // La Tamponnaise
+    19386:6253, // Saint-Pryvé Saint Hilaire
+    7729:47205, // Chateaubriant
+    21772:238930, // Lannion
+    22139:402290, // Racing Club de France
+    134089:1827872, // St Paul en Jarez
+    134092:1198323, // Union Cosnoise
+    134087:1103615, // Saint-Pierre Milizac
+    134106:293333, // Castanet
+    12957:238967, // Sablé FC
+    16925:293303, // Bressuire
+    17621:2513, // Anglet Genets
+    18400:238687, // FC Fleury 91
+    134101:1656, // Pays de Saint-Omer
+    18064:7785, // Racing Besancon
+    134135:2390685, // Riviera
+    17623:591794, // US Marseille Endoume
+    134129:292125, // Reipertswiller
+    131403:190104, // Atlético Calatayud
+    20776:357266, // Anaitasuna
+    133844:477697, // UB Lebrijana
+    133847:2341117, // Auriense Cented Academy
+    133842:189591, // Ribadesella
+    133843:190128, // Sporting de Alcázar
+    133832:2341166, // Atlético Pinatarense
+    133846:2341167, // Tavernes de la Valldigna
+    131412:210147, // Maracena
+    133831:2360741, // Sporting Hortaleza
+    18334:189638, // AE Prat
+    22432:190105, // CD Cuarte
+    133839:2066167, // CF Calamocha
+    21290:189639, // CE Europa
+    6856:8228, // Sestao
+    133845:2066184, // UD Castellonense
+    131463:8316, // Alcalá
+    131465:189690, // Atlético Tordesillas
+    133834:627898, // Ciudad De Lucena
+    6825:2244, // Gimnastica Segoviana
+    20824:770923, // Llanera
+    9141:2243, // Don Benito
+    22430:1686598, // CD Extremadura
+    21722:1394294, // Manresa
+    5424:8229, // Sant Andreu
+    22080:474525, // Arosa
+    3748:7862, // Pontevedra
+    21717:1394299, // Atlético Paso
+    12585:190055, // CD Tudelano
+    21713:209025, // Manacor
+    2571:8479, // Recreativo Huelva
+    7041:8211, // Peña Sport
+    14263:141784, // Atlético Baleares
+    8961:96929, // Coruxo
+    17565:4031, // Zamora CF
+    9414:189750, // Poblense
+    18342:2428, // San Sebastián de los Reyes
+    20821:189807, // Coria
+    131466:189778, // Cieza
+    9449:161849, // Antequera CF
+    21299:278806, // Aguilas
+    17888:189609, // CD Laredo
+    17569:210848, // CD Varea
+    4475:6256, // Conquense
+    22084:189602, // Covadonga
+    6858:161741, // Guijuelo
+    22439:189689, // Real Ávila
+    19294:780591, // Unionistas de Salamanca
+    17570:8356, // Gimnástica Torrelavega
+    131474:1784666, // UD Ourense
+    3835:9868, // Xerez
+    2804:6314, // Weston-super-Mare
+  };
+  function alternateClubLogo(id){
+    return Object.hasOwn(alternateClubs,id) ?
+      `https://images.fotmob.com/image_resources/logo/teamlogo/${alternateClubs[id]}.png` : "";
+  }
+
+  function clubMonogram(name){
+    const code = String(name || "").trim().replace(/^(AC|FC|AS|SS|US|CD|SC|UD)\s+/i,"")
+      .replace(/[^\p{L}\d]/gu,"").slice(0,3).toUpperCase() || "—";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="#213956" stroke="#9bbceb" stroke-width="2" d="M6 6H58V30Q58 50 32 61Q6 50 6 30Z"/><text x="32" y="36" text-anchor="middle" fill="white" font-family="sans-serif" font-size="17" font-weight="bold">${code}</text></svg>`;
+    return "data:image/svg+xml,"+encodeURIComponent(svg);
+  }
+
+  function clubLogoById(id){
+    return alternateClubLogo(id) || (/^\d+$/.test(id) ? `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png` : "");
+  }
+
   function teamLogo(c){
-    return officialTeamLogo(c?.team?.logo || c?.team?.logos?.[0]?.href || "",teamName(c));
+    const name = teamName(c);
+    return officialTeamLogo(c?.team?.logo || c?.team?.logos?.[0]?.href || clubLogoById(c?.team?.id || c?.id),name) || clubMonogram(name);
   }
 
   function cleanHexColor(value){
@@ -3287,10 +3417,9 @@
   function miniCrest(team){
     const code = team.code || team.name.replace(/^(AC|FC|AS|SS|US|SSC)\s+/i,"")
       .replace(/[^\p{L}\d]/gu,"").slice(0,3).toUpperCase();
-    const logo = team.logo || (/^\d+$/.test(team.id) ?
-      `https://a.espncdn.com/i/teamlogos/soccer/500/${team.id}.png` : "");
+    const logo = team.logo || clubLogoById(team.id);
     return `<span class="mini-crest" aria-hidden="true">
-      ${logo ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(logo)}" alt="" width="46" height="46">` : ""}
+      ${logo ? `<img class="${clubCrestClass(team.name,team.id).trim()}" data-club="${esc(team.name)}" src="${esc(logo)}" alt="" width="46" height="46">` : ""}
       <span>${esc(code || "—")}</span></span>`;
   }
 
@@ -3432,7 +3561,7 @@
     return `<div class="match-page-summary match-tint ${appearance}">
       <div class="match-page-team">
         ${m.home.logo
-          ? `<img class="${clubCrestClass(m.home.name,m.home.id).trim()}" src="${esc(m.home.logo)}" alt="${esc(m.home.name)}" loading="eager">`
+          ? `<img class="${clubCrestClass(m.home.name,m.home.id).trim()}" data-club="${esc(m.home.name)}" src="${esc(m.home.logo)}" alt="${esc(m.home.name)}" loading="eager">`
           : `<span class="match-page-team-only">${esc(m.home.name)}</span>`
         }
       </div>
@@ -3446,7 +3575,7 @@
 
       <div class="match-page-team">
         ${m.away.logo
-          ? `<img class="${clubCrestClass(m.away.name,m.away.id).trim()}" src="${esc(m.away.logo)}" alt="${esc(m.away.name)}" loading="eager">`
+          ? `<img class="${clubCrestClass(m.away.name,m.away.id).trim()}" data-club="${esc(m.away.name)}" src="${esc(m.away.logo)}" alt="${esc(m.away.name)}" loading="eager">`
           : `<span class="match-page-team-only">${esc(m.away.name)}</span>`
         }
       </div>
@@ -3694,7 +3823,7 @@
 
   function matchTeamHtml(team,side,{interactive=true,showName=true}={}){
     const crest = team.logo
-      ? `<img class="${clubCrestClass(team.name,team.id).trim()}" src="${esc(team.logo)}" alt="" loading="lazy">`
+      ? `<img class="${clubCrestClass(team.name,team.id).trim()}" data-club="${esc(team.name)}" src="${esc(team.logo)}" alt="" loading="lazy">`
       : esc(String(team.name || "—").charAt(0));
     const logo = `<span class="team-crest" aria-hidden="true">${crest}</span>`;
     const control = interactive ? `<button class="team-open" type="button" data-team-open
@@ -4648,7 +4777,7 @@
 
       rows.forEach((row,index)=>{
         const team = row.team || {};
-        const logo = officialTeamLogo(team.logos?.[0]?.href || team.logo || "",team.shortDisplayName||team.displayName||team.name);
+        const logo = teamLogo({team,id:row.id});
         const pos = projected
           ? index + 1
           : (row.baseRank || index + 1);
@@ -4672,7 +4801,7 @@
             data-team-logo="${esc(logo)}"
             aria-label="${quick ? "" : "Apri scheda "}${esc(team.shortDisplayName||team.displayName||team.name||"—")}"
           >
-            ${logo?`<img class="${clubCrestClass(team.shortDisplayName||team.displayName||team.name,row.id).trim()}" src="${esc(logo)}" alt="" loading="lazy">`:""}
+            ${logo?`<img class="${clubCrestClass(team.shortDisplayName||team.displayName||team.name,row.id).trim()}" data-club="${esc(team.shortDisplayName||team.displayName||team.name)}" src="${esc(logo)}" alt="" loading="lazy">`:""}
             <span>${esc(team.shortDisplayName||team.displayName||team.name||"—")}</span>
           </button>
           <div class="num">${esc(row.gp)}</div>
@@ -5010,7 +5139,7 @@
     logo = officialTeamLogo(logo,name);
     return `<div class="team-sheet-top">
       ${logo
-        ? `<img class="team-sheet-logo${clubCrestClass(name)}" src="${esc(logo)}" alt="" loading="eager">`
+        ? `<img class="team-sheet-logo${clubCrestClass(name)}" data-club="${esc(name)}" src="${esc(logo)}" alt="" loading="eager">`
         : `<span class="team-sheet-logo" aria-hidden="true"></span>`
       }
 
@@ -5419,7 +5548,7 @@
           <div class="rank">${r.rank}</div>
           <div class="player">
             ${logo
-              ? `<img class="player-logo${clubCrestClass(r.team)}" src="${esc(logo)}" alt="" loading="lazy">`
+              ? `<img class="player-logo${clubCrestClass(r.team)}" data-club="${esc(r.team)}" src="${esc(logo)}" alt="" loading="lazy">`
               : `<span class="player-logo" aria-hidden="true"></span>`
             }
             <div class="player-name">${esc(r.name)}</div>
