@@ -71,6 +71,7 @@
   let standingsBaseFetchedAt = 0;
   let standingsRequest = null;
   const pendingStandingFinals = new Map();
+  const leaderLimit = 50;
   let scorersCache = null;
   let leadersRenderToken = 0;
   let cardPlaysCache = new Map();
@@ -5202,6 +5203,7 @@
 
     return [...totals.values()]
       .sort((a,b)=>b.value-a.value || a.name.localeCompare(b.name,"it"))
+      .slice(0,leaderLimit)
       .map((r,i)=>({rank:i+1,...r}));
   }
 
@@ -5247,7 +5249,7 @@
     return result;
   }
 
-  async function assistRows(){
+  async function assistRows(token,progress){
     const cache = loadAssistCache();
     const live = {};
     let incomplete = false;
@@ -5257,19 +5259,27 @@
 
     const toFetch = started.filter(ev => {
       if(stateOf(ev) === "live") return true;
+      const teams = ev.competitions?.[0]?.competitors;
+      if(teams?.length===2 && teams.every(t=>competitorScoreNumber(t,null)===0)){
+        delete cache[ev.id];
+        return false;
+      }
       const record = cache[ev.id];
       if(!Array.isArray(record?.assists)) return true;
       // Recent match reports can still receive an assist after the final whistle.
       return Date.now()-Date.parse(ev.date) < 48*3600000 && Date.now()-record.checked > 10*60000;
     });
 
+    const total = toFetch.length;
+    const current = ()=>token===leadersRenderToken && activeTab==="stats" && activeStatsTab==="assists";
     let done = 0;
+    if(total) progress(0,total);
     const worker = async () => {
-      while(toFetch.length){
+      while(toFetch.length && current()){
         const ev = toFetch.shift();
         try{
-          summaryCache.delete(ev.id);
-          const summary = await summaryFor(ev);
+          // Read the report without retaining a full season of summaries in memory.
+          const summary = await getJson(`${SITE}/summary?event=${encodeURIComponent(ev.id)}`);
           if(!summary.header?.competitions?.length) throw new Error("Tabellino incompleto");
           const list = assistsFromSummary(summary, ev);
           const report = summary.header.competitions[0];
@@ -5283,16 +5293,16 @@
           incomplete = true;
         }
         done++;
-        if(activeTab === "stats" && activeStatsTab === "assists" && toFetch.length){
-          content.innerHTML = `<div class="message"><div class="spinner"></div>Carico gli assist… ${done}/${done + toFetch.length}</div>`;
-        }
+        if(!current()) return;
+        if(done%20===0) saveAssistCache(cache);
+        if(done<total) progress(done,total);
       }
     };
 
     const concurrency = Math.min(6, Math.max(1, toFetch.length));
     await Promise.all(Array.from({length:concurrency}, worker));
+    if(!current()) return null;
     saveAssistCache(cache);
-    if(incomplete && activeTab === "stats" && activeStatsTab === "assists") showError("Classifica assist parziale. Alcuni tabellini sono temporaneamente indisponibili.");
 
     const totals = new Map();
     for(const ev of started){
@@ -5305,32 +5315,17 @@
       }
     }
 
-    return [...totals.values()]
+    const rows = [...totals.values()]
       .sort((a,b)=>b.value-a.value || a.name.localeCompare(b.name,"it"))
+      .slice(0,leaderLimit)
       .map((r,i)=>({rank:i+1,...r}));
-  }
-
-  async function makeLeaderRows(type){
-    // Marcatori e Assist dipendono dall'intera stagione.
-    // Il calendario completo viene scaricato solo quando davvero serve
-    // (oppure nel frattempo è già stato idratato in background).
-    await ensureSeasonCalendar();
-
-    if(type === "scorers"){
-      // Marcatori: conteggio diretto di ogni evento "Goal" di tutte le partite
-      // del campionato già scaricate dal calendario ESPN. Autogol esclusi; rigori inclusi.
-      return seasonScorerRows();
-    }
-
-    // Assist: vengono conteggiati solo quando ESPN indica esplicitamente
-    // un secondo atleta coinvolto nell'evento gol.
-    return assistRows();
+    return {rows,incomplete};
   }
 
   function leadersHtml(rows){
       let html = '<div class="table-card stats-table">';
       rows.forEach(r=>{
-        const logo = r.logo || leaderTeamLogo(r.team);
+        const logo = r.logo ?? leaderTeamLogo(r.team);
 
         html += `<div class="leader-row">
           <div class="rank">${r.rank}</div>
@@ -5350,29 +5345,54 @@
 
   async function renderLeaders(type){
     clearError();
-    const isGoals = type === "scorers";
-    loading(isGoals ? "Carico i marcatori…" : "Carico gli assist…");
+    const token = ++leadersRenderToken;
+    const current = ()=>token===leadersRenderToken && activeTab==="stats" && activeStatsTab===type;
+    const goals = type==="scorers";
+    const key = `calcio-top:${leagueId}:${seasonYear}:${type}`;
+    let saved = [];
     try{
-      const token = ++leadersRenderToken;
-      let rows = isGoals ? scorersCache : null;
-
-      if(!rows){
-        rows = await makeLeaderRows(type);
-        if(isGoals && token === leadersRenderToken && !liveLeagueEvents().length) scorersCache = rows;
+      const data = JSON.parse(localStorage.getItem(key));
+      if(Array.isArray(data) && data.every(r=>r && Number.isInteger(r.rank))) saved = data.slice(0,leaderLimit);
+    }catch{}
+    const preview = saved.length ? leadersHtml(saved) : skeletonTableHtml(8);
+    content.innerHTML = wrapStatsHtml(`<div class="stand-live-note" id="leaderProgress" role="status"></div>${preview}`);
+    const status = document.getElementById("leaderProgress");
+    const prefix = saved.length ? "Ultimi dati salvati · " : "";
+    status.textContent = prefix+"Aggiornamento…";
+    try{
+      await ensureSeasonCalendar();
+      if(!current()) return;
+      let rows;
+      if(goals){
+        rows = scorersCache || seasonScorerRows();
+        if(!liveLeagueEvents().length) scorersCache = rows;
+      }else{
+        const result = await assistRows(token,(done,total)=>{
+          status.textContent = prefix+`Tabellini verificati: ${done}/${total}`;
+        });
+        if(!current() || !result) return;
+        if(result.incomplete){
+          if(saved.length) throw new Error("Dati parziali");
+          showError("Classifica assist parziale. Alcuni tabellini sono temporaneamente indisponibili.");
+        }
+        rows = result.rows;
+        if(result.incomplete && rows.length){
+          content.innerHTML = wrapStatsHtml(leadersHtml(rows));
+          return;
+        }
       }
-
-      if(token !== leadersRenderToken || activeTab !== "stats" || activeStatsTab !== type) return;
-
       if(!rows.length){
-        content.innerHTML = wrapStatsHtml(`<div class="message">${isGoals ? "Nessun marcatore" : "Nessun assist"} disponibile al momento.</div>`);
+        content.innerHTML = wrapStatsHtml(`<div class="message">${goals ? "Nessun marcatore" : "Nessun assist"} disponibile al momento.</div>`);
+        try{ localStorage.removeItem(key); }catch{}
         return;
       }
-      const html = leadersHtml(rows);
-      content.innerHTML = activeTab === "stats" ? wrapStatsHtml(html) : html;
-
-    }catch(e){
-      if(activeTab === "stats" && activeStatsTab === type) content.innerHTML = wrapStatsHtml(`<div class="message">${isGoals ? "La classifica marcatori" : "La classifica assist"} non è disponibile in questo momento.</div>`);
-      showError("Non riesco a leggere tutte le statistiche dai tabellini ESPN in questo momento.");
+      const ranked = rows.map(r=>({...r,logo:leaderTeamLogo(r.team)}));
+      try{ localStorage.setItem(key,JSON.stringify(ranked)); }catch{}
+      content.innerHTML = wrapStatsHtml(leadersHtml(ranked));
+    }catch{
+      if(!current()) return;
+      if(saved.length) status.textContent = "Ultimi dati salvati · Aggiornamento non disponibile";
+      else content.innerHTML = wrapStatsHtml('<div class="message">Classifica non disponibile in questo momento.</div>');
     }
   }
 

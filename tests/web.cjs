@@ -168,6 +168,38 @@ async function run(){
     await page.keyboard.press("Escape");
     await page.waitForSelector("#quickStats",{state:"hidden"});
     assert(await page.locator('[data-tab="today"].active').count());
+    // Il limite si applica dopo il conteggio: anche l'ultimo nome può essere primo.
+    const details = Array.from({length:61},(_,i)=>{
+      const id = i===60 ? 59 : i;
+      return {scoringPlay:true,team:{id:"1"},athletesInvolved:[
+        {id:"g"+id,displayName:"Gol "+id},{id:"a"+id,displayName:"Assist "+id}
+      ]};
+    });
+    const reports = [];
+    await page.route("**/ita.1/**",route=>{
+      const url = new URL(route.request().url());
+      const report = {competitors,details};
+      if(url.pathname.endsWith("/summary")){
+        reports.push(url.searchParams.get("event"));
+        return route.fulfill({json:{header:{competitions:[report]}},headers:{"Access-Control-Allow-Origin":"*"}});
+      }
+      if(!url.pathname.endsWith("/scoreboard")) return route.fallback();
+      const events = [{...match,competitions:[report]},
+        {...match,id:"43",competitions:[{competitors:competitors.map(c=>({...c,score:"0"}))}]}];
+      return route.fulfill({json:{leagues:[league],events},headers:{"Access-Control-Allow-Origin":"*"}});
+    });
+    await page.reload();
+    await page.waitForSelector(".match-card");
+    await page.click('[data-tab="stats"]');
+    for(const tab of ["scorers","assists","scorers","assists"]){
+      await page.click(`[data-stats-tab="${tab}"]`);
+      await page.waitForSelector("#leaderProgress",{state:"detached"});
+      const list = page.locator("#content .leader-row");
+      await list.first().waitFor();
+      assert.equal(await list.count(),50);
+      assert.equal(await list.first().locator(".player-name").textContent(),tab==="scorers"?"Gol 59":"Assist 59");
+    }
+    assert.deepEqual(reports,["42"]);
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }
