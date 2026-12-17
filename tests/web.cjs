@@ -151,12 +151,26 @@ async function run(){
         card.querySelectorAll(".team-crest").length===2 && card.querySelector(".scorebox .ko");
     })));
     assert.equal(await page.locator("#todayResults .match-competition").count(),0);
+    const touch = await context.newCDPSession(page);
+    async function swipe(x,y,dx,dy=0){
+      const send = (type,t)=>touch.send("Input.dispatchTouchEvent",{type,
+        touchPoints:type==="touchEnd" ? [] : [{x:x+t*dx,y:y+t*dy}]});
+      await send("touchStart",0);
+      for(let i=1;i<=5;i++) await send("touchMove",i/5);
+      await send("touchEnd",1);
+    }
+    async function swipeFrom(selector,dx){
+      const rect = await page.locator(selector).first().boundingBox();
+      await swipe(rect.x+rect.width/2,rect.y+rect.height/2,dx);
+    }
     const before = page.url();
     const standings = page.locator('[data-quick="standings"][data-league="ger.1"]');
     await standings.scrollIntoViewIfNeeded();
     const scroll = await page.evaluate(()=>scrollY);
     await standings.click();
     await page.waitForSelector("#quickStats[open] .stand-row");
+    await swipe(260,220,-110);
+    assert.equal(await page.locator(".today-heading time").textContent(),"Oggi - 12/12");
     assert.equal(await page.locator("#quickTitle").textContent(),"Classifica · Bundesliga");
     assert.equal(await page.locator("#quickBody .pts").textContent(),"27");
     assert.equal(await page.locator("#quickBody .stand-head > div").count(),8);
@@ -187,6 +201,25 @@ async function run(){
       assert(await page.locator(".today-heading time").evaluate(el=>el.offsetWidth<=el.parentElement.clientWidth));
     }
     await page.setViewportSize({width:390,height:844});
+    const checkDay = async label=>{
+      await page.waitForSelector("#todayResults:not([aria-busy])");
+      assert.equal(await page.locator(".today-heading time").textContent(),label);
+      await page.evaluate(()=>Promise.all(document.querySelector("#content").getAnimations().map(a=>a.finished)));
+      assert.equal(await page.locator("dialog[open]").count(),0);
+    };
+    await swipeFrom("#refreshBtn",-105);
+    await checkDay("Domani - 13/12");
+    await swipe(6,550,110);
+    await checkDay("Oggi - 12/12");
+    await swipeFrom(".open-match",95);
+    await checkDay("Ieri - 11/12");
+    await swipeFrom('[data-tab="stats"]',-110);
+    await checkDay("Oggi - 12/12");
+    await swipeFrom('[data-quick="standings"]',95);
+    await checkDay("Ieri - 11/12");
+    await swipeFrom("#nextToday",-95);
+    await checkDay("Oggi - 12/12");
+    await touch.detach();
     await context.setOffline(true);
     await page.reload();
     await page.getByText(/Dati salvati il/).waitFor();

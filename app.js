@@ -4044,7 +4044,6 @@
     const blockPinch = event => {
       if(event.cancelable && !(viewport?.scale>1.01)) event.preventDefault();
       pointerId = null;
-      startedInsideContent = false;
     };
     const gestureOptions = {capture:true, passive:false};
     for(const type of ["gesturestart", "gesturechange"]){
@@ -4057,39 +4056,15 @@
     let startY = 0;
     let startTime = 0;
     let startTab;
-    let startedInsideContent = false;
-    let blocked = false;
     let suppressTapUntil = 0;
+    const canSwipe = ()=> (activeTab==="today" || activeTab==="matches") &&
+      !matchPageOpenId && teamSheetBackdrop.hidden && !document.querySelector("dialog[open]") &&
+      !(viewport?.scale>1.01);
 
     document.addEventListener("pointerdown",e=>{
-      if(
-        (activeTab !== "matches" && activeTab !== "today") ||
-        e.pointerType !== "touch" ||
-        pointerId !== null
-      ){
-        return;
-      }
-
-      const target = e.target;
       suppressTapUntil = 0;
-      if(matchPageOpenId || !teamSheetBackdrop.hidden) return;
-      startedInsideContent = !!(
-        content &&
-        target instanceof Node &&
-        content.contains(target)
-      );
-
-      if(!startedInsideContent) return;
-
-      blocked = !target?.closest(".match") && !!target?.closest("button,a,input,select,textarea");
-
-      if(blocked) return;
-
-      // Leave the extreme edges free for system gestures.
-      if(e.clientX < 16 || e.clientX > window.innerWidth - 16){
-        startedInsideContent = false;
-        return;
-      }
+      if(e.pointerType!=="touch" || !e.isPrimary || pointerId!==null || !canSwipe()) return;
+      if(e.target.closest("input,select,textarea,[contenteditable=true]")) return;
 
       pointerId = e.pointerId;
       startTab = activeTab;
@@ -4106,16 +4081,8 @@
         return;
       }
 
-      const validStart =
-        startedInsideContent &&
-        !blocked &&
-        activeTab === startTab;
-
       pointerId = null;
-      startedInsideContent = false;
-      blocked = false;
-
-      if(!validStart) return;
+      if(activeTab!==startTab || !canSwipe()) return;
 
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
@@ -4125,7 +4092,7 @@
       const absY = Math.abs(dy);
 
       const isHorizontal =
-        absX >= 42 &&
+        absX >= 36 &&
         absX > absY * 1.18 &&
         elapsed <= 1400;
 
@@ -4142,8 +4109,8 @@
       await moveRound(direction);
     },{capture:true,passive:true});
 
-    content.addEventListener("click",event=>{
-      if(event.detail && performance.now() < suppressTapUntil && event.target.closest(".match")){
+    document.addEventListener("click",event=>{
+      if(event.detail && performance.now() < suppressTapUntil){
         event.preventDefault();
         event.stopImmediatePropagation();
       }
@@ -4153,8 +4120,7 @@
       if(e.pointerId !== pointerId) return;
 
       pointerId = null;
-      startedInsideContent = false;
-      blocked = false;
+
     },{capture:true,passive:true});
   }
 

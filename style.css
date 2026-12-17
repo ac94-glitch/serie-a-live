@@ -132,8 +132,7 @@
       margin:0 auto;
       padding:14px 12px 22px;
     }
-    #content,
-    #content *{
+    html,body,.top,.top *,.bottom-nav-layer,.bottom-nav-layer *,main,main *{
       touch-action:pan-y;
     }
     html,
