@@ -3825,3 +3825,13 @@
     #quickBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 10px max(16px,env(safe-area-inset-bottom))}
     #quickBody .team-open:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fill-color:currentColor}
     #quickBody .message button{color:var(--accent);border:0;background:none;min-height:44px}
+
+    /* Su touch nascondi solo gli indicatori, mantenendo lo scorrimento nativo. */
+    @media (pointer:coarse) {
+      :is(html,body,.match-page-scroll,.team-sheet,#pushScroll,#quickBody){
+        scrollbar-width:none;
+      }
+      :is(html,body,.match-page-scroll,.team-sheet,#pushScroll,#quickBody)::-webkit-scrollbar{
+        display:none;width:0;height:0;
+      }
+    }
