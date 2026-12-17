@@ -3427,6 +3427,8 @@
           const offset = matchPageContent.querySelector(".match-details").getBoundingClientRect().top;
           matchPageScroll.scrollTop = Math.min(matchPageScroll.scrollTop,Math.max(0,matchPageScroll.scrollTop+offset-top+10));
           renderMatchPageModel(m);
+          const order = ["events","formations","statistics"];
+          appMotion.enter(matchPageContent.querySelector(".detail-panel"),order.indexOf(tab)-order.indexOf(activeDetailTab));
         });
       });
     }
@@ -3496,6 +3498,10 @@
   function closeMatchPage(){
     if(!matchPage.open) return;
 
+    return appMotion.dismiss(matchPage.querySelector(".match-page-shell"),finishMatchClose);
+  }
+
+  function finishMatchClose(){
     matchPage.close();
 
     matchPageRequestToken++;
@@ -3582,7 +3588,7 @@
   function setupMatchPage(){
     // Escape, focus, Tab e ritorno del focus li gestisce il browser.
     matchPageClose?.addEventListener("click",closeMatchPage);
-    matchPage.addEventListener("cancel",closeMatchPage);
+    matchPage.addEventListener("cancel",event=>{event.preventDefault();closeMatchPage();});
   }
 
   function detailTabsHtml(m,timeline,activeDetailTab){
@@ -4004,28 +4010,8 @@
     return nextIndex >= 0 && nextIndex < nums.length;
   }
 
-  let roundAnimation;
   function animateRoundEnter(delta){
-    if(
-      !content?.animate ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ){
-      return;
-    }
-
-    const fromX = delta > 0 ? 30 : -30;
-    roundAnimation?.cancel();
-
-    roundAnimation = content.animate(
-      [
-        {transform:`translateX(${fromX}px)`,opacity:.84},
-        {transform:"translateX(0)",opacity:1}
-      ],
-      {
-        duration:280,
-        easing:"cubic-bezier(.22,.82,.28,1)"
-      }
-    );
+    appMotion.enter(content,delta);
   }
 
   async function moveRound(delta){
@@ -4914,6 +4900,10 @@
   }
 
   function closeTeamSheet(){
+    return appMotion.dismiss(teamSheet,finishTeamClose);
+  }
+
+  function finishTeamClose(){
     teamSheetRequestToken++;
     teamSheetBackdrop.hidden = true;
 
@@ -5109,8 +5099,7 @@
 
       teamSheetContent.querySelectorAll("[data-team-fixture]").forEach(button=>{
         button.addEventListener("click",()=>{
-          closeTeamSheet();
-          openMatchPage(button.dataset.teamFixture);
+          closeTeamSheet().then(()=>openMatchPage(button.dataset.teamFixture));
         });
       });
       bindTeamSheetClose();
@@ -5486,9 +5475,13 @@
     }
   }
 
+  function closeQuickStats(){
+    return appMotion.dismiss(quickStats,()=>quickStats.close());
+  }
+  quickStats.addEventListener("cancel",event=>{event.preventDefault();closeQuickStats();});
   quickStats.addEventListener("click",event=>{
     const button = event.target.closest("button");
-    if(event.target===quickStats || button?.id==="quickClose") return quickStats.close();
+    if(event.target===quickStats || button?.id==="quickClose") return closeQuickStats();
     if(button) showQuickStats(quickStats.dataset.league,quickStats.dataset.view);
   });
   quickStats.addEventListener("close",()=>{ if(!quickStats.open) quickRequest++; });
@@ -5512,8 +5505,11 @@ content.addEventListener("click",e=>{
     if(!btn || activeTab!=="stats")return;
     const next=btn.dataset.statsTab;
     if(!["standings","scorers","assists"].includes(next)||next===activeStatsTab)return;
+    const order = ["standings","scorers","assists"];
+    const direction = order.indexOf(next)-order.indexOf(activeStatsTab);
     activeStatsTab=next;
     renderActive();
+    appMotion.enter(content,direction);
   });
 
 document.querySelectorAll(".tab").forEach(btn=>{
@@ -5530,12 +5526,15 @@ document.querySelectorAll(".tab").forEach(btn=>{
         if(tab === btn) tab.setAttribute("aria-current","page");
         else tab.removeAttribute("aria-current");
       });
+      const order = [...document.querySelectorAll(".tab")].map(tab=>tab.dataset.tab);
+      const direction = order.indexOf(nextTab)-order.indexOf(activeTab);
       activeTab = nextTab;
       delete content.dataset.todayDay;
       delete content.dataset.matchesRound;
       renderBrand();
       renderActive();
-      window.scrollTo({top:0,behavior:"smooth"});
+      window.scrollTo({top:0,behavior:"instant"});
+      appMotion.enter(content,direction);
     });
   });
 

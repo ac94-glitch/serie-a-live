@@ -87,13 +87,16 @@ async function run(){
     const reference = await checkClose("matchPageTitle","matchPageClose");
     assert.equal(reference[5],"none");
     await page.tap("#matchPageClose");
+    await page.waitForSelector("#matchPage",{state:"hidden"});
     await page.evaluate(()=>document.getElementById("appPushPanel").showModal());
     assert.deepEqual(await checkClose("appPushHeading","appPushClose"),reference);
     await page.tap("#appPushClose");
+    await page.waitForSelector("#appPushPanel",{state:"hidden"});
     await page.locator("[data-team-open]").first().tap();
     await page.waitForSelector("#teamSheetClose");
     assert.deepEqual(await checkClose("teamSheetTitle","teamSheetClose"),reference);
     await page.tap("#teamSheetClose");
+    await page.waitForSelector("#teamSheet",{state:"hidden"});
     await page.click('[data-tab="today"]');
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
     release();
@@ -132,12 +135,14 @@ async function run(){
     await page.keyboard.press("Tab");
     assert(await page.locator("#quickClose").evaluate(b=>b===document.activeElement && getComputedStyle(b).outlineStyle==="solid"));
     await page.click("#quickClose");
+    await page.waitForSelector("#quickStats",{state:"hidden"});
     await page.click('[data-quick="scorers"][data-league="ger.1"]');
     await page.waitForSelector("#quickBody .leader-row");
     assert.equal(await page.locator("#quickBody .leader-row").count(),20);
     assert.equal(await page.locator("#quickBody .stand-row").count(),0);
     assert(await page.locator("#quickStats").evaluate(el=>el.offsetHeight===innerHeight));
     await page.click("#quickClose");
+    await page.waitForSelector("#quickStats",{state:"hidden"});
     assert.equal(await page.evaluate(()=>scrollY),scroll);
     assert.equal(page.url(),before);
     assert.equal(await page.locator("#todayLeagueFilter").count(),0);
@@ -262,6 +267,14 @@ async function run(){
     assert.deepEqual(await groups.locator("h2").allTextContents(),["Serie A","Bundesliga"]);
     assert.equal(await groups.last().locator(".match-card.result-home").count(),2);
     assert(await page.evaluate(()=>window.slides.includes("ger.1")));
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.tap('[data-tab="competitions"]');
+    assert.equal(await page.locator("#content").evaluate(el=>el.getAnimations().length),0);
+    await page.tap('[data-tab="today"]');
+    await page.locator("[data-quick]").first().tap();
+    assert.equal(await page.locator("#quickStats").evaluate(el=>el.getAnimations().length),0);
+    await page.evaluate(()=>document.getElementById("quickClose").click());
+    assert(await page.locator("#quickStats").isHidden());
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }

@@ -394,7 +394,9 @@
     if(gear) openSettings(gear,gear.dataset.pushLeague);
   });
   trial.addEventListener("toggle",checkTest);
-  document.getElementById("appPushClose").addEventListener("click",()=>panel.close());
+  const closePanel = ()=>appMotion.dismiss(panel,()=>panel.close());
+  panel.addEventListener("cancel",event=>{event.preventDefault();closePanel();});
+  document.getElementById("appPushClose").addEventListener("click",closePanel);
   panel.addEventListener("close",()=>{
     document.body.classList.remove("app-push-open");
     document.body.style.removeProperty("--app-push-scroll-top");
@@ -407,7 +409,7 @@
     if(event.target !== panel) return;
     const rect = panel.getBoundingClientRect();
     if(event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom){
-      panel.close();
+      closePanel();
     }
   });
   document.addEventListener("visibilitychange", () => {

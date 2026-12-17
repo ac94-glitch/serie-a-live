@@ -1313,7 +1313,6 @@
       border-bottom:0;
       border-radius:24px 24px 0 0;
       box-shadow:0 -18px 48px rgba(16,24,40,.18);
-      animation:teamSheetIn .22s cubic-bezier(.2,.75,.25,1);
     }
 
     .match-page-shell::before{
@@ -1665,12 +1664,6 @@
         10px
         14px
         calc(18px + env(safe-area-inset-bottom));
-      animation:teamSheetIn .22s cubic-bezier(.2,.75,.25,1);
-    }
-
-    @keyframes teamSheetIn{
-      from{transform:translateY(22px);opacity:.72}
-      to{transform:translateY(0);opacity:1}
     }
 
     .team-sheet-handle{
@@ -2785,7 +2778,11 @@
       .tab{transition:color .18s, transform .15s}
       .tab:active{transform:scale(.94)}
       .match-section-title.is-live::before{animation:livePulse 2.2s ease-in-out infinite}
-      .match-page-shell,.team-sheet{animation:sheetEnter .34s cubic-bezier(.2,.82,.22,1)}
+      .match-page-shell,.team-sheet,#quickStats[open]{animation:sheetEnter .28s cubic-bezier(.2,.82,.22,1)}
+      dialog[open]::backdrop{animation:veilEnter .2s ease-out}
+    }
+    @keyframes veilEnter{
+      from{opacity:0}to{opacity:1}
     }
     @keyframes livePulse{
       0%,100%{opacity:1;transform:scale(1)}
