@@ -3662,8 +3662,37 @@
     </article>`;
   }
 
-  function fixtureGroup(title,icon,rows,footer="",subtitle=""){
-    return `<section class="fixture-group">
+  function groupFinished(rows){
+    return rows.every(m=>m.status==="done" && !m.fixtureNote);
+  }
+
+  // Capture positions before the refresh replaces the cards. Only animate
+  // a completed group moving down, never navigation or partial loading.
+  function captureGroupMove(){
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const before = new Map([...content.querySelectorAll(".fixture-group")].map(el=>[
+      el.dataset.group,{top:el.getBoundingClientRect().top,finished:el.dataset.finished==="true"}
+    ]));
+    return ()=>{
+      const moves = [...content.querySelectorAll(".fixture-group")].map(el=>{
+        const old = before.get(el.dataset.group);
+        const delta = old ? old.top-el.getBoundingClientRect().top : 0;
+        return {el,delta,finished:old && !old.finished && el.dataset.finished==="true"};
+      });
+      if(!moves.some(m=>m.finished && m.delta < -1)) return;
+      for(const {el,delta,finished} of moves){
+        if(Math.abs(delta)<1) continue;
+        el.animate?.([
+          {transform:`translateY(${delta}px)`,opacity:1},
+          {opacity:finished ? .78 : 1},
+          {transform:"translateY(0)",opacity:1}
+        ],{duration:380,easing:"cubic-bezier(.22,.7,.25,1)"});
+      }
+    };
+  }
+
+  function fixtureGroup(key,title,icon,rows,footer="",subtitle=""){
+    return `<section class="fixture-group" data-group="${esc(key)}" data-finished="${groupFinished(rows)}">
       <header>${icon}<div><h2>${esc(title)}</h2>${subtitle ? `<small>${esc(subtitle)}</small>` : ""}</div></header>
       ${rows.map(matchHtml).join("")}${footer}
     </section>`;
@@ -3677,13 +3706,16 @@
       if(!groups.has(key)) groups.set(key,[]);
       groups.get(key).push(m);
     }
+    // Stable partition preserves date order or the user's competition order.
+    const keys = byLeague ? competitionOrder.filter(id=>groups.has(id)) : [...groups.keys()];
+    keys.sort((a,b)=>Number(groupFinished(groups.get(a)))-Number(groupFinished(groups.get(b))));
     if(!byLeague){
-      return [...groups].map(([day,rows])=>fixtureGroup(
+      return keys.map(day=>[day,groups.get(day)]).map(([day,rows])=>fixtureGroup(day,
         day ? dateLabel(rows[0].date) : "Data da definire",
         '<i class="ph ph-calendar-blank" aria-hidden="true"></i>',rows
       )).join("");
     }
-    return competitionOrder.filter(id=>groups.has(id)).map(id=>{
+    return keys.map(id=>{
       const league = COMPETITIONS[id];
       const links = [["standings","list-numbers","Classifica"],["scorers","chart-line-up","Marcatori"]].map(([tab,icon,label])=>{
         return `<button type="button" data-quick="${tab}" data-league="${id}" aria-haspopup="dialog" aria-label="${label} ${esc(league.name)}"><i class="ph ph-${icon}" aria-hidden="true"></i>${label}</button>`;
@@ -3692,7 +3724,7 @@
       const week = rows[0].week;
       const subtitle = !league.cup && Number.isInteger(week) && week>0 && rows.every(m=>m.week===week)
         ? `${week}ª giornata` : "";
-      return fixtureGroup(league.name,leagueLogoHtml(league.logo),rows,`<footer>${links}</footer>`,subtitle);
+      return fixtureGroup(id,league.name,leagueLogoHtml(league.logo),rows,`<footer>${links}</footer>`,subtitle);
     }).join("");
   }
 
@@ -3885,6 +3917,7 @@
         ? "Nessuna partita disponibile dai dati caricati."
         : `Nessuna partita in programma ${headingLabel.toLowerCase()}.`;
       const focus = content.querySelector(".today-heading :focus")?.id;
+      const animateGroups = !partial && !preview && !todayLiveOnly ? captureGroupMove() : null;
       content.innerHTML = heading + '<div id="todayResults"></div>' + notice;
       const liveButton = document.getElementById("todayLiveOnly");
       const resultsPanel = document.getElementById("todayResults");
@@ -3909,6 +3942,7 @@
         applyFilters();
       });
       applyFilters();
+      animateGroups?.();
       restoreFocus(focus);
       if(lastUpdate) setUpdated(new Date(lastUpdate));
     }
@@ -4228,7 +4262,9 @@
     html += matchSectionsHtml(models);
     if(!models.length) html += `<div class="message">Nessuna partita disponibile per questa giornata.</div>`;
 
+    const animateGroups = alreadyShowingRound ? captureGroupMove() : null;
     content.innerHTML = html;
+    animateGroups?.();
     content.dataset.matchesRound = String(selectedRound);
 
     document.getElementById("prevRound")?.addEventListener("click",()=>{

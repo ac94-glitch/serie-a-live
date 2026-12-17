@@ -230,6 +230,38 @@ async function run(){
     await page.tap("#nextToday");
     await page.waitForSelector("#todayResults:not([aria-busy])");
     assert(await page.locator("#todayLiveOnly").isHidden());
+    // Una partita finita non sposta un gruppo misto. L'ultima sposta tutto il gruppo.
+    let finished = false;
+    await page.route("**/ita.1/scoreboard?**",route=>route.fulfill({
+      json:{leagues:[league],events:[{...match,id:"200",date:"2026-12-12T21:00:00Z",status:{type:{state:"pre"}}}]},
+      headers:{"Access-Control-Allow-Origin":"*"}
+    }));
+    await page.route("**/ger.1/scoreboard?**",route=>route.fulfill({
+      json:{leagues:[league],events:[match,{...match,id:"100",date:"2026-12-12T17:30:00Z",
+        status:finished ? match.status : {displayClock:"30",type:{state:"in",name:"STATUS_IN_PROGRESS"}}}]},
+      headers:{"Access-Control-Allow-Origin":"*"}
+    }));
+    await page.tap("#prevToday");
+    await page.waitForSelector("#todayResults:not([aria-busy])");
+    await page.tap("#refreshBtn");
+    await page.waitForSelector('[data-match-id="200"]');
+    const groups = page.locator("#todayResults .fixture-group");
+    await page.evaluate(()=>{
+      const animate = Element.prototype.animate;
+      window.slides = [];
+      Element.prototype.animate = function(frames,options){
+        if(this.dataset.group) window.slides.push(this.dataset.group);
+        return animate.call(this,frames,options);
+      };
+    });
+    assert.deepEqual(await groups.locator("h2").allTextContents(),["Bundesliga","Serie A"]);
+    assert.equal(await groups.first().locator(".match-card").count(),2);
+    finished = true;
+    await page.tap("#refreshBtn");
+    await page.waitForSelector('.fixture-group[data-group="ger.1"][data-finished="true"]');
+    assert.deepEqual(await groups.locator("h2").allTextContents(),["Serie A","Bundesliga"]);
+    assert.equal(await groups.last().locator(".match-card.result-home").count(),2);
+    assert(await page.evaluate(()=>window.slides.includes("ger.1")));
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }
