@@ -82,8 +82,20 @@ async function run(){
           style.outlineStyle,getComputedStyle(button.firstElementChild).fontSize];
       });
     };
+    // Sample the rendered position 100ms into each transition.
+    const offsetAt100 = selector=>page.locator(selector).evaluate(el=>{
+      const animation = el.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.transform));
+      if(!animation) return null;
+      animation.pause();
+      animation.currentTime = 100;
+      const matrix = new DOMMatrix(getComputedStyle(el).transform);
+      animation.finish();
+      return [matrix.m41,matrix.m42];
+    });
     await page.tap(".open-match");
     await page.waitForSelector("#matchPage[open]");
+    const sheetOffset = await offsetAt100(".match-page-shell");
+    assert(sheetOffset && sheetOffset[1]>150);
     const reference = await checkClose("matchPageTitle","matchPageClose");
     assert.equal(reference[5],"none");
     await page.tap("#matchPageClose");
@@ -99,6 +111,9 @@ async function run(){
     await page.waitForSelector("#teamSheet",{state:"hidden"});
     await page.click('[data-tab="today"]');
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
+    const pageOffset = await offsetAt100("#content");
+    assert(pageOffset && pageOffset[0]<-25);
+    console.log("Offset a 100 ms",sheetOffset,pageOffset);
     release();
     await page.waitForSelector(".today-notice");
     assert.equal(await score.count(),1);

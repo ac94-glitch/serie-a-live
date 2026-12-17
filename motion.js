@@ -9,9 +9,9 @@ const appMotion = (() => {
     slides.get(element)?.cancel();
     if(reduced.matches) return;
     const animation = element.animate([
-      {transform:`translateX(${Math.sign(direction)*22}px)`,opacity:.68},
+      {transform:`translateX(${Math.sign(direction)*26}%)`,opacity:.35},
       {transform:"translateX(0)",opacity:1}
-    ],{duration:240,easing:"cubic-bezier(.22,.82,.28,1)"});
+    ],{duration:380,easing:"cubic-bezier(.25,.68,.32,1)"});
     slides.set(element,animation);
   }
 
@@ -22,8 +22,8 @@ const appMotion = (() => {
       return Promise.resolve();
     }
     const animation = element.animate([
-      {transform:"translateY(36px)",opacity:0}
-    ],{duration:170,easing:"ease-in",fill:"forwards"});
+      {transform:"translateY(80%)",opacity:0}
+    ],{duration:270,easing:"cubic-bezier(.4,0,.8,.55)",fill:"forwards"});
     const complete = ()=>{
       exits.delete(element);
       animation.cancel();

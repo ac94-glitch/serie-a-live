@@ -139,6 +139,7 @@
     html,
     body{
       overscroll-behavior-x:none;
+      overflow-x:clip;
     }
     .round-nav{
       display:grid;
@@ -2778,8 +2779,8 @@
       .tab{transition:color .18s, transform .15s}
       .tab:active{transform:scale(.94)}
       .match-section-title.is-live::before{animation:livePulse 2.2s ease-in-out infinite}
-      .match-page-shell,.team-sheet,#quickStats[open]{animation:sheetEnter .28s cubic-bezier(.2,.82,.22,1)}
-      dialog[open]::backdrop{animation:veilEnter .2s ease-out}
+      .match-page-shell,.team-sheet,#quickStats[open]{animation:sheetEnter .42s cubic-bezier(.24,.74,.28,1)}
+      dialog[open]::backdrop{animation:veilEnter .32s ease-out}
     }
     @keyframes veilEnter{
       from{opacity:0}to{opacity:1}
@@ -2789,7 +2790,7 @@
       50%{opacity:.62;transform:scale(.78)}
     }
     @keyframes sheetEnter{
-      from{transform:translateY(min(10vh,72px));opacity:.6}
+      from{transform:translateY(100%);opacity:.85}
       to{transform:translateY(0);opacity:1}
     }
 
