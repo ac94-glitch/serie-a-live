@@ -3831,6 +3831,12 @@
     return entry.pending;
   }
 
+  function calendarButton(id,label){
+    return `<button class="ui-icon round-btn round-current" id="${id}" type="button" aria-label="${label}" title="${label}">
+      <i class="ph ph-calendar-dot" aria-hidden="true"></i>
+    </button>`;
+  }
+
   async function renderToday(force=false){
     clearError();
     const token = ++todayRenderToken;
@@ -3849,12 +3855,14 @@
       <h2 class="round-center page-title"><time datetime="${dateIso}">${headingLabel}${relative ? " - " : " "}${shortDate}</time></h2>
       <div class="round-controls" role="group" aria-label="Giorno delle partite">
         <button id="todayLiveOnly" class="ui-icon" type="button" hidden></button>
+        ${todayOffset ? calendarButton("returnToday","Torna a oggi") : ""}
         <button class="ui-icon round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -todayRange ? "disabled" : ""} aria-label="Giorno precedente"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
         <button class="ui-icon round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === todayRange ? "disabled" : ""} aria-label="Giorno successivo"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
       </div>
     </div>`;
     function restoreFocus(id){
       let target = id && document.getElementById(id);
+      if(id==="returnToday" && !target) target = document.getElementById("prevToday");
       if(target?.disabled && target.dataset.todayStep){
         target = content.querySelector("[data-today-step]:not(:disabled)");
       }
@@ -4207,10 +4215,7 @@
     const prevDisabled = selectedRound <= nums[0] ? "disabled" : "";
     const nextDisabled = selectedRound >= nums[nums.length-1] ? "disabled" : "";
     const today = selectedRound !== currentRound
-      ? `<button class="ui-icon round-btn round-current" id="todayBtn" type="button" aria-label="Torna alla giornata corrente" title="Torna alla giornata corrente">
-          <i class="ph ph-calendar-dot" aria-hidden="true"></i>
-        </button>`
-      : "";
+      ? calendarButton("todayBtn","Torna alla giornata corrente") : "";
 
     let html = `<div class="round-nav">
       <div class="round-center page-title">${esc(cupRoundLabels.get(selectedRound) || `Giornata ${selectedRound}`)}</div>
@@ -5473,6 +5478,7 @@
 content.addEventListener("click",e=>{
     const quick = e.target.closest("[data-quick]");
     if(quick) return showQuickStats(quick.dataset.league,quick.dataset.quick);
+    if(activeTab==="today" && e.target.closest("#returnToday")) return moveToday(-todayOffset);
     const dayButton = e.target.closest("[data-today-step]");
     if(dayButton && activeTab === "today"){
       moveToday(Number(dayButton.dataset.todayStep));

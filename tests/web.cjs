@@ -368,6 +368,9 @@ async function run(){
       return time.textContent();
     }
     assert.equal(await stepDate("next"),"Domani - 18/12");
+    assert.equal(await stepDate("return"),"Oggi - 17/12");
+    assert.equal(await page.locator("#returnToday").count(),0);
+    await stepDate("next");
     assert.equal(await stepDate("next"),"Sabato 19/12");
     for(let i=3;i<=7;i++) await stepDate("next");
     assert(await page.locator("#nextToday").isDisabled());
@@ -375,6 +378,10 @@ async function run(){
     for(let i=0;i<14;i++) await stepDate("prev");
     assert(await page.locator("#prevToday").isDisabled());
     assert.equal(await page.locator(".today-heading time").textContent(),"Giovedì 10/12");
+    await checkControls();
+    assert.equal(await page.locator("#returnToday.round-current .ph-calendar-dot").count(),1);
+    assert.equal(await stepDate("return"),"Oggi - 17/12");
+    assert.equal(await page.locator("#returnToday").count(),0);
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }

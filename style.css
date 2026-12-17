@@ -3365,6 +3365,8 @@
       .match-card .match-competition .league-crest{display:none}
     }
     .round-nav .round-center{min-height:var(--ui-hit)}
+    .today-heading .round-center{container-type:inline-size}
+    .today-heading:has(#returnToday) time{font-size:min(1em,13cqi)}
     .today-heading time{white-space:nowrap;font-variant-numeric:tabular-nums}
     #todayLiveOnly.ui-icon:not([hidden]){
       align-content:center;line-height:1.05;font-size:.6875rem;font-weight:600;
