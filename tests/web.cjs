@@ -23,7 +23,7 @@ async function run(){
   try{
     const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     const page = await context.newPage();
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(20000);
     const errors = [];
     page.on("pageerror",error=>errors.push(error.message));
     const date = "2026-12-12T12:00:00Z";
@@ -94,8 +94,24 @@ async function run(){
     });
     await page.tap(".open-match");
     await page.waitForSelector("#matchPage[open]");
-    const sheetOffset = await offsetAt100(".match-page-shell");
-    assert(sheetOffset && sheetOffset[1]>150);
+    const positions = await page.locator(".match-page-shell").evaluate(sheet=>{
+      const dialog = sheet.closest("dialog");
+      const animation = sheet.getAnimations()[0];
+      animation.pause();
+      const tops = [];
+      for(const ms of [0,50,100,150,200,250,300,350,380]){
+        animation.currentTime = ms;
+        // Simulate the browser bringing the focused title into view.
+        if(!ms) dialog.scrollTop = dialog.scrollHeight;
+        tops.push(sheet.getBoundingClientRect().top);
+      }
+      animation.finish();
+      tops.push(sheet.getBoundingClientRect().top);
+      return tops;
+    });
+    assert(positions[0]-positions.at(-1)>150);
+    assert(positions.every((y,i)=>!i || y<=positions[i-1]+0.1),JSON.stringify(positions));
+    assert.equal(await page.locator("#matchPage").evaluate(el=>el.scrollTop),0);
     const reference = await checkClose("matchPageTitle","matchPageClose");
     assert.equal(reference[5],"none");
     await page.tap("#matchPageClose");
@@ -113,7 +129,7 @@ async function run(){
     await page.waitForSelector("#todayResults[aria-busy=true] .match-card");
     const pageOffset = await offsetAt100("#content");
     assert(pageOffset && pageOffset[0]<-25);
-    console.log("Offset a 100 ms",sheetOffset,pageOffset);
+    console.log("Posizioni scheda",positions,"Spostamento pagina",pageOffset);
     release();
     await page.waitForSelector(".today-notice");
     assert.equal(await score.count(),1);

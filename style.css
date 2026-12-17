@@ -1286,7 +1286,9 @@
       margin:0;
       padding:0;
       border:0;
+      /* The animated sheet must not scroll its outer dialog on autofocus. */
       overflow:hidden;
+      overflow:clip;
       background:transparent;
       color:var(--ink);
     }
@@ -2779,7 +2781,8 @@
       .tab{transition:color .18s, transform .15s}
       .tab:active{transform:scale(.94)}
       .match-section-title.is-live::before{animation:livePulse 2.2s ease-in-out infinite}
-      .match-page-shell,.team-sheet,#quickStats[open]{animation:sheetEnter .42s cubic-bezier(.24,.74,.28,1)}
+      .team-sheet,#quickStats[open]{animation:sheetEnter .42s cubic-bezier(.24,.74,.28,1)}
+      .match-page[open] .match-page-shell{animation:sheetEnter .38s cubic-bezier(.25,.65,.35,1)}
       dialog[open]::backdrop{animation:veilEnter .32s ease-out}
     }
     @keyframes veilEnter{

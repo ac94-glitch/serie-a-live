@@ -3544,8 +3544,9 @@
       }
 
       matchPageModel = model;
+      const scrollTop = matchPageScroll.scrollTop;
       renderMatchPageModel(model);
-      matchPageScroll.scrollTop = 0;
+      matchPageScroll.scrollTop = scrollTop;
     }catch(_){
       if(token !== matchPageRequestToken) return;
 
