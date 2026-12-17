@@ -339,6 +339,23 @@ async function run(){
     assert.equal(await page.locator("#quickStats").evaluate(el=>el.getAnimations().length),0);
     await page.evaluate(()=>document.getElementById("quickClose").click());
     assert(await page.locator("#quickStats").isHidden());
+    await page.setViewportSize({width:320,height:780});
+    await page.clock.setFixedTime(new Date("2026-12-17T09:00:00Z"));
+    async function stepDate(step){
+      await page.locator("#"+step+"Today").evaluate(b=>b.click());
+      await page.waitForSelector("#todayResults:not([aria-busy])");
+      const time = page.locator(".today-heading time");
+      assert(await time.evaluate(el=>el.offsetWidth<=el.parentElement.clientWidth),await time.textContent());
+      return time.textContent();
+    }
+    assert.equal(await stepDate("next"),"Domani - 18/12");
+    assert.equal(await stepDate("next"),"Sabato 19/12");
+    for(let i=3;i<=7;i++) await stepDate("next");
+    assert(await page.locator("#nextToday").isDisabled());
+    assert.equal(await page.locator(".today-heading time").textContent(),"Giovedì 24/12");
+    for(let i=0;i<14;i++) await stepDate("prev");
+    assert(await page.locator("#prevToday").isDisabled());
+    assert.equal(await page.locator(".today-heading time").textContent(),"Giovedì 10/12");
     assert.deepEqual(errors,[]);
     console.log("OK: risultati, caricamento progressivo, errore parziale, offline e riconnessione");
   }finally{ await browser.close(); }

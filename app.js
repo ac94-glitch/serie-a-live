@@ -88,6 +88,7 @@
   const loadedCalendarDays = new Set();
   let matchesRenderToken = 0;
   let todayLiveOnly = false;
+  const todayRange = 7;
   let todayOffset = 0;
   const todayBoards = new Map();
   let todayRenderToken = 0;
@@ -3838,14 +3839,17 @@
     const date = dayAt(todayOffset);
     const day = Number(fmtDateKey(date));
     const dateIso = date.toISOString().slice(0,10);
-    const headingLabel = ["Ieri","Oggi","Domani"][todayOffset+1];
+    const relative = ["Ieri","Oggi","Domani"][todayOffset+1];
+    const weekday = date.toLocaleDateString("it-IT",{weekday:"long",timeZone:"Europe/Rome"});
+    const headingLabel = relative || weekday.charAt(0).toUpperCase()+weekday.slice(1);
+    const shortDate = dateIso.slice(8)+"/"+dateIso.slice(5,7);
     const leagues = competitionOrder.map(id=>[id,COMPETITIONS[id]]);
     const heading = `<div class="round-nav today-heading">
-      <h2 class="round-center page-title"><time datetime="${dateIso}">${headingLabel} - ${dateIso.slice(8)}/${dateIso.slice(5,7)}</time></h2>
+      <h2 class="round-center page-title"><time datetime="${dateIso}">${headingLabel}${relative ? " - " : " "}${shortDate}</time></h2>
       <div class="round-controls" role="group" aria-label="Giorno delle partite">
         <button id="todayLiveOnly" class="ui-icon" type="button" hidden></button>
-        <button class="ui-icon round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -1 ? "disabled" : ""} aria-label="Giorno precedente"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
-        <button class="ui-icon round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === 1 ? "disabled" : ""} aria-label="Giorno successivo"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+        <button class="ui-icon round-btn" id="prevToday" type="button" data-today-step="-1" ${todayOffset === -todayRange ? "disabled" : ""} aria-label="Giorno precedente"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+        <button class="ui-icon round-btn" id="nextToday" type="button" data-today-step="1" ${todayOffset === todayRange ? "disabled" : ""} aria-label="Giorno successivo"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
       </div>
     </div>`;
     function restoreFocus(id){
@@ -3864,9 +3868,11 @@
 
     // An Italian calendar day can start on the previous UTC scoreboard date.
     const dates = [fmtDateKey(dayAt(todayOffset-1)),fmtDateKey(date)];
-    const retainedDates = [-2,-1,0,1].map(offset=>fmtDateKey(dayAt(offset)));
+    // Include the UTC day preceding the earliest Italian date.
+    const retainedDates = new Set(Array.from({length:2*todayRange+2},(_,i)=>
+      fmtDateKey(dayAt(i-todayRange-1))));
     for(const key of todayBoards.keys()){
-      if(!retainedDates.includes(key.split(":")[1])) todayBoards.delete(key);
+      if(!retainedDates.has(key.split(":")[1])) todayBoards.delete(key);
     }
     const current = ()=>token === todayRenderToken && activeTab === "today";
     const results = [];
@@ -3957,7 +3963,7 @@
 
   async function moveToday(delta){
     const target = todayOffset + delta;
-    if(target < -1 || target > 1) return;
+    if(Math.abs(target)>todayRange) return;
     todayOffset = target;
     todayLiveOnly = false;
     window.scrollTo({top:0,behavior:"instant"});
