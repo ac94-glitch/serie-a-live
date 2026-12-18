@@ -87,6 +87,8 @@ export function matchSnapshot(event, competition = event?.competitions?.[0], lea
     homeId: String(home.id ?? home.team?.id ?? ""), awayId: String(away.id ?? away.team?.id ?? ""),
     home: home.team?.shortDisplayName || home.team?.displayName || "Casa",
     away: away.team?.shortDisplayName || away.team?.displayName || "Ospiti",
+    penalties:finished && home.shootoutScore!=null && away.shootoutScore!=null && +home.shootoutScore!==+away.shootoutScore ? String(home.shootoutScore)+"–"+String(away.shootoutScore) : "",
+    extraTime:name==="STATUS_FINAL_AET",
     scoreHome: scoreOf(home), scoreAway: scoreOf(away), goals
   };
 }
@@ -234,7 +236,7 @@ export function matchAlerts(previous, current, now = Date.now()) {
     notifications.push({key:"half",type:"half",title:score,body:"Intervallo"});
   }
   if (current.state === "done") {
-    notifications.push({ key: "ft", type: "final", title: title(current.scoreHome, current.scoreAway), body: "Risultato Finale" });
+    notifications.push({ key: "ft", type: "final", title: title(current.scoreHome, current.scoreAway), body: current.penalties ? "Finale · Rigori "+current.penalties : current.extraTime ? "Finale dopo i supplementari" : "Risultato Finale" });
   }
   return notifications;
 }

@@ -59,3 +59,12 @@ test("Campanella singola senza seguire la competizione",()=>{
   assert(!wants({...only,muted:["42"]},pre,"goal"));
   assert.deepEqual(scopeLeagues(only,fixture.until),[]);
 });
+
+test("Risultato ai rigori distinto dal punteggio di gara",()=>{
+  const final=matchSnapshot({date:new Date(time).toISOString(),status:{type:{name:"STATUS_FINAL_PEN",state:"post"}}},
+    {id:"42",competitors:["home","away"].map((homeAway,i)=>({
+      homeAway,id:String(i+1),score:"1",shootoutScore:4-i,team:{displayName:i?"Empoli":"Pisa"}
+    }))},"ita.coppa_italia");
+  assert.equal(final.scoreHome,1);
+  assert.equal(matchAlerts({...final,state:"live"},final,time).find(n=>n.type==="final").body,"Finale · Rigori 4–3");
+});

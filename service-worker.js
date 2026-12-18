@@ -1,10 +1,10 @@
 // Change the release and the asset query strings together for each shell update.
 const prefix = "calcio-live:" + self.registration.scope + ":";
-const cacheName = prefix + "3181";
+const cacheName = prefix + "3182";
 const absolute = path => new URL(path, self.registration.scope).href;
 const entry = absolute("index.html");
 const assets = new Set([
-  "style.css?v=3180", "cups.js?v=1", "competition-logos.js?v=1", "app.js?v=3181", "comparison.js?v=3171", "motion.js?v=2", "push.js?v=22", "manifest.json",
+  "style.css?v=3182", "cups.js?v=1", "competition-logos.js?v=1", "app.js?v=3182", "comparison.js?v=3171", "motion.js?v=2", "push.js?v=23", "manifest.json",
   ...[32,180,192,512].map(size => "calcio-live-icon-" + size + ".png")
 ].map(absolute));
 
@@ -100,5 +100,40 @@ self.addEventListener("notificationclick", event => {
       if (current) return current.focus();
     }
     return self.clients.openWindow(url);
+  })());
+});
+
+// Keep a bounded set of club badges across shell upgrades.
+self.addEventListener("fetch",event=>{
+  const request=event.request;
+  if(request.method!=="GET" || request.destination!=="image") return;
+  const url=new URL(request.url);
+  if(!(url.hostname==="a.espncdn.com" && url.pathname.startsWith("/i/teamlogos/soccer/")) &&
+     !(url.hostname==="images.fotmob.com" && url.pathname.startsWith("/image_resources/logo/teamlogo/")) &&
+     !(url.hostname==="thumb.wikimedia.org" && url.pathname.includes("Atalanta_BC"))) return;
+  event.respondWith((async ()=>{
+    const cache=await caches.open("calcio-badges-v1").catch(()=>null);
+    if(!cache) return fetch(request);
+    const cached=await cache.match(request);
+    const stampKey=new URL("badge-stamp/"+encodeURIComponent(url.href),self.registration.scope).href;
+    if(cached){
+      const stamp=await cache.match(stampKey);
+      if(stamp && Date.now()-Number(await stamp.text())<86400000) return cached;
+    }
+    const response=await fetch(request).catch(error=>{
+      if(cached) return null;
+      throw error;
+    });
+    if(!response || (!response.ok && response.type!=="opaque")) return cached || response;
+    try{
+      await cache.put(request,response.clone());
+      await cache.put(stampKey,new Response(String(Date.now())));
+      const keys=(await cache.keys()).filter(k=>!k.url.startsWith(self.registration.scope));
+      for(const key of keys.slice(0,Math.max(0,keys.length-96))){
+        await cache.delete(key);
+        await cache.delete(new URL("badge-stamp/"+encodeURIComponent(key.url),self.registration.scope).href);
+      }
+    }catch{}
+    return response;
   })());
 });

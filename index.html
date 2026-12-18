@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" id="statusBarStyle" content="default">
   <meta name="apple-mobile-web-app-title" content="Calcio Live">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="app-version" content="3.18.1">
+  <meta name="app-version" content="3.18.2">
   <script>
     (() => {
       const key = "serie-a-live-theme";
@@ -48,7 +48,7 @@
       document.documentElement.style.backgroundColor = systemColor;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=3180">
+  <link rel="stylesheet" href="style.css?v=3182">
   <link
     rel="stylesheet" media="print" onload="this.media='all'"
     href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css"
@@ -143,8 +143,8 @@
           <label class="ios-row"><i class="ph ph-trophy" aria-hidden="true"></i>Tutte le partite<input type="checkbox" id="leagueAll" role="switch"></label>
         </div>
         <p id="allHelp" class="push-help">Disattiva «Tutte le partite» per scegliere le singole squadre.</p>
-        <h3>Squadre</h3>
-        <div class="ios-group" id="clubList"></div>
+        <details id="clubPicker"><summary class="ios-row">Squadre</summary><input type="search" id="clubSearch" autocomplete="off" placeholder="Cerca squadra" aria-label="Cerca squadra">
+        <div class="ios-group" id="clubList"></div></details>
       </fieldset>
       <p id="appPushTeamStatus" class="push-help" role="status"></p>
       <button type="button" id="appPushTeamsRetry" hidden>Riprova</button>
@@ -233,10 +233,10 @@
   </div>
 
 <script src="motion.js?v=2"></script>
-<script src="push.js?v=22"></script>
+<script src="push.js?v=23"></script>
 <script src="comparison.js?v=3171"></script>
 <script src="competition-logos.js?v=1"></script>
 <script src="cups.js?v=1"></script>
-<script src="app.js?v=3181"></script>
+<script src="app.js?v=3182"></script>
 </body>
 </html>

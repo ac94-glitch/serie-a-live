@@ -123,8 +123,13 @@
 
   }
 
+  const picker = document.getElementById("clubPicker");
+  const search = document.getElementById("clubSearch");
+  picker.addEventListener("toggle",loadRoster);
+  search.addEventListener("input",showRoster);
+  const normalize = s=>String(s).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
   function rosterIds(){
-    if(editingLeague) return [editingLeague];
+    if(editingLeague) return picker.open ? [editingLeague] : [];
     if(!teamGroup.open || !followed) return [];
     return [...new Set(JSON.parse(savedFilters).teams.map(t=>t.league))];
   }
@@ -136,15 +141,17 @@
     const loading = ids.some(id=>!rosters.get(id)?.teams && !rosters.get(id)?.error);
     teamsRetry.hidden = !failed;
     teamStatus.textContent = failed ? "Elenco squadre incompleto." : loading ? "Caricamento squadre…" : "";
-    if(!editingLeague) return;
+    leagueAll.checked = filters.leagues.includes(editingLeague);
+    document.getElementById("allHelp").hidden = !leagueAll.checked;
+    if(!editingLeague || !picker.open) return;
+    const query = normalize(search.value);
     const all = filters.leagues.includes(editingLeague);
-    leagueAll.checked = all;
-    document.getElementById("allHelp").hidden = !all;
     const teams = new Map((rosters.get(editingLeague)?.teams || []).map(team=>[team.id,team]));
     const chosen = new Set(filters.teams.filter(t=>t.league===editingLeague).map(t=>t.id));
     if(failed) for(const id of chosen) if(!teams.has(id)) teams.set(id,{id,name:"Squadra "+id});
     const rows = document.createDocumentFragment();
     for(const {id,name,logo} of teams.values()){
+      if(query && !normalize(name).includes(query)) continue;
       const row = document.createElement("button");
       row.type = "button";
       row.className = "ios-row club-bell";
@@ -168,6 +175,7 @@
       row.append(name,bell);
       rows.append(row);
     }
+    if(!rows.childElementCount && query && !failed && !loading) rows.append("Nessuna squadra trovata");
     clubList.replaceChildren(rows);
   }
 
@@ -197,7 +205,7 @@
     autoSave();
   });
   clubList.addEventListener("click",event=>{
-    const row = event.target.closest("[data-club]");
+    const row = event.target.closest("button[data-club]");
     if(!row || busy || !editingLeague || leagueAll.checked) return;
     const id = row.dataset.club;
     const selected = filters.teams.find(t=>t.league===editingLeague && t.id===id);
@@ -381,6 +389,7 @@
     if(panel.open || !catalog) return;
     opener = trigger;
     editingLeague = league;
+    search.value = "";
     document.getElementById("todaySetting").hidden = !league;
     if(league) showToday.checked = catalog.visibleToday(league);
     document.getElementById("appPushHeading").textContent = catalog.leagues.find(l=>l.id===league)?.name || "Notifiche";

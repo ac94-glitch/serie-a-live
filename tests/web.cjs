@@ -424,16 +424,19 @@ async function run(){
       const cup = url.pathname.includes("/eng.fa/");
       if(cup && url.searchParams.get("dates")?.length===8) requests++;
       const events = cup ? ["second-round","third-round"].map((slug,i)=>({
-        ...match,id:String(80+i),season:{year:2026,slug}
+        ...match,id:String(80+i),season:{year:2026,slug},competitions:[{competitors:competitors.map((c,j)=>({...c,score:"1",shootoutScore:4-j}))}]
       })) : [];
       return route.fulfill({json:{leagues:[league],events},headers:{"Access-Control-Allow-Origin":"*"}});
     });
     await fa.goto(origin+"/serie-a-live/?league=eng.fa");
     await fa.waitForSelector('[data-match-id="81"]');
+    assert.equal(await fa.textContent(".cup-note"),"Rig. 4–3");
+    assert(await fa.isVisible(".match-card.result-home"));
     assert.equal(await fa.textContent(".round-center"),"Terzo turno");
     assert(await fa.isDisabled("#prevRound"));
     await fa.click('[data-tab="stats"]');
-    await fa.click(".cup-stage summary");
+    assert(await fa.isVisible(".cup-stage[open] .mini-match"));
+    assert.match(await fa.textContent(".cup-stage[open] .mini-match"),/Rig. 4–3/);
     assert.equal(await fa.locator(".cup-stage .mini-match").count(),1);
     await fa.click('[data-tab="today"]');
     await fa.waitForSelector("#todayResults:not([aria-busy])");
@@ -453,6 +456,28 @@ async function run(){
     assert.equal(requests,0);
     assert.equal(await fa.locator("#todayResults .match-card").count(),0);
     await fa.close();
+    const settings = await context.newPage();
+    await settings.addInitScript(()=>{
+      const worker={pushManager:{getSubscription:async()=>null}};
+      Object.defineProperty(navigator,"serviceWorker",{value:{register:async()=>worker,ready:Promise.resolve(worker)}});
+      localStorage.removeItem("serie-a-live-push-token");
+    });
+    await settings.route("https://**/*",route=>{
+      const path=new URL(route.request().url()).pathname;
+      const json=path.endsWith("/standings") ? {standings:{entries:[
+        {team:{id:"77",displayName:"Áquila"}},{team:{id:"78",displayName:"Bari"}}
+      ]}} : path.endsWith("/vapid-key") ? {key:"AAAA"} : null;
+      return json ? route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*"}}) : route.abort();
+    });
+    await settings.goto(origin+"/serie-a-live/");
+    await settings.click('[data-tab="competitions"]');
+    await settings.click('[data-push-league="ger.1"]');
+    await settings.click("#clubPicker summary");
+    await settings.fill("#clubSearch","aquila");
+    await settings.click("#clubList img");
+    assert.equal(await settings.locator("#clubList button").count(),1);
+    assert.equal(await settings.getAttribute('#clubList button[data-club="77"]',"aria-pressed"),"true");
+    await settings.close();
     for(const cup of ["champions","europa","europa.conf"]){
       const weeks = cup==="europa.conf" ? 6 : 8;
       const uefa = await context.newPage();
@@ -493,6 +518,7 @@ async function run(){
       await uefa.waitForSelector('[data-match-id="9"]');
       await uefa.click("#nextRound");
       await uefa.waitForSelector('[data-match-id="10"]');
+      assert.equal(await uefa.textContent(".cup-note"),"Tot. 2–0");
       assert.equal(await title.textContent(),"Playoff · Ritorno");
       await uefa.close();
     }

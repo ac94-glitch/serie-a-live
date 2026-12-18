@@ -1275,6 +1275,26 @@
 
   const cupRoundLabels = new Map();
 
+  async function monthBoard(site,month,read){
+    const url = site+"?dates="+month+"&limit=200";
+    const now = new Date();
+    const distant = month<fmtDateKey(new Date(+now-3*86400000)).slice(0,6) ||
+      month>fmtDateKey(new Date(+now+3*86400000)).slice(0,6);
+    let cache;
+    if(distant && !refreshBtn.disabled){
+      try{
+        cache = await caches.open("calcio-months-v1");
+        const saved = await (await cache.match(url))?.json();
+        if(saved?.expires>Date.now()) return saved;
+      }catch{}
+    }
+    const data = await read(url);
+    if(cache && data.events?.length && !data.events.some(ev=>stateOf(ev)==="live")){
+      cache.put(url,new Response(JSON.stringify({events:data.events,expires:Date.now()+3600000}))).catch(()=>{});
+    }
+    return data;
+  }
+
   async function loadCupFixtures(board){
     const months = [];
     const cursor = new Date(Date.UTC(seasonStartDate.getUTCFullYear(),seasonStartDate.getUTCMonth(),1));
@@ -1283,7 +1303,7 @@
       cursor.setUTCMonth(cursor.getUTCMonth()+1);
     }
     const batches = await mapConcurrent(months,3,async month=>{
-      const data = await getJson(`${SITE}/scoreboard?dates=${month}&limit=200`);
+      const data = await monthBoard(SITE+"/scoreboard",month,getJson);
       if(!Array.isArray(data.events)) throw new Error("Calendario della coppa non disponibile");
       return data.events;
     });
@@ -2939,6 +2959,48 @@
     }
   }
 
+  function cupResult(ev,fixtures=allEvents){
+    const c = ev.competitions?.[0];
+    const sides = c?.competitors || [];
+    const home = sides.find(t=>t.homeAway==="home"), away = sides.find(t=>t.homeAway==="away");
+    const stage = cups.stage(ev);
+    const id = todayEventLeagues.get(ev) || leagueId;
+    const status = stateOf(ev);
+    const leg = Number(c?.leg?.value ?? c?.leg);
+    const week = Number(ev.week?.number || c?.week?.number);
+    const label = cups.labels[stage] || (/play-?off/.test(stage) ? "Playoff" :
+      stage==="league-phase" ? (week>0 ? week+"ª giornata" : "Fase campionato") : "");
+    const roundLabel = label + (label && (leg===1 || leg===2) ? (leg===1 ? " · Andata" : " · Ritorno") : "");
+    if(!home || !away || status==="pre") return {roundLabel};
+    const notes = [];
+    let winner = "";
+    const score = t=>competitorScoreNumber(t,null);
+    const team = t=>String(t.team?.id || t.id || "");
+    let h = home.aggregateScore, a = away.aggregateScore;
+    if(leg===2 && (h==null || a==null) && team(home) && team(away) && id===leagueId){
+      const first = fixtures.find(f=>f.id!==ev.id && cups.stage(f)===stage &&
+        f.season?.year===ev.season?.year && Date.parse(f.date)<Date.parse(ev.date) &&
+        stateOf(f)==="done" && [home,away].every(t=>f.competitions[0].competitors.some(x=>team(x)===team(t))));
+      if(first){
+        const total = t=>{
+          const before = score(first.competitions[0].competitors.find(x=>team(x)===team(t)));
+          return before==null || score(t)==null ? null : before+score(t);
+        };
+        h=total(home); a=total(away);
+      }
+    }
+    if(leg!==1 && (leg===2 || +h>0 || +a>0) && h!=null && a!=null && Number.isFinite(+h) && Number.isFinite(+a)){
+      notes.push(`Tot. ${+h}–${+a}`);
+      if(+h!==+a) winner = +h>+a ? "home" : "away";
+    }
+    if(status==="done" && home.shootoutScore!=null && away.shootoutScore!=null && +home.shootoutScore!==+away.shootoutScore){
+      notes.push(`Rig. ${home.shootoutScore}–${away.shootoutScore}`);
+      winner = +home.shootoutScore>+away.shootoutScore ? "home" : "away";
+    }else if(ev.status?.type?.name==="STATUS_FINAL_AET") notes.push("DTS");
+    else if(ev.status?.type?.name==="STATUS_FINAL_PEN") notes.push("Ai rigori");
+    return {roundLabel,decision:notes.join(" · "),winner:status==="done" ? winner : ""};
+  }
+
   async function matchModel(ev){
     const comp = ev?.competitions?.[0];
     const cs = comp?.competitors || [];
@@ -2996,6 +3058,7 @@
 
     return {
       id:ev.id,
+      ...cupResult(ev),
       date:ev.date,
       status,
       statusText,
@@ -3431,21 +3494,22 @@
     },true);
   }
 
-  function miniMatch(home,away,{h,a,fixtureId,date:fixtureDate="",kickoff=""}){
+  function miniMatch(home,away,{h,a,fixtureId,date:fixtureDate="",kickoff="",live="",decision="",winner="",leg=""}){
     const upcoming = Boolean(kickoff);
     const date = Number.isFinite(Date.parse(fixtureDate))
       ? upcoming ? shortMatchDateLabel(fixtureDate) : new Date(fixtureDate).toLocaleDateString("it-IT",{
           day:"numeric",month:"short",year:"numeric",timeZone:"Europe/Rome"
         })
       : upcoming ? "Da definire" : "Data n.d.";
-    const tint = matchAppearance({status:upcoming?"pre":"done",home:{score:h},away:{score:a}});
+    const tint = matchAppearance({status:live?"live":upcoming?"pre":"done",winner,home:{score:h==null?null:+h},away:{score:a==null?null:+a}});
     const value = upcoming ? kickoff : h==null || a==null ? "—" : `${h}–${a}`;
+    const caption = [leg,live || date,decision].filter(Boolean).join(" · ");
     const tag = fixtureId==null ? "div" : "button";
     const attrs = fixtureId==null ? 'role="img"' : `type="button" data-team-fixture="${esc(fixtureId)}"`;
-    const label = `${home.name} – ${away.name}, ${value}${date ? ", "+date : ""}`;
+    const label = `${home.name} – ${away.name}, ${value}${caption ? ", "+caption : ""}`;
     return `<${tag} class="mini-match match-tint ${tint}" ${attrs} aria-label="${esc(label)}">
       ${miniCrest(home)}
-      <span class="mini-center"><strong>${esc(value)}</strong>${date ? `<small>${esc(date)}</small>` : ""}</span>
+      <span class="mini-center"><strong>${esc(value)}</strong>${caption ? `<small>${esc(caption)}</small>` : ""}</span>
       ${miniCrest(away)}
     </${tag}>`;
   }
@@ -3538,6 +3602,7 @@
     if(m.fixtureNote) return "";
     if(m.status === "live") return "is-live";
     if(m.status === "pre") return "is-scheduled";
+    if(m.winner) return "result-"+m.winner;
     if(m.home.score == null || m.away.score == null || m.home.score === m.away.score){
       return "result-neutral";
     }
@@ -3555,7 +3620,8 @@
     const scoreCenter = m.fixtureNote ? "" : m.status === "pre"
       ? `<div class="match-page-ko">${esc(m.kickoff || "TBD")}</div>`
       : `<div class="match-page-score">${esc(matchScoreText(m))}</div>`;
-    const statusText = m.fixtureNote || m.statusText;
+    const statusText = m.fixtureNote || [m.decision && m.status==="done" ? "" : m.statusText,m.decision,
+      m.winner ? "Vince "+(m.winner==="home" ? m.home.name : m.away.name) : ""].filter(Boolean).join(" · ");
 
     const appearance = matchAppearance(m);
     return `<div class="match-page-summary match-tint ${appearance}">
@@ -3862,6 +3928,7 @@
         <div class="scorebox">
           ${liveClock}
           ${scoreCenter}
+          ${m.decision ? `<small class="cup-note">${esc(m.decision)}</small>` : ""}
           ${subline}
         </div>
         ${matchTeamHtml(m.away,"away",{interactive:!dayLeague,showName:false})}
@@ -3931,7 +3998,7 @@
       }).join("");
       const rows = groups.get(id);
       const week = rows[0].week;
-      const subtitle = !league.cup && Number.isInteger(week) && week>0 && rows.every(m=>m.week===week)
+      const subtitle = league.cup && rows[0].roundLabel && rows.every(m=>m.roundLabel===rows[0].roundLabel) ? rows[0].roundLabel : !league.cup && Number.isInteger(week) && week>0 && rows.every(m=>m.week===week)
         ? `${week}ª giornata` : "";
       return fixtureGroup(id,league.name,leagueLogoHtml(league.logo),rows,`<footer>${links}</footer>`,subtitle);
     }).join("");
@@ -4001,6 +4068,19 @@
     });
   }
 
+  function savedDay(key,events){
+    try{
+      const k="calcio-day:"+key;
+      if(events){
+        const compact=events.map(({id,date,status,season,week,competitions})=>{
+          const {competitors,timeValid,leg}=competitions[0];
+          return {id,date,status,season,week,competitions:[{competitors,timeValid,leg}]};
+        });
+        localStorage.setItem(k,JSON.stringify({events:compact,stamp:Date.now()}));
+      }else return JSON.parse(localStorage.getItem(k));
+    }catch{}
+  }
+
   function todayFeed(league,date,force){
     const key = league + ":" + date;
     const entry = todayBoards.get(key) || {events:[],due:0,stamp:0};
@@ -4011,6 +4091,8 @@
       .then(board=>{
         if(!Array.isArray(board.events)) throw new Error("Calendario non disponibile");
         entry.events = board.events;
+        entry.restored = false;
+        savedDay(key,board.events);
         entry.error = false;
         entry.stamp = Date.now();
         const currentDay = italyCalendarDayKey(entry.stamp);
@@ -4080,6 +4162,11 @@
     // Include the UTC day preceding the earliest Italian date.
     const retainedDates = new Set(Array.from({length:2*todayRange+2},(_,i)=>
       fmtDateKey(dayAt(i-todayRange-1))));
+    try{
+      for(const key of Object.keys(localStorage)){
+        if(key.startsWith("calcio-day:") && !retainedDates.has(key.split(":")[2])) localStorage.removeItem(key);
+      }
+    }catch{}
     for(const key of todayBoards.keys()){
       if(!retainedDates.has(key.split(":")[1])) todayBoards.delete(key);
     }
@@ -4091,6 +4178,23 @@
         leagues.every(([id])=>dates.every(d=>todayBoards.get(id+":"+d)?.due > Date.now()))) return;
     let frame = 0;
     let paintId = 0;
+    if(preview){
+      leagues.forEach(([id],i)=>{
+        results[i]=dates.map(d=>{
+          const key=id+":"+d;
+          if(!todayBoards.has(key)){
+            const data=savedDay(key);
+            if(data?.stamp && Array.isArray(data.events)){
+              const stable=Number(d)<currentDay && data.events.every(ev=>stateOf(ev)==="done" && italyCalendarDayKey(ev.date)<currentDay);
+              const due=stable && navigator.onLine!==false ? data.stamp+10*60000 : 0;
+              todayBoards.set(key,{...data,due,restored:true});
+            }
+          }
+          return todayBoards.get(key) || {events:[],stamp:0};
+        });
+      });
+      if(results.some(pair=>pair.some(feed=>feed.events.length))) await paintToday(true);
+    }
     await mapConcurrent(leagues,4,async ([id],index)=>{
       if(!current()) return;
       results[index] = await Promise.all(dates.map(d=>todayFeed(id,d,force)));
@@ -4109,10 +4213,12 @@
     async function paintToday(partial){
       const paint = ++paintId;
       const eventsByLeague = new Map();
+      const stale = new WeakSet();
       const unavailable = [];
       let lastUpdate = 0;
       results.forEach((feeds,i)=>{
         const [id,competition] = leagues[i];
+        for(const feed of feeds) if(feed.error || feed.restored) feed.events.forEach(ev=>stale.add(ev));
         if(feeds.some(feed=>feed.error)) unavailable.push(competition.name);
         lastUpdate = Math.max(lastUpdate,...feeds.map(feed=>feed.stamp));
         eventsByLeague.set(id,feeds.flatMap(feed=>feed.events).filter(ev=>
@@ -4128,6 +4234,7 @@
       const models = await Promise.all([...events.values()].map(async ev=>({
         ...await matchModel(ev),
         week:Number(ev.week?.number || ev.competitions?.[0]?.week?.number || ev.season?.week?.number),
+        ...(stale.has(ev) && stateOf(ev)==="live" ? {statusText:"Salvato",saved:true} : {}),
         todayLeague:todayEventLeagues.get(ev)
       })));
       if(!current() || paint !== paintId || (partial && !events.size)) return;
@@ -4143,7 +4250,7 @@
       content.innerHTML = heading + '<div id="todayResults"></div>' + notice;
       const liveButton = document.getElementById("todayLiveOnly");
       const resultsPanel = document.getElementById("todayResults");
-      const live = models.filter(m=>m.status === "live" && !m.fixtureNote);
+      const live = models.filter(m=>m.status === "live" && !m.fixtureNote && !m.saved);
       function applyFilters(){
         liveButton.hidden = !live.length && !todayLiveOnly;
         liveButton.setAttribute("aria-pressed",String(todayLiveOnly));
@@ -4353,7 +4460,10 @@
       const fragment = document.createElement("template");
       fragment.innerHTML = cards;
       fragment.content.querySelectorAll("button").forEach(button=>button.disabled=true);
-      fragment.content.querySelectorAll(".match").forEach(card=>card.inert=true);
+      fragment.content.querySelectorAll(".match").forEach(card=>{
+        const m=data.rows.find(row=>String(row.id)===card.dataset.matchId);
+        if(m) card.setAttribute("aria-label",[m.home.name,m.kickoff && m.status==="pre" ? m.kickoff : matchScoreText(m),m.away.name,m.decision].filter(Boolean).join(" "));
+      });
       const title = data.title ? `<div class="round-nav"><div class="round-center page-title">${esc(data.title)}</div></div>` : "";
       const status = refreshing ? "Aggiornamento in corso…" : "Diretta non disponibile";
       content.innerHTML = title + `<div class="stand-live-note" data-saved-results role="status">Dati salvati il ${esc(label)} · ${status}</div>`;
@@ -4367,8 +4477,8 @@
   function saveResults(models){
     if(!roundFetchedAt || selectedRound !== currentRound || !models.length) return;
     try{
-      const rows = models.map(({id,date,home,away,status,statusText,fixtureNote,kickoff})=>
-        ({id,date,home,away,status,statusText,fixtureNote,kickoff}));
+      const rows = models.map(({id,date,home,away,status,statusText,fixtureNote,kickoff,decision,winner})=>
+        ({id,date,home,away,status,statusText,fixtureNote,kickoff,decision,winner}));
       const title = cupRoundLabels.get(selectedRound) || `Giornata ${selectedRound}`;
       localStorage.setItem(resultKey,JSON.stringify({time:roundFetchedAt,title,rows}));
     }catch{ /* Private browsing or quota exceeded. */ }
@@ -4819,6 +4929,8 @@
   }
 
   function bracketHtml(id,events){
+    const sorted = [...events].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+    const current = sorted.find(ev=>stateOf(ev)==="live") || sorted.find(ev=>stateOf(ev)==="pre") || sorted.at(-1);
     return cups.stages[id].map(stage=>{
       const matches = events.filter(ev=>cups.stage(ev)===stage).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
       const rows = matches.map(ev=>{
@@ -4827,9 +4939,11 @@
         if(!home || !away) return "";
         const club = c=>({id:c.team?.id,name:teamName(c),logo:teamLogo(c)});
         return miniMatch(club(home),club(away),{date:ev.date,h:home.score,a:away.score,
-          kickoff:stateOf(ev)==="pre" ? timeLabel(ev.date) : ""});
+          ...cupResult(ev,events),live:stateOf(ev)==="live" ? ev.status?.displayClock || "LIVE" : "",
+          leg:({1:"Andata",2:"Ritorno"})[ev.competitions[0].leg?.value ?? ev.competitions[0].leg],
+          kickoff:stateOf(ev)==="pre" ? ev.competitions[0].timeValid===false ? "TBD" : timeLabel(ev.date) : ""});
       }).join("");
-      return `<details class="cup-stage" ${matches.some(ev=>stateOf(ev)==="live") ? "open" : ""}><summary>${cups.labels[stage]}</summary>
+      return `<details class="cup-stage" ${stage===cups.stage(current) || matches.some(ev=>stateOf(ev)==="live") ? "open" : ""}><summary>${cups.labels[stage]}</summary>
         ${rows || "<p>In attesa del calendario</p>"}</details>`;
     }).join("");
   }
@@ -5389,6 +5503,33 @@
     return "";
   }
 
+  function missingGoals(ev){
+    const c=ev.competitions?.[0];
+    if(!c || stateOf(ev)==="pre") return false;
+    const total=c.competitors.reduce((n,t)=>n+competitorScoreNumber(t),0);
+    return total>(c.details || []).filter(d=>d.scoringPlay && !d.shootout &&
+      (d.ownGoal || d.athletesInvolved?.length || d.participants?.length)).length;
+  }
+  const partialGoals="Marcatori parziali · Mancano alcuni tabellini.";
+  async function completeGoals(events,id,current){
+    await mapConcurrent(events.filter(missingGoals),3,async ev=>{
+      if(!current()) return;
+      try{
+        const data=await getJson(`${SITE_ROOT}/${id}/summary?event=${encodeURIComponent(ev.id)}`);
+        const details=data.header?.competitions?.[0]?.details;
+        if(details && !missingGoals({...ev,competitions:[{...ev.competitions[0],details}]})){
+          ev.competitions[0].details=details;
+          if(id===leagueId && stateOf(ev)==="done"){
+            const cache=loadAssistCache();
+            cache[ev.id]={assists:assistsFromSummary(data,ev),checked:Date.now()};
+            saveAssistCache(cache);
+          }
+        }
+      }catch{}
+    });
+    return events.some(missingGoals);
+  }
+
   function seasonScorerRows(events=allEvents){
     const totals = new Map();
 
@@ -5504,7 +5645,11 @@
           if(stateOf(ev) === "done" && hasGoals && !report.details?.some(event=>event.scoringPlay)){
             throw new Error("Marcatori non ancora disponibili");
           }
-          if(stateOf(ev) === "done") cache[ev.id] = {assists:list,checked:Date.now()};
+          if(stateOf(ev) === "done"){
+            if(missingGoals({...ev,competitions:[{...ev.competitions[0],details:report.details}]})) throw new Error("Gol incompleti");
+            if(missingGoals(ev)) ev.competitions[0].details=report.details;
+            cache[ev.id] = {assists:list,checked:Date.now()};
+          }
           else live[ev.id] = list;
         }catch{
           incomplete = true;
@@ -5581,6 +5726,14 @@
       if(!current()) return;
       let rows;
       if(goals){
+        const partial=await completeGoals(allEvents,leagueId,current);
+        if(!current()) return;
+        if(partial){
+          showError(partialGoals);
+          const list=saved.length ? saved : seasonScorerRows();
+          content.innerHTML=wrapStatsHtml((saved.length ? '<p class="today-notice">Ultima classifica salvata</p>' : "")+leadersHtml(list));
+          return;
+        }
         rows = scorersCache || seasonScorerRows();
         if(!liveLeagueEvents().length) scorersCache = rows;
       }else{
@@ -5627,7 +5780,13 @@
       const data = await read(`https://site.api.espn.com/apis/v2/sports/soccer/${id}/standings`);
       return standingsEntriesFromPayload(data);
     }
-    if(id===leagueId && seasonCalendarLoaded) return bracket ? allEvents : seasonScorerRows().slice(0,quickLimit);
+    const top=async events=>{
+      const partial=await completeGoals(events,id,()=>token===quickRequest && quickStats.open);
+      const rows=seasonScorerRows(events).slice(0,quickLimit).map(row=>({...row,logo:leaderTeamLogo(row.team,events)}));
+      rows.partial=partial;
+      return rows;
+    };
+    if(id===leagueId && seasonCalendarLoaded) return bracket ? allEvents : top(allEvents);
     const site = `${SITE_ROOT}/${id}/scoreboard`;
     const board = await read(site);
     const season = board.leagues?.[0]?.season;
@@ -5643,7 +5802,7 @@
     }
     const batches = await mapConcurrent(months,3,async month=>{
       if(token!==quickRequest || !quickStats.open) return [];
-      const data = await read(`${site}?dates=${month}&limit=200`);
+      const data = await monthBoard(site,month,read);
       if(!Array.isArray(data.events)) throw new Error();
       return data.events;
     });
@@ -5654,7 +5813,7 @@
     }
     const fixtures = [...events.values()];
     if(bracket) return fixtures;
-    return seasonScorerRows(fixtures).slice(0,quickLimit).map(row=>({...row,logo:leaderTeamLogo(row.team,fixtures)}));
+    return top(fixtures);
   }
 
   async function showQuickStats(id,tab){
@@ -5671,7 +5830,7 @@
       const cached = quickCache.get(key);
       const rows = cached && cached.until>Date.now() ? cached.rows : await quickRows(id,tab,token);
       if(token!==quickRequest || !quickStats.open) return;
-      if(!rows.length) throw new Error();
+      if(!rows.length && !rows.partial) throw new Error();
       if(rows!==cached?.rows) quickCache.set(key,{rows,until:Date.now()+60000});
       if(standings && cups.stages[id]) quickBody.innerHTML = bracketHtml(id,rows);
       else if(standings){
@@ -5679,7 +5838,7 @@
           stateOf(ev)==="live" && (!COMPETITIONS[id].cup || ev.season?.slug==="league-phase"));
         quickBody.innerHTML = (live.length ? '<div class="stand-live-note">Proiezione sui risultati delle partite in corso</div>' : "") +
           standingsHtml(rows,id,live,true);
-      }else quickBody.innerHTML = leadersHtml(rows);
+      }else quickBody.innerHTML = (rows.partial ? `<p class="today-notice">${partialGoals}</p>` : "")+leadersHtml(rows);
     }catch{
       if(token===quickRequest) quickBody.innerHTML = '<p class="message">Dati non disponibili. <button type="button">Riprova</button></p>';
     }

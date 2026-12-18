@@ -3844,3 +3844,10 @@
 .cup-stage summary{cursor:pointer;font-weight:650}
 .cup-stage .mini-match{margin-top:10px}
 #todaySetting:not([hidden]){margin-bottom:10px}
+#clubSearch{display:block;width:100%;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink);background:var(--card);margin-bottom:8px}
+#clubPicker summary{cursor:pointer;font-weight:650}
+#clubPicker summary::after{content:"＋";margin-left:auto;color:var(--accent)}
+#clubPicker[open] summary::after{content:"−"}
+.cup-note,.cup-stage .mini-center small{display:block;text-align:center;white-space:normal;color:var(--muted);font-size:.72rem;font-weight:650;line-height:1.15}
+.cup-stage .is-live .mini-center small{color:var(--live)}
+.cup-stage .mini-match{height:auto;min-height:66px;padding-block:6px}
