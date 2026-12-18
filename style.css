@@ -3851,3 +3851,4 @@
 .cup-note,.cup-stage .mini-center small{display:block;text-align:center;white-space:normal;color:var(--muted);font-size:.72rem;font-weight:650;line-height:1.15}
 .cup-stage .is-live .mini-center small{color:var(--live)}
 .cup-stage .mini-match{height:auto;min-height:66px;padding-block:6px}
+.retry-details{color:var(--accent);font:inherit;font-weight:650;padding:10px;background:transparent;border:0;cursor:pointer}

@@ -89,7 +89,7 @@ export default {
     let result;
     if (path === "/vapid-key" && request.method === "GET") {
       try {
-        result = response({ key: await monitor.publicKey(), alertsVersion:3 });
+        result = response({ key: await monitor.publicKey(), alertsVersion:4 });
       } catch {
         result = response({ error: "Servizio temporaneamente non disponibile." }, 503);
       }
@@ -255,7 +255,8 @@ export class MatchMonitor extends DurableObject {
 
   subscriptionStatus(id, token) {
     const [row] = this.sql.exec("SELECT subscription FROM watches WHERE match_id = ? AND token = ?", id, token).toArray();
-    return {subscribed: !!row, endpoint: row ? JSON.parse(row.subscription).endpoint : null};
+    return {subscribed: !!row, endpoint: row ? JSON.parse(row.subscription).endpoint : null,
+      key:this.publicKey(),preferences:row && id===ALL_MATCHES ? this.preferences(token) : undefined};
   }
 
   preferences(token) {
@@ -499,14 +500,19 @@ export class MatchMonitor extends DurableObject {
     const leagues = new Set(scopes.flatMap(scope => scopeLeagues(scope,now)));
     const matches = [];
     let failed = false;
-    await Promise.all([...leagues].map(async league => {
-      try {
-        matches.push(...await fetchCalendar(now, league));
-      } catch (error) {
-        console.warn("Calendario non disponibile:", league, error.message);
-        failed = true;
+    const pending=[...leagues];
+    const readLeague=async()=>{
+      while(pending.length){
+        const league=pending.shift();
+        try {
+          matches.push(...await fetchCalendar(now,league));
+        } catch(error){
+          console.warn("Calendario non disponibile:",league,error.message);
+          failed=true;
+        }
       }
-    }));
+    };
+    await Promise.all(Array.from({length:Math.min(3,pending.length)},readLeague));
 
     this.ctx.storage.transactionSync(() => {
       if (!this.sql.exec("SELECT 1 FROM calendar_check").toArray().length) return;
@@ -626,9 +632,11 @@ export class MatchMonitor extends DurableObject {
 
   async alarm() {
     const now = Date.now();
-    await this.refreshCalendar(now);
-    await this.scan(now);
+    // Already queued alerts must not wait behind calendar downloads.
     await this.deliver(now);
+    await this.refreshCalendar(now);
+    await this.scan(Date.now());
+    await this.deliver(Date.now());
     await this.schedule();
   }
 }

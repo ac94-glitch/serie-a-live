@@ -258,20 +258,31 @@
     return request(path, { method, headers, body: payload && JSON.stringify(payload) });
   }
 
-  function prepare() {
-    setup ||= Promise.all([
-      navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).then(() => navigator.serviceWorker.ready),
-      request("/vapid-key")
-    ]).then(async ([worker, data]) => {
-      registration = worker;
-      const base64 = data.key.replace(/-/g, "+").replace(/_/g, "/");
-      const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-      applicationKey = Uint8Array.from(atob(padded), char => char.charCodeAt(0));
-      subscription = await worker.pushManager.getSubscription();
-    }).catch(error => {
-      setup = null;
-      throw error;
+  async function prepare(){
+    if(setup) return setup;
+    // Fetch registration and remote preferences in parallel. Older workers
+    // still support the separate key and preferences endpoints.
+    const remote=localStorage.getItem(TOKEN_KEY) ? authenticated(SUBSCRIPTION_PATH) : request("/vapid-key");
+    const local=(window.calcioRegistration ||= navigator.serviceWorker.register("./service-worker.js",{scope:"./"}))
+      .then(()=>navigator.serviceWorker.ready)
+      .then(async worker=>({worker,existing:await worker.pushManager.getSubscription()}));
+    let timer;
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error("Registrazione notifiche non disponibile.")),10000);
     });
+    setup=Promise.all([Promise.race([local,timeout]),remote]).then(async ([{worker,existing},state])=>{
+      const data=state.key ? state : await request("/vapid-key");
+      const base64=data.key.replace(/-/g,"+").replace(/_/g,"/");
+      const padded=base64.padEnd(Math.ceil(base64.length / 4)*4,"=");
+      applicationKey=Uint8Array.from(atob(padded),char=>char.charCodeAt(0));
+      registration=worker;
+      subscription=existing;
+      return state;
+    }).catch(error=>{
+      window.calcioRegistration=null;
+      setup=null;
+      throw error;
+    }).finally(()=>clearTimeout(timer));
     return setup;
   }
 
@@ -552,12 +563,12 @@
     button.hidden = false;
     render();
     try {
-      await prepare();
-      if(localStorage.getItem(TOKEN_KEY)){
-        const state = await authenticated(SUBSCRIPTION_PATH);
+      setup=null;
+      const state=await prepare();
+      if(state.subscribed!==undefined){
         remoteFollowing = state.subscribed;
         if(remoteFollowing){
-          applyPreferences(await authenticated(PREFERENCES_PATH));
+          applyPreferences(state.preferences || await authenticated(PREFERENCES_PATH));
           const usable = subscription && Notification.permission === "granted";
           if(usable && state.endpoint && state.endpoint !== subscription.endpoint){
             await authenticated(SUBSCRIPTION_PATH,"POST",{subscription:subscription.toJSON()});
@@ -575,5 +586,11 @@
     }
   }
 
-  if(supported) load();
+  if(supported){
+    window.addEventListener("online",()=>{if(needsReload && !busy) load();});
+    if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener?.("controllerchange",()=>{
+      if(needsReload && !busy) load();
+    });
+    load();
+  }
 })();

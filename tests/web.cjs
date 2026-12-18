@@ -119,6 +119,25 @@ async function run(){
     assert.equal(reference[5],"none");
     await page.tap("#matchPageClose");
     await page.waitForSelector("#matchPage",{state:"hidden"});
+    // The basic report must be usable while the optional timeline is pending.
+    let finishPlays;
+    const slowPlays = new Promise(resolve=>{finishPlays=resolve});
+    await page.route("**/plays?**",async route=>{
+      await slowPlays;
+      return route.fulfill({json:{items:[]},headers:{"Access-Control-Allow-Origin":"*"}});
+    });
+    let countSummary=0;
+    await page.route("**/summary?**",route=>{
+      countSummary++;
+      return route.fulfill({json:{header:{competitions:[{competitors}]}},headers:{"Access-Control-Allow-Origin":"*"}});
+    });
+    await page.click(".open-match");
+    await page.waitForSelector("#matchPage [data-detail-tab]");
+    assert.equal(countSummary,1);
+    finishPlays();
+    await page.click("#matchPageClose");
+    await page.waitForSelector("#matchPage",{state:"hidden"});
+    await page.unroute("**/summary?**");
     await page.evaluate(()=>document.getElementById("appPushPanel").showModal());
     assert.deepEqual(await checkClose("appPushHeading","appPushClose"),reference);
     await page.tap("#appPushClose");
@@ -478,6 +497,37 @@ async function run(){
     assert.equal(await settings.locator("#clubList button").count(),1);
     assert.equal(await settings.getAttribute('#clubList button[data-club="77"]',"aria-pressed"),"true");
     await settings.close();
+    // Existing subscription, bundled status and a month's fixtures on first load.
+    const returning=await context.newPage();
+    await returning.clock.setFixedTime(new Date("2026-12-12T18:00:00Z"));
+    await returning.addInitScript(()=>{
+      const worker={pushManager:{getSubscription:async()=>({endpoint:"https://example.test/fixture"})}};
+      Object.defineProperty(navigator,"serviceWorker",{value:{register:async()=>worker,ready:Promise.resolve(worker)}});
+      Object.defineProperty(Notification,"permission",{value:"granted"});
+      localStorage.setItem("serie-a-live-push-token","b".repeat(64));
+    });
+    const pushReads=[],calendarReads=[];
+    await returning.route("https://**/*",route=>{
+      const u=new URL(route.request().url());
+      let json;
+      if(u.hostname.endsWith(".workers.dev")){
+        pushReads.push(u.pathname);
+        json={subscribed:true,key:"AAAA",endpoint:"https://example.test/fixture",preferences:{leagues:["ita.1"],teams:[]}};
+      }else if(u.pathname.endsWith("/scoreboard")){
+        const day=u.searchParams.get("dates");
+        calendarReads.push(day);
+        const calendar=Array.from({length:8},(_,i)=>new Date(Date.UTC(2026,11,8+i,12)).toISOString());
+        json={leagues:[{...league,calendar}],events:day ? calendar.map((date,i)=>({...match,date,id:String(i+1)})) : []};
+      }else return route.abort();
+      return route.fulfill({json,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"X-Subscription-Token"}});
+    });
+    await returning.goto(origin+"/serie-a-live/?league=ita.1");
+    await returning.waitForSelector("#appPushButton.is-active");
+    await returning.waitForSelector(".match-card");
+    assert.deepEqual(pushReads,["/matches/all"]);
+    assert.deepEqual(calendarReads,[null,"202612"]);
+    await returning.evaluate(()=>localStorage.removeItem("serie-a-live-push-token"));
+    await returning.close();
     for(const cup of ["champions","europa","europa.conf"]){
       const weeks = cup==="europa.conf" ? 6 : 8;
       const uefa = await context.newPage();

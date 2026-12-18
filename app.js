@@ -489,10 +489,11 @@
     // I 4xx non transitori non vengono ripetuti, per non sovraccaricare ESPN.
     for(let attempt=0;attempt<2;attempt++){
       const controller = new AbortController();
-      const timeout = setTimeout(()=>controller.abort(),12000);
+      const report = url.includes("/summary?") || url.includes("/plays?");
+      const timeout = setTimeout(()=>controller.abort(),report ? 8500 : 12000);
       try{
         const response = await fetch(url,{
-          cache:"no-store",signal:controller.signal
+          cache:"no-store",signal:controller.signal,priority:report && matchPageOpenId && url.includes(String(matchPageOpenId)) ? "high" : "auto"
         });
         if(!response.ok){
           const error = new Error("HTTP " + response.status);
@@ -513,8 +514,8 @@
         if(singleDay && trackCalendarDays) loadedCalendarDays.add(singleDay[1]);
         return result;
       }catch(error){
-        const retry = navigator.onLine !== false && attempt === 0 && (
-          !error.status || error.status === 429 || error.status >= 500
+        const retry = navigator.onLine !== false && attempt === 0 && !report && (
+          !error.status || error.status >= 500
         );
         if(!retry) throw error;
         await new Promise(resolve=>setTimeout(resolve,500));
@@ -1155,34 +1156,25 @@
     return results;
   }
 
-  // Never reuse a saved schedule near kickoff or for a manual refresh.
-  // Cache failures must never prevent an online read.
-  async function openSeasonCache(){
-    try{
-      const prefix = "calcio-results:" + new URL(".",location.href).href + leagueId + ":";
-      const name = prefix + seasonYear;
-      const keys = await caches.keys();
-      await Promise.all(keys.filter(k=>k.startsWith(prefix) && k !== name).map(k=>caches.delete(k)));
-      return await caches.open(name);
-    }catch{ return null; }
-  }
-
-  async function seasonDay(day,cache){
-    const url = `${SITE}/scoreboard?dates=${day}`;
-    const now = Date.now();
-    const future = String(day)>fmtDateKey(new Date(now+10*86400000));
-    if(!cache || (!future && String(day)>=fmtDateKey(new Date(now-10*86400000)))) return getJson(url);
-    const saved = await cache.match(url).then(item=>item?.json()).catch(()=>null);
-    if(saved?.expires > Date.now() && Array.isArray(saved.events) && saved.events.length){
-      loadedCalendarDays.add(String(day));
-      return saved;
+  // One monthly ESPN board replaces many single-day calendar calls.
+  // Preserve already loaded days, especially the current live scores.
+  async function seasonMonth(month,days){
+    const board=await monthBoard(SITE+"/scoreboard",month,getJson);
+    const wanted=new Set(days);
+    const events=board.events.filter(ev=>wanted.has(fmtDateKey(new Date(ev.date))));
+    const received=new Set(events.map(ev=>fmtDateKey(new Date(ev.date))));
+    for(const day of received) loadedCalendarDays.add(day);
+    // A postponed date may be empty. A capped board requires a daily check.
+    if(board.events.length<200 && events.length){
+      for(const day of wanted) loadedCalendarDays.add(day);
+    }else{
+      const missing=days.filter(day=>!received.has(day));
+      for(const day of missing){
+        const result=await getJson(`${SITE}/scoreboard?dates=${day}&limit=200`);
+        events.push(...result.events);
+      }
     }
-    const board = await getJson(url);
-    if(board.events.length && board.events.every(ev=>stateOf(ev)===(future ? "pre" : "done"))){
-      const expires = Date.now()+(future ? 6*3600000 : 86400000);
-      await cache.put(url,new Response(JSON.stringify({events:board.events,expires}))).catch(()=>{});
-    }
-    return board;
+    return {events};
   }
 
   async function hydrateSeasonCalendar(){
@@ -1191,18 +1183,17 @@
     if(!seasonStartDate || !seasonEndDate) return;
 
     seasonCalendarPromise = (async()=>{
-      // Le date ESPN nel calendario sono SOLO i giorni che possono avere
-      // partite: non ripetere le richieste dei giorni gia' caricati.
+      // Skip months already covered by the first render.
       const days = [...calendarRoundByDate.keys()].sort();
       if(!days.length) throw new Error("Calendario ESPN non disponibile");
       const remaining = days.filter(day=>!loadedCalendarDays.has(day));
-      const cache = await openSeasonCache();
-      const chunks = await mapConcurrent(remaining,3,async day=>{
+      const months = [...new Set(remaining.map(day=>day.slice(0,6)))];
+      const chunks = await mapConcurrent(months,1,async month=>{
         try{
           while(document.hidden){
             await new Promise(resolve=>document.addEventListener("visibilitychange",resolve,{once:true}));
           }
-          return await seasonDay(day,cache);
+          return await seasonMonth(month,remaining.filter(day=>day.startsWith(month)));
         }catch(_){
           return null;
         }
@@ -1302,7 +1293,7 @@
       months.push(fmtDateKey(cursor).slice(0,6));
       cursor.setUTCMonth(cursor.getUTCMonth()+1);
     }
-    const batches = await mapConcurrent(months,3,async month=>{
+    const batches = await mapConcurrent(months,2,async month=>{
       const data = await monthBoard(SITE+"/scoreboard",month,getJson);
       if(!Array.isArray(data.events)) throw new Error("Calendario della coppa non disponibile");
       return data.events;
@@ -1427,9 +1418,25 @@
     );
 
     const nearRange = `${fmtDateKey(nearStart)}-${fmtDateKey(nearEnd)}`;
-    const nearBoard = await getJson(
-      `${SITE}/scoreboard?dates=${nearRange}`
-    ).catch(()=>({events:[]}));
+    const nearDays = [...calendarRoundByDate.keys()].filter(day=>day>=fmtDateKey(nearStart) && day<=fmtDateKey(nearEnd));
+    const nearMonths = [...new Set(nearDays.map(day=>day.slice(0,6)))];
+    const nearBoard = {events:[]};
+    if(nearDays.length>3){
+      const boards=await Promise.all(nearMonths.map(async month=>{
+        const dates=[...calendarRoundByDate.keys()].filter(day=>day.startsWith(month));
+        try{
+          return await seasonMonth(month,dates);
+        }catch(error){
+          if(error.status===429 || navigator.onLine===false) return {events:[]};
+          const nearby=nearDays.filter(day=>day.startsWith(month));
+          return getJson(`${SITE}/scoreboard?dates=${nearby[0]}-${nearby.at(-1)}`).catch(()=>({events:[]}));
+        }
+      }));
+      nearBoard.events=boards.flatMap(b=>b.events);
+    }else{
+      const data=await getJson(`${SITE}/scoreboard?dates=${nearRange}`).catch(()=>({events:[]}));
+      nearBoard.events=data.events;
+    }
 
     const map = new Map();
 
@@ -2432,6 +2439,7 @@
         });
         return [...unique.values()];
       }catch{
+        cardPlaysCache.delete(id);
         return [];
       }
     })();
@@ -2889,10 +2897,11 @@
     }
   }
 
-  async function detailsFor(ev, homeId, awayId){
+  async function detailsFor(ev, homeId, awayId,preview){
     if(matchDetailsCache.has(ev.id)) return matchDetailsCache.get(ev.id);
 
     try{
+      const extra = stateOf(ev)==="pre" ? null : specialPlaysFor(ev,homeId);
       const sm = await summaryFor(ev);
       const ids = [String(homeId),String(awayId)];
       const comparison = {ids,...MatchComparison.history(sm,ev,ids)};
@@ -2913,10 +2922,9 @@
       const baseEvents = extractMatchEvents(sm,homeId);
 
       // Per cartellini, rigori sbagliati e sostituzioni integriamo anche il play-by-play ESPN.
-      const [deepSpecials, playSpecials] = await Promise.all([
-        Promise.resolve(specialEventsFromSummaryDeep(sm,ev,homeId)),
-        specialPlaysFor(ev,homeId)
-      ]);
+      const deepSpecials = specialEventsFromSummaryDeep(sm,ev,homeId);
+      preview?.({matchEvents:normalizeAdvancedTimeline([...baseEvents,...deepSpecials]),lineups,statistics,comparison});
+      const playSpecials = await extra || [];
 
       const combined = [...baseEvents];
       const specialIndex = new Map();
@@ -2947,15 +2955,9 @@
       const value = {events:advancedEvents,lineups,statistics,comparison};
       matchDetailsCache.set(ev.id,value);
       return value;
-    }catch{
-      return {
-        events:[],
-        statistics:[],
-        lineups:{
-          home:{starters:[],bench:[],formation:""},
-          away:{starters:[],bench:[],formation:""}
-        }
-      };
+    }catch(error){
+      summaryCache.delete(ev.id);
+      throw error;
     }
   }
 
@@ -3702,7 +3704,7 @@
     }
   }
 
-  async function fullMatchModel(ev){
+  async function fullMatchModel(ev,preview){
     const comp = ev?.competitions?.[0];
     const competitors = comp?.competitors || [];
     const home =
@@ -3714,7 +3716,7 @@
       competitors[1];
 
     if(home && away){
-      await detailsFor(ev,home.id,away.id);
+      await detailsFor(ev,home.id,away.id,preview);
     }
 
     return matchModel(ev);
@@ -3803,7 +3805,11 @@
     matchPageScroll.scrollTop = 0;
 
     try{
-      const model = await fullMatchModel(ev);
+      const model = await fullMatchModel(ev,details=>{
+        if(token!==matchPageRequestToken || !matchPage.open || matchPageOpenId!==String(id)) return;
+        matchPageModel={...basicModel,...details};
+        renderMatchPageModel(matchPageModel);
+      });
       if(
         token !== matchPageRequestToken ||
         matchPageOpenId !== String(id)
@@ -3813,7 +3819,9 @@
 
       matchPageModel = model;
       const scrollTop = matchPageScroll.scrollTop;
+      const expanded = [...matchPageContent.querySelectorAll(".form-details")].map(el=>el.open);
       renderMatchPageModel(model);
+      matchPageContent.querySelectorAll(".form-details").forEach((el,i)=>el.open=!!expanded[i]);
       matchPageScroll.scrollTop = scrollTop;
     }catch(_){
       if(token !== matchPageRequestToken) return;
@@ -3821,9 +3829,10 @@
       matchPageContent.innerHTML = `
         ${matchPageSummaryHtml(basicModel)}
         <div class="detail-message">
-          Dettagli partita non disponibili in questo momento.
+          Dettagli partita non disponibili in questo momento. <button type="button" class="retry-details">Riprova</button>
         </div>
       `;
+      matchPageContent.querySelector(".retry-details").onclick=()=>openMatchPage(id,source);
     }
   }
 
@@ -4195,7 +4204,7 @@
       });
       if(results.some(pair=>pair.some(feed=>feed.events.length))) await paintToday(true);
     }
-    await mapConcurrent(leagues,4,async ([id],index)=>{
+    await mapConcurrent(leagues,2,async ([id],index)=>{
       if(!current()) return;
       results[index] = await Promise.all(dates.map(d=>todayFeed(id,d,force)));
       if(preview && current() && !frame){
@@ -5512,7 +5521,7 @@
   }
   const partialGoals="Marcatori parziali · Mancano alcuni tabellini.";
   async function completeGoals(events,id,current){
-    await mapConcurrent(events.filter(missingGoals),3,async ev=>{
+    await mapConcurrent(events.filter(missingGoals),2,async ev=>{
       if(!current()) return;
       try{
         const data=await getJson(`${SITE_ROOT}/${id}/summary?event=${encodeURIComponent(ev.id)}`);
@@ -5661,7 +5670,7 @@
       }
     };
 
-    const concurrency = Math.min(6, Math.max(1, toFetch.length));
+    const concurrency = Math.min(2, Math.max(1, toFetch.length));
     await Promise.all(Array.from({length:concurrency}, worker));
     if(!current()) return null;
     saveAssistCache(cache);
@@ -5800,7 +5809,7 @@
       months.push(start.toISOString().slice(0,7).replace("-",""));
       start.setUTCMonth(start.getUTCMonth()+1);
     }
-    const batches = await mapConcurrent(months,3,async month=>{
+    const batches = await mapConcurrent(months,2,async month=>{
       if(token!==quickRequest || !quickStats.open) return [];
       const data = await monthBoard(site,month,read);
       if(!Array.isArray(data.events)) throw new Error();
@@ -6132,7 +6141,7 @@ document.querySelectorAll(".tab").forEach(btn=>{
 
   // Register even when push is unavailable. Reuse the same scope as push.js.
   if("serviceWorker" in navigator){
-    navigator.serviceWorker.register("./service-worker.js",{scope:"./"})
+    (window.calcioRegistration ||= navigator.serviceWorker.register("./service-worker.js",{scope:"./"}))
       .then(registration=>{
         let checked = Date.now();
         document.addEventListener("visibilitychange",()=>{
